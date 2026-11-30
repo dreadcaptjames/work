@@ -777,7 +777,8 @@ Audio(){
   ${chk("Assistive listening required","audio.assist",a.assist)}
   <div class="grid">${sel("Speaker type","audio.speakers",["Ceiling","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers)}
   ${field("Speaker qty","audio.speakerCount",a.speakerCount,"number")}
-  ${sel("DSP","audio.dsp",["auto","Not needed","Small fixed DSP","Open-architecture DSP","Built into codec/bar"],a.dsp,true)}
+  ${sel("DSP","audio.dsp",["auto","Not needed","USB bridge handles it","Small fixed DSP","Open-architecture DSP","Built into codec/bar"],a.dsp,true)}
+  ${a.dsp==="auto"&&usbBridgeIsDsp()?`<div class="note">No separate DSP: the mics' built-in IntelliMix processing (AEC, auto-mix) plus the ANIUSB-MATRIX handle audio for the laptop, and its analog output feeds the amp.</div>`:""}
   ${sel("Echo cancellation (AEC)","audio.aec",["auto","Required","Not needed"],a.aec||"auto",true)}</div>
   <div class="note">${aecSummary()}</div>
   <h3 style="font-size:1rem;margin:1rem 0 .2rem">Microphones</h3>${mics||'<div class="empty">No microphones. Add some if people in the room need to be heard (conferencing or reinforcement).</div>'}
@@ -917,7 +918,9 @@ function checks(){
   if(S.audio.speech && S.audio.mics.some(m=>m.type==="Ceiling array")) n.push("Speech reinforcement with ceiling mics is prone to feedback — review gain-before-feedback.");
   if(aecOn()){
     const dsp=needsDSP(), dItem=items().find(i=>i.key==="dsp");
-    if(!dsp && !hasBar()) n.push("AEC is required but DSP is set to Not needed — the far end will hear echo.");
+    if(!dsp && !hasBar() && usbBridgeIsDsp()) {} // mic-onboard IntelliMix AEC covers it
+    else if(!dsp && !hasBar() && S.audio.dsp==="USB bridge handles it") n.push("AEC: no DSP — confirm the mics or the USB bridge provide echo cancellation (e.g. Shure MXA9xx IntelliMix), or the far end will hear echo.");
+    else if(!dsp && !hasBar()) n.push("AEC is required but DSP is set to Not needed — the far end will hear echo.");
     if(dItem){ const m=pickOf(dItem)[1], cap=AEC_CAP[m], ch=aecChannels();
       if(cap===undefined) n.push(`${esc(m)}: AEC capacity not listed — confirm it supports ${ch} AEC channel(s).`);
       else if(cap!=="sw" && ch>cap) n.push(`${esc(m)} has ${cap} AEC channels but ${ch} are needed — step up a model or reduce mic channels.`);
@@ -948,8 +951,17 @@ function aecSummary(){
   const ch=aecChannels(), why=v==="auto"?" (auto: room joins video calls)":"";
   return `AEC on${why}. <b>${ch||"0"} AEC channel${ch===1?"":"s"}</b> needed: one per mic channel, counting each array as one automixed channel.${hasBar()?" The video bar's built-in AEC covers its own mics; external mics still need DSP AEC.":""}`;
 }
+// Shure mics with on-board IntelliMix DSP/AEC: with an ANIUSB-MATRIX they make a complete laptop-driven room, no separate DSP
+const MIC_DSP=/^MXA(9\d\d|710|310)/;
+function usbBridgeIsDsp(){
+  if(!S.conf.usbBridge || S.picks.usb===CUSTOM) return false;
+  if(pickOf({key:"usb",catKey:"usb_bridge"})[1]!=="ANIUSB-MATRIX") return false;
+  if(!S.audio.mics.length || analogMics()>0) return false;
+  return S.audio.mics.every((m,i)=>{ if(S.picks["mic"+i]===CUSTOM) return false; const k={"Ceiling array":"mic_ceiling","Table boundary":"mic_table"}[m.type]; return !!k && MIC_DSP.test(pickOf({key:"mic"+i,catKey:k})[1]); });
+}
 function needsDSP(){
-  const a=S.audio; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
+  const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
+  if(usbBridgeIsDsp()) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
   if(a.program && (+a.speakerCount>0 || a.speakers!=="Display speakers only")) return "Small fixed DSP";
@@ -1353,7 +1365,8 @@ function diagram(){
     A[4].push({id:"spk",title:`Speakers ×${n||"TBD"}`,sub:model("spk"),kind:"spk",h:34+rowsS*26,count:n,per}); }
   if(has("ald")) A[4].push({id:"ald",title:"Assistive listening",sub:model("ald"),kind:"aud"});
   band("AUDIO & CAMERAS",A);
-  const dspId=N.dspx?"dspx":null;
+  const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
+  const dspId=N.dspx?"dspx":usbHub?"usb":null;
   const port=k=>{ const it=has(k); if(!it) return null; if(S.picks[k]===CUSTOM) return null; return NETPORT[pickOf(it)[1]]||null; };
   S.audio.mics.forEach((m,i)=>{ const np=port("mic"+i); edge("mic"+i,dspId,"audio",np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
@@ -1367,9 +1380,9 @@ function diagram(){
   if(N.avb){ if(coreId) edge("avb",coreId,"video","program out"); if(dspId) edge(dspId,"avb","audio","room mix");
     if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
     if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
-  if(N.usb && dspId) edge("usb",dspId,"usb","USB audio");
+  if(N.usb && dspId && !usbHub) edge("usb",dspId,"usb","USB audio");
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
-  if(dspId && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
+  if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
   if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":null,"audio",N.amp?(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog"):"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
