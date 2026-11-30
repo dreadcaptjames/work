@@ -242,15 +242,21 @@ const CAT = {
     ["Kramer","TP-583R","HDBaseT 4K receiver","*","sm"]],
 
   // ---- Switching ----
+  av_sw:[
+    ["Crestron","HD-MD2X1-8K","2×1 8K AV switcher + smart display controller","crestron","s"],
+    ["Crestron","HD-MD4X1-4KZ-E","4×1 4K60 4:4:4 HDR AV switcher, auto-routing","crestron","s"],
+    ["Crestron","HD-MD4X2-4KZ-E","4×2 4K60 4:4:4 HDR AV switcher, auto-routing","crestron","sm"],
+    ["Crestron","HD-MD4X4-4KZ-E","4×4 4K60 4:4:4 HDR AV switcher","crestron","sm"],
+    ["Crestron","HD-MD8X8-4KZ-E","8×8 4K60 4:4:4 HDR AV switcher, 1RU","crestron","m"],
+    ["Extron","SW2 HD 4K PLUS","2-input 4K/60 HDMI switcher","extron","s"],
+    ["Extron","SW4 HD 4K PLUS","4-input 4K/60 HDMI switcher","extron","s"],
+    ["Extron","SW6 HD 4K PLUS","6-input 4K/60 HDMI switcher","extron","sm"],
+    ["Extron","SW8 HD 4K PLUS","8-input 4K/60 HDMI switcher","extron","m"],
+    ["Kramer","VS-211X","2×1 4K HDR auto-switcher","*","s"],
+    ["Kramer","VS-411X","4×1 4K HDR auto-switcher","*","s"]],
   pres_sw:[
-    ["Crestron","HD-MD4X1-4KZ-E","4×1 4K HDMI switcher","crestron","s"],
-    ["Crestron","HD-MD4X2-4KZ-E","4×2 4K HDMI switcher","crestron","sm"],
-    ["Crestron","HD-MD2X1-8K","2×1 8K switcher + smart display controller","crestron","s"],
     ["Extron","IN1604","4-input scaling presentation switcher","extron","s"],
     ["Extron","DTP3 CrossPoint 42","4×2 4K/60 scaling matrix, USB-C + HDMI in, DTP3 out","extron","sm"],
-    ["Kramer","VS-211X","2×1 4K auto-switcher","*","s"],
-    ["Extron","SW2 HD 4K PLUS","2-input 4K HDMI switcher","extron","s"],
-    ["Extron","SW4 HD 4K PLUS","4-input 4K HDMI switcher","extron","s"],
     ["Atlona","AT-UHD-SW-510W","5×2 4K switcher with wall plate, HDBaseT out","atlona","s"],
     ["Crestron","HD-PS401","4×1 4K presentation switcher, HDBaseT out","crestron","s"],
     ["Crestron","HD-PS402","4×2 4K presentation switcher","crestron","sm"],
@@ -563,7 +569,7 @@ const CAT = {
 };
 // Inputs × outputs for switchers and matrices (used to pick the smallest model that fits)
 const IO = {
-  "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-MD2X1-8K":[2,1],"HD-DA2-4KZ-E":[1,2],"HD-DA4-4KZ-E":[1,4],"HD-DA8-4KZ-E":[1,8],"DA2 HD 4K PLUS":[1,2],"DA4 HD 4K PLUS":[1,4],"DA6 HD 4K PLUS":[1,6],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
+  "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"SW6 HD 4K PLUS":[6,1],"SW8 HD 4K PLUS":[8,1],"VS-411X":[4,1],"HD-MD4X4-4KZ-E":[4,4],"HD-MD8X8-4KZ-E":[8,8],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-MD2X1-8K":[2,1],"HD-DA2-4KZ-E":[1,2],"HD-DA4-4KZ-E":[1,4],"HD-DA8-4KZ-E":[1,8],"DA2 HD 4K PLUS":[1,2],"DA4 HD 4K PLUS":[1,4],"DA6 HD 4K PLUS":[1,6],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
   "IN1606":[6,1],"IN1608 xi":[8,2],"AT-OME-PS62":[6,2],"NV-32-H (Core Capable)":[3,1],
   "DXP 44 HD 4K PLUS":[4,4],"DXP 84 HD 4K PLUS":[8,4],"DXP 88 HD 4K PLUS":[8,8],"DXP 168 HD 4K PLUS":[16,8],"DXP 1616 HD 4K PLUS":[16,16],
   "DM-MD8X8-CPU3":[8,8],"DM-MD16X16-CPU3":[16,16],"DM-MD32X32-CPU3":[32,32],"AT-UHD-PRO3-66M":[6,6],"AT-UHD-PRO3-88M":[8,8],"VS-88H2":[8,8]
@@ -754,7 +760,7 @@ Routing(){
   return `<h2>What needs to go where?</h2><p class="q">Check each source that should be viewable on each display.</p>
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
-  <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
+  <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
   ${chk("Need different content on different displays at the same time","routing.independent",S.routing.independent,true)}
   <div class="grid">${sel("Distribution amp after the switcher","routing.da",["auto","on","off"],S.routing.da||"auto",true)}</div>
   <p class="q" style="font-size:.8rem;margin-top:-.3rem">Auto adds one when the switcher you pick has fewer outputs than displays (e.g. a 2×1 feeding a 1:4 DA). Every display on the DA shows the same image.</p>
@@ -834,7 +840,7 @@ Review(){
   return `<h2>Before we draw it</h2><p class="q">Here's what the sketch will assume. Confirm or adjust anything that's off — each change updates the preview.</p>
   <div class="rvprev" onclick="go(STEPS.length-1)" title="Open the full sketch">${prev.svg.replace(/width="\d+" height="\d+"/,'width="100%"')}</div>
   ${sec("Switching approach",`<p class="q" style="margin:.2rem 0 .5rem">Using <b>${esc(core.name)}</b>. ${esc(core.why)}</p>
-     ${pickRow("routing.mode",S.routing.mode,["auto","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","Presentation","Matrix","AV over IP","Direct"])}`)}
+     ${pickRow("routing.mode",S.routing.mode,["auto","AV switcher","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","AV switcher","Presentation","Matrix","AV over IP","Direct"])}`)}
   ${sec("Placement",`<label>Where does the rack live?</label>${pickRow("infra.rackLoc",S.infra.rackLoc,["Credenza","Lectern","Behind display","Wall rack","Floor rack in room","Closet / IDF"])}
      ${panel?`<label>Where does the ${S.control.type==="Touch panel"?"touch panel":"keypad"} go?</label>${pickRow("control.loc",S.control.loc||"",["","Table","Lectern","Wall plate"],[`Auto (${panelLocGuess()})`,"Table","Lectern","Wall"])}`:""}
      <label>Display runs — distance from rack and how they connect</label>${S.displays.map((d,i)=>runRow("displays",d,i)).join("")||'<p class="q">No displays.</p>'}
@@ -882,6 +888,7 @@ function recommendCore(){
   if(S.routing.mode!=="auto"){ name=S.routing.mode; why="Selected manually."; }
   else if(nD>8 || S.project.roomType==="Multi-room / campus" || maxDist>330){ name="AV over IP"; why=`${nD} displays${maxDist>330?" and runs over 330 ft":""} — a networked encoder/decoder system scales better than a fixed matrix.`; }
   else if(nS<=1 && nD<=1){ name="Direct connection"; why="One source to one display — no switcher needed (consider a wall plate/extender if the run is long)."; }
+  else if(nD<=2 && !multi && nS<=8 && !S.sources.some(srcNeedsExt) && !S.displays.some(d=>dispT(d)==="HDBaseT")){ name="AV switcher"; why="A few sources to one or two displays, all within HDMI distance of the rack — a simple AV switcher does it without scaling or built-in extenders."; }
   else if(nD<=2 && !multi){ name="Presentation switcher"; why="A few sources to one or two displays showing the same thing — a presentation switcher/scaler with built-in extenders fits."; }
   else { name=`Matrix switcher (${Math.max(4,nextSize(nS))}×${Math.max(2,nextSize(nD))})`; why="Multiple displays with independent content — a matrix lets any source go to any display."; }
   return {name,why};
@@ -965,6 +972,7 @@ function items(){
     add("dec","Video","AVoIP decoder","avoip_dec",routedDsp.length,"1 per display");
     add("netsw","Network","AV network switch","avoip_switch",1,`1 GbE, IGMP snooping + querier, ${routedSrc.length+routedDsp.length+4}+ PoE ports`);
   } else {
+    if(core.startsWith("AV switcher")) add("core","Video","AV switcher","av_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
     if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
     if(core.startsWith("Matrix")) add("core","Video","Matrix switcher","matrix",1,core.replace("Matrix switcher ",""));
     if(L.some(i=>i.key==="core") && daActive()) add("da","Video","Distribution amplifier","da",1,`switcher out → ${daDisplays()} displays (all show the same image)`);
@@ -1031,7 +1039,7 @@ function srcNeedsExt(s){
 function daDisplays(){ return S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; }
 function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; if(m==="on") return true;
   if(S.picks.core===CUSTOM) return false; const p=S.picks.core?S.picks.core:null;
-  if(!p){ const rc=recommendCore().name, ck=rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
+  if(!p){ const rc=recommendCore().name, ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
     const nS=S.sources.length, nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
     return sized.length>0 && !sized.some(q=>IO[q[1]][0]>=nS && IO[q[1]][1]>=nD) && sized.some(q=>IO[q[1]][0]>=nS); }
   const mdl=Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
@@ -1283,7 +1291,7 @@ function diagram(){
   let coreId=null;
   if(!direct){
     const ck=avoip?"netsw":"core";
-    const title=avoip?"AV network switch":core.startsWith("Matrix")?"Matrix switcher":"Presentation switcher";
+    const title=avoip?"AV network switch":core.startsWith("Matrix")?"Matrix switcher":core.startsWith("AV switcher")?"AV switcher":"Presentation switcher";
     coreId=node("core",2,rowY(0),title,model(ck)||core,"core",Math.max(rowY(rows-1)+bh-rowY(0),bh*2.4));
   }
   const srcEnd={};
