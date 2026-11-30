@@ -988,6 +988,9 @@ function items(){
   const camCat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"};
   const camGroups={}; S.cameras.forEach(c=>{ (camGroups[c.type]=camGroups[c.type]||[]).push(c); });
   Object.entries(camGroups).forEach(([t,cs])=>add("cam_"+camCat[t],"Cameras",t.split(" (")[0]+(cs.some(c=>c.tracking)?" (tracking)":""),camCat[t],cs.length,cs.map(c=>`${c.name}: ${c.mount}, ${c.conn}`).join("; ")));
+  { const hc=S.cameras.filter(c=>c.conn==="HDBaseT"), nat=hc.filter(camNativeHdbt);
+    if(hc.length-nat.length) add("camtx","Cameras","HDBaseT transmitter (camera)","hdbt_tx",hc.length-nat.length,"at the camera; HDMI from camera");
+    if(hc.length) add("camrx","Cameras","HDBaseT receiver (camera)","hdbt_rx",hc.length,nat.length?"at the rack; camera has built-in HDBaseT out":"at the rack; HDMI into switcher"); }
   if(S.conf.usbBridge) add("usb","Cameras","USB bridge","usb_bridge",1,"laptop ↔ room cameras/mics");
   if(S.conf.avBridge) add("avb","Cameras","AV bridge","av_bridge",1,"camera switching + audio mix → USB / stream / record");
   // Control
@@ -1106,6 +1109,9 @@ function pickOf(it){
 function setPick(k,v){ S.picks[k]=v; if(v===CUSTOM){ S.custom=S.custom||{}; S.custom[k]=S.custom[k]||{brand:"",model:"",desc:""}; } save(); render(); }
 // What a custom item does, so it can be wired into the sketch
 const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (display / recorder)"],["audio","Audio to/from the DSP"],["ctl","Controlled by the control processor"],["net","On the network (switch port)"],["poe","Needs PoE"],["usb","USB to the room PC"]];
+// Cameras like the RoboSHOT HDBT models send HDBaseT themselves: they only need a receiver
+function camNativeHdbt(c){ const k={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
+  if(!k) return false; const key="cam_"+k; if(S.picks[key]===CUSTOM) return false; const p=pickOf({key,catKey:k}); return !!p && /HDBT|HDBaseT/.test(p[1]+" "+p[2]); }
 function xFn(x,k){ return !!(x.fn&&x.fn[k]); }
 function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:""}); save(); render();
   setTimeout(()=>{ const el=document.querySelectorAll(".extra-role"); el.length&&el[el.length-1].focus(); },50); }
@@ -1171,6 +1177,8 @@ function zoneLayout(N,E,o){
       else { const l=/Gooseneck/.test(t)?"Lectern":"Table"; L0(id,0,l,"Sources · "+l); } }
     else if((m=id.match(/^cam(\d+)$/))){ const mt=(S.cameras[+m[1]]||{}).mount||"Wall";
       if(mt==="Ceiling") L0(id,0,"Ceiling","Ceiling"); else if(mt==="Tabletop") L0(id,0,"Table","Sources · Table"); else if(mt==="Lectern") L0(id,0,"Lectern","Sources · Lectern"); else L0(id,0,"cam:"+mt,"Cameras · "+mt.toLowerCase()); }
+    else if((m=id.match(/^ctx(\d+)$/))){ const mt=(S.cameras[+m[1]]||{}).mount||"Wall"; L0(id,1,mt==="Ceiling"?"Ceiling":mt==="Tabletop"?"Table":mt==="Lectern"?"Lectern":"cam:"+mt,mt==="Ceiling"?"Ceiling":mt==="Tabletop"?"Sources · Table":mt==="Lectern"?"Sources · Lectern":"Cameras · "+mt.toLowerCase()); }
+    else if(/^crx\d+$/.test(id)) put(id,2,"rack",rackLabel,"C");
     else if(id==="tp"||id==="kp") L0(id,0,userLoc,"Sources · "+userLoc);
     else if(id==="occ") L0(id,0,"Ceiling","Ceiling");
     else if(id==="sched") L0(id,0,"door","Door · corridor");
@@ -1303,6 +1311,9 @@ function diagram(){
   S.audio.mics.forEach((m,i)=>A[0].push({id:"mic"+i,title:`Mic ×${m.qty||1} · ${m.type}`,sub:model("mic"+i),kind:"aud"}));
   const camCat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"};
   S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+camCat[c.type])+" · "+c.mount,kind:"conf"}));
+  S.cameras.forEach((c,i)=>{ if(c.conn!=="HDBaseT") return;
+    if(!camNativeHdbt(c) && has("camtx")) A[1].push({id:"ctx"+i,title:"HDBaseT Tx",sub:model("camtx"),kind:"ep"});
+    if(has("camrx")) A[1].push({id:"crx"+i,title:"HDBaseT Rx",sub:model("camrx"),kind:"ep"}); });
   if(has("usb")) A[1].push({id:"usb",title:"USB bridge",sub:model("usb"),kind:"conf"});
   if(has("avb")) A[1].push({id:"avb",title:"AV bridge",sub:model("avb"),kind:"conf"});
   if(has("dsp")) A[2].push({id:"dspx",title:aecOn()?`DSP · AEC ${aecChannels()} ch`:"DSP",sub:model("dsp"),kind:"aud"});
@@ -1318,6 +1329,7 @@ function diagram(){
   S.cameras.forEach((c,i)=>{ const id="cam"+i;
     if(c.conn==="USB") edge(id,N.usb?"usb":pcIdx>=0?"s"+pcIdx:null,"usb","USB");
     else if(c.conn==="IP / NDI") edge(id,"net","net","PoE · IP/NDI");
+    else if(c.conn==="HDBaseT" && N["crx"+i]){ let a=id; if(N["ctx"+i]){ edge(id,"ctx"+i,"video","HDMI"); a="ctx"+i; } edge(a,"crx"+i,"video","HDBaseT"); edge("crx"+i,N.avb?"avb":coreId,"video","HDMI"); }
     else edge(id,N.avb?"avb":coreId,"video",c.conn);
     if(c.type.startsWith("Video bar") && dspId) edge(id,dspId,"audio","USB/Dante");
   });
