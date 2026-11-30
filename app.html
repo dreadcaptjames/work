@@ -649,6 +649,11 @@ function linkProto(m,hub){ const a=protos(m), b=hub?protos(hub):null; if(!a) ret
   if(!b) return has(a,pref)?pref:null;
   for(const n of [pref,"Dante","Q-LAN","AES67","AVB / Milan"]) if(has(a,n)&&has(b,n)) return n; return null; }
 function netOk(m,proto){ const s=protos(m); if(!s||proto==="Analog only") return true; return s.has(proto)||(proto==="Dante"&&s.has("Dante*")); }
+// Switchers with an analog audio output (audio de-embedding) that can feed an amp directly when there is no DSP
+const AUDIO_OUT=new Set(["HD-MD2X1-8K","HD-MD4X1-4KZ-E","HD-MD4X2-4KZ-E","HD-PS401","HD-PS402","HD-PS622","IN1604","IN1606","IN1608 xi","DTP3 CrossPoint 42","VS-411X","AT-UHD-SW-510W","AT-OME-PS62"]);
+function noDspAudioPath(){ // where speaker audio comes from when there is no DSP
+  const c=items().find(i=>i.key==="core"); if(!c) return {from:"display",ok:false};
+  if(S.picks.core===CUSTOM) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
 const AEC_CAP = {"TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"IntelliMix P300":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
 const NETPORT = {
@@ -938,6 +943,10 @@ function transport(dist){ dist=+dist||0; if(!dist) return "?"; if(dist<=25) retu
 
 function checks(){
   const n=[];
+  if(!needsDSP() && items().some(i=>i.key==="amp") && !(S.conf.usbBridge&&(S.audio.dsp==="USB bridge handles it"||usbBridgeIsDsp()))){ const pth=noDspAudioPath();
+    if(pth.from==="core" && pth.ok) n.push("No DSP: speaker audio comes from the switcher's analog audio output straight to the amp — volume is set at the switcher or amp, with no EQ or mic mixing.");
+    else if(pth.from==="core") n.push("No DSP: the amp needs an audio feed — confirm the switcher has an analog audio output, or add an HDMI audio de-embedder (e.g. Extron HAE 100 4K PLUS) between switcher and amp.");
+    else n.push("No DSP and no switcher: feed the amp from the display's audio output or an HDMI audio de-embedder, or use the display speakers."); }
   { const pr=audioNet(), dev=audioNetDevices(), forced=S.audio.net&&S.audio.net!=="auto", hub=hubModel();
     if(dev.length && pr!=="Analog only"){
       dev.forEach(([role,m])=>{ const ps=protos(m);
@@ -1442,6 +1451,9 @@ function diagram(){
   if(N.usb && dspId && !usbHub) edge("usb",dspId,"usb","USB audio");
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
+  if(!dspId && N.amp){ const pth=noDspAudioPath();
+    if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)":"audio · needs de-embedder ⚠");
+    else { const d=S.displays.findIndex(x=>routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
   if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
