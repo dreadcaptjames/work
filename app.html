@@ -392,14 +392,26 @@ const CAT = {
     ["Crestron","UC-ENGINE","Teams/Zoom room compute","crestron","ml"],
     ["Q-SYS","NC-Series + Core","Q-SYS native UC","qsys","ml"],
     ["Lenovo","ThinkSmart Core","Teams Room compute","*","ml"]],
+  av_bridge:[
+    ["Vaddio","AV Bridge Mini","1 camera + 2-ch audio → USB 3.0 and IP stream, half-rack","*","s"],
+    ["Vaddio","AV Bridge Nano","Compact 1-input USB + IP streaming bridge","*","s"],
+    ["Vaddio","AV Bridge 2x1","2 HDMI in, Dante + analog audio → USB 3.0, HDMI, RTMP","*","sm"],
+    ["Vaddio","EasyIP Mixer","Mixes up to 4 EasyIP cameras + Dante audio → USB/HDMI","*","m"],
+    ["Vaddio","AV Bridge MatrixMIX","8×2 video mixer with multiviewer, 11×7 audio, USB 3.0 + RTSP","*","ml"],
+    ["Q-SYS","I/O-USB Bridge","Q-SYS cameras + AEC audio to USB (Q-SYS systems)","qsys","sml"]],
   cam_ptz:[
     ["Logitech","Rally Camera","PTZ, USB","*","sm"],
     ["Q-SYS","NC-12x80","12× PTZ network camera","qsys","m"],
     ["Q-SYS","NC-20x60","20× PTZ network camera","qsys","ml"],
     ["Crestron","1 Beyond i12","PTZ, auto-tracking","crestron","m"],
     ["Crestron","1 Beyond i20","20× PTZ, auto-tracking","crestron","ml"],
-    ["Vaddio","RoboSHOT 12E HDBT","12× PTZ, HDBaseT","*","m"],
+    ["Vaddio","RoboSHOT 12E HDBT","12× PTZ, HDBaseT + HDMI + IP","*","sm"],
+    ["Vaddio","RoboSHOT 30E HDBT","30× PTZ, HDBaseT + HDMI + IP, large rooms","*","ml"],
+    ["Vaddio","RoboSHOT 30E-M","30× PTZ, USB 3.0, Teams Rooms certified","*","ml"],
     ["Vaddio","RoboSHOT 20 UHD","20× 4K PTZ","*","ml"],
+    ["Vaddio","PrimeSHOT 20 HDMI","20× PTZ, HDMI + IP","*","m"],
+    ["Vaddio","EasyIP 10","10× IP PTZ, PoE+","*","sm"],
+    ["Vaddio","EasyIP 20","20× IP PTZ, HDMI + IP, PoE+","*","m"],
     ["Panasonic","AW-UE40","4K PTZ","*","m"],
     ["Panasonic","AW-UE80","4K PTZ, NDI","*","ml"],
     ["Sony","SRG-X400","4K PTZ","*","ml"],
@@ -408,12 +420,15 @@ const CAT = {
   cam_fixed:[
     ["Huddly","IQ","Fixed wide-angle, AI framing, USB","*","s"],
     ["Logitech","Sight","Tabletop 315° AI companion camera","*","sm"],
-    ["AVer","CAM340+","4K fixed wide, USB","*","s"]],
+    ["AVer","CAM340+","4K fixed wide, USB","*","s"],
+    ["Vaddio","EasyIP 30","Wide ePTZ IP camera, PoE+","*","s"]],
   cam_intel:[
     ["Huddly","L1","Intelligent wide, AI framing, IP/PoE","*","sm"],
     ["Logitech","Rally Camera","PTZ with auto-framing","*","sm"],
     ["Poly","Studio E70","Dual-lens camera with speaker framing","*","m"],
     ["Crestron","1 Beyond i12","Auto-tracking PTZ","crestron","m"],
+    ["Vaddio","IntelliSHOT","Auto-tracking presenter camera, USB/HDMI/IP","*","sm"],
+    ["Vaddio","IntelliSHOT-M","Auto-tracking camera, Teams Rooms certified","*","sm"],
     ["Q-SYS","NC-20x60","PTZ with Q-SYS Seervision tracking","qsys","ml"]],
   cam_bar:[
     ["Logitech","Rally Bar Huddle","Video bar: camera + mics + speakers","*","s"],
@@ -427,8 +442,9 @@ const CAT = {
     ["Yealink","MeetingBar A40","Video bar","*","sm"]],
   usb_bridge:[
     ["Logitech","Swytch","BYOD laptop link to room cameras/mics","*","sm"],
-    ["Vaddio","OneLINK Bridge","USB/HDMI bridge for room cameras and audio","*","m"],
-    ["Q-SYS","NV-32-H / I/O-USB Bridge","USB bridge to Q-SYS","qsys","sm"],
+    ["Vaddio","OneLINK Bridge","HDBaseT camera + room audio to USB 3.0, HDMI and IP","*","sm"],
+    ["Q-SYS","I/O-USB Bridge","Q-SYS cameras + AEC audio to a laptop over USB, PoE","qsys","sml"],
+    ["Shure","ANIUSB-MATRIX","Dante ↔ USB audio bridge with matrix mixer (audio only)","*","sm"],
     ["Crestron","AirMedia AM-3200 (USB)","Wired/wireless BYOD conferencing","crestron","sm"]],
 
   // ---- Sources ----
@@ -561,7 +577,8 @@ const SPEC = {
   "Parlé TCM-X":{cov:400},"Parlé TCM-XA":{cov:400},"ATND1061":{cov:900},"NM-T1":{cov:400},
   "Rally Bar Huddle":{len:10},"Rally Bar Mini":{len:13},"Rally Bar":{len:16},"Studio X52":{len:16},"Studio X72":{len:22},
   "Neat Bar":{len:13},"Neat Bar Pro":{len:20},"MeetingBar A20":{len:10},"MeetingBar A30":{len:13},"MeetingBar A40":{len:20},
-  "Rally Camera":{zoom:15},"NC-12x80":{zoom:12},"NC-20x60":{zoom:20},"1 Beyond i12":{zoom:12},"1 Beyond i20":{zoom:20},"RoboSHOT 12E HDBT":{zoom:12},
+  "Rally Camera":{zoom:15},"NC-12x80":{zoom:12},"NC-20x60":{zoom:20},"1 Beyond i12":{zoom:12},"1 Beyond i20":{zoom:20},"RoboSHOT 12E HDBT":{zoom:12},"RoboSHOT 30E HDBT":{zoom:30},"RoboSHOT 30E-M":{zoom:30},"PrimeSHOT 20 HDMI":{zoom:20},"EasyIP 10":{zoom:10},"EasyIP 20":{zoom:20},
+  "AV Bridge Mini":{vin:1},"AV Bridge Nano":{vin:1},"AV Bridge 2x1":{vin:2},"EasyIP Mixer":{vin:4},"AV Bridge MatrixMIX":{vin:8},"I/O-USB Bridge":{vin:2},
   "RoboSHOT 20 UHD":{zoom:20},"AW-UE40":{zoom:24},"AW-UE80":{zoom:20},"SRG-X400":{zoom:20},"CAM520 Pro3":{zoom:18},"L1":{zoom:0},
   "CEN-SWPOE-10":{ports:8},"CEN-SWPOE-ULTRA-12":{ports:10},"ClickShare C-10":{seats:6},"ClickShare CX-20":{seats:8},"ClickShare CX-30":{seats:14},"ClickShare CX-50 Gen 2":{seats:40}
 };
@@ -576,6 +593,7 @@ function needs(it){
   if((k==="cam_bar"||k==="vc_teams") && len) r.len=[len,`${len} ft room depth`];
   if(k==="cam_ptz" && len){ const z=len<=20?0:len<=35?12:20; if(z) r.zoom=[z,`${len} ft to the far seats`]; }
   if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined" && LAST_PORTS.length) r.ports=[LAST_PORTS.length,`${LAST_PORTS.length} network devices`];
+  if(k==="av_bridge"){ const v=S.cameras.filter(c=>c.conn!=="USB").length+(S.conf.avContent?1:0); if(v) r.vin=[v,`${v} video input${v>1?"s":""}`]; }
   if(k==="wireless" && seats) r.seats=[seats,`${seats} seats`];
   return r;
 }
@@ -611,7 +629,7 @@ const blank = () => ({
   routing:{mode:"auto",preview:false},
   audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false},
   cameras:[],
-  conf:{farEnd:false,usbBridge:false},
+  conf:{farEnd:false,usbBridge:false,avBridge:false,avContent:false},
   control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:""},
   infra:{maxRun:"",rackLoc:"Credenza",network:"Shared corporate",power:"",notes:"",eco:"auto"},
   picks:{}, custom:{}, extras:[], view:{netLines:false}
@@ -761,7 +779,10 @@ Cameras(){
   <label>Quick add</label><div class="chips noprint">${[["Front of room","PTZ","Rear wall","Presenter"],["Audience","PTZ","Front wall","Audience"],["Wide room","Fixed wide","Above display","Whole room"],["Auto-framing","Intelligent / auto-framing","Below display","Table / participants"]].map(q=>`<button onclick='addCamera(${JSON.stringify(q)})'>＋ ${q[0]}</button>`).join("")}</div>
   <div class="addrow"><button onclick="addCamera()">＋ Add camera</button></div>
   ${chk("Room joins video calls (far-end audio, turns AEC on in auto)","conf.farEnd",S.conf.farEnd,true)}
-  ${chk("USB bridge so a laptop can use the room cameras and mics","conf.usbBridge",S.conf.usbBridge,true)}
+  <label>Bridges</label>
+  ${chk("USB bridge (BYOM): a laptop uses the room cameras and mics for its own calls","conf.usbBridge",S.conf.usbBridge,true)}
+  ${chk("AV bridge: switch cameras and mix room audio into USB / streaming for lecture capture, recording or hybrid","conf.avBridge",S.conf.avBridge,true)}
+  ${S.conf.avBridge?chk("Include presentation content as an AV bridge input","conf.avContent",S.conf.avContent,true):""}
   ${S.cameras.some(c=>c.conn==="USB") && !S.conf.usbBridge ? `<div class="note">USB cameras need a USB host: a room PC or a USB bridge. Turn on the USB bridge above if a laptop drives the call.</div>`:""}
   ${S.cameras.some(c=>c.conn==="USB" && ["Rear wall","Ceiling"].includes(c.mount)) ? `<div class="note warn">USB runs past ~16 ft need an active extender. Consider IP or HDBaseT for rear-wall or ceiling cameras.</div>`:""}`;
 },
@@ -890,7 +911,7 @@ function checks(){
   items().forEach(it=>{ if(it.extra||S.picks[it.key]===CUSTOM||it.key==="core") return; const p=pickOf(it); if(p&&fits(it,p)===false){
       const nd=needs(it), sp=SPEC[p[1]]||{}, why=Object.entries(nd).filter(([k,[v]])=>k in sp&&sp[k]<v).map(([k,[v,l]])=>l).join(", ");
       const tip={cam_bar:"video bars top out around 20 ft — use a PTZ/wide camera with ceiling or table mics",vc_teams:"video bars top out around 20 ft — use a room kit with separate camera and mics",
-        mic_ceiling:"add ceiling mic units",dsp_open:"step up a DSP or add a Dante/AVB I/O expander",dsp_small:"switch to an open-architecture DSP",wireless:"use a large-room model",cam_ptz:"use a longer-zoom camera"}[it.catKey]||"pick a larger model";
+        mic_ceiling:"add ceiling mic units",av_bridge:"step up to an AV Bridge MatrixMIX or a production switcher",dsp_open:"step up a DSP or add a Dante/AVB I/O expander",dsp_small:"switch to an open-architecture DSP",wireless:"use a large-room model",cam_ptz:"use a longer-zoom camera"}[it.catKey]||"pick a larger model";
       n.push(`${esc(p[1])} (${esc(it.role)}) is undersized${why?" for "+why:""} — ${tip}.`); } });
   { const cm=S.audio.mics.find(m=>m.type==="Ceiling array"), it=items().find(i=>i.catKey==="mic_ceiling");
     if(cm && it && roomArea()){ const cov=(SPEC[pickOf(it)[1]]||{}).cov; if(cov){ const want=Math.ceil(roomArea()/cov);
@@ -966,6 +987,7 @@ function items(){
   const camGroups={}; S.cameras.forEach(c=>{ (camGroups[c.type]=camGroups[c.type]||[]).push(c); });
   Object.entries(camGroups).forEach(([t,cs])=>add("cam_"+camCat[t],"Cameras",t.split(" (")[0]+(cs.some(c=>c.tracking)?" (tracking)":""),camCat[t],cs.length,cs.map(c=>`${c.name}: ${c.mount}, ${c.conn}`).join("; ")));
   if(S.conf.usbBridge) add("usb","Cameras","USB bridge","usb_bridge",1,"laptop ↔ room cameras/mics");
+  if(S.conf.avBridge) add("avb","Cameras","AV bridge","av_bridge",1,"camera switching + audio mix → USB / stream / record");
   // Control
   const t=S.control.type;
   if(t==="Touch panel") add("tp","Control","Touch panel","touch",+S.control.panels||1);
@@ -1031,6 +1053,8 @@ function fits(it,p){
     const ae=!aecOn()?true:c==="sw"?true:typeof c==="number"?c>=aecChannels():null;
     if(ae===false||(sf.known&&!sf.ok)) return false; return ae===null||sf.unknown?null:true; }
   if(it.key==="amp" && AMPW[m]) return AMPW[m]>=ampNeedW();
+  if(it.key==="avb" && m==="EasyIP Mixer" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // mixes EasyIP (network) cameras only
+  if(it.key==="avb" && m==="I/O-USB Bridge" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // Q-SYS network cameras only
   const sf=specFit(it,m); if(sf.known) return sf.ok; if(sf.unknown) return null;
   return true;
 }
@@ -1056,7 +1080,7 @@ function pickWhy(it,p){
   if(it.key==="core" && IO[p[1]]) bits.push(`${S.sources.length} source${S.sources.length==1?"":"s"} + spare → ${IO[p[1]].join("×")}`);
   if(it.key==="amp" && AMPW[p[1]]) bits.push(`~${ampNeedW()} W load → ${AMPW[p[1]]} W`);
   if(it.key==="dsp" && aecOn() && typeof AEC_CAP[p[1]]==="number") bits.push(`${aecChannels()} AEC ch → ${AEC_CAP[p[1]]}`);
-  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports"}[k]||""}`); });
+  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs"}[k]||""}`); });
   return bits.length?(fits(it,p)===false?"⚠ Largest listed, still short: ":"Sized for: ")+bits.join(" · "):""; }
 function fitTag(it,p){ const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
 function aecCapText(model){ const c=AEC_CAP[model]; return c==="sw"?"software AEC (scales with licensing)":c?c+"-ch AEC":"no AEC listed"; }
@@ -1145,7 +1169,7 @@ function zoneLayout(N,E,o){
     else if(id==="occ") L0(id,0,"Ceiling","Ceiling");
     else if(id==="sched") L0(id,0,"door","Door · corridor");
     // ---- rack ----
-    else if(/^srx\d+$/.test(id)||/^wrx\d+$/.test(id)||id==="usb") put(id,2,"rack",rackLabel,"C");
+    else if(/^srx\d+$/.test(id)||/^wrx\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
     else if(["core","dspx","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^htx\d+$/.test(id)||id==="amp"||/^x_/.test(id)) put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
@@ -1272,6 +1296,7 @@ function diagram(){
   const camCat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"};
   S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+camCat[c.type])+" · "+c.mount,kind:"conf"}));
   if(has("usb")) A[1].push({id:"usb",title:"USB bridge",sub:model("usb"),kind:"conf"});
+  if(has("avb")) A[1].push({id:"avb",title:"AV bridge",sub:model("avb"),kind:"conf"});
   if(has("dsp")) A[2].push({id:"dspx",title:aecOn()?`DSP · AEC ${aecChannels()} ch`:"DSP",sub:model("dsp"),kind:"aud"});
   if(has("amp")) A[3].push({id:"amp",title:`Amplifier ×${has("amp").qty}`,sub:model("amp"),kind:"aud"});
   if(has("spk")){ const q=has("spk").qty, n=Number.isFinite(+q)&&+q>0?+q:0, per=7, rowsS=Math.max(1,Math.ceil(n/per));
@@ -1285,9 +1310,12 @@ function diagram(){
   S.cameras.forEach((c,i)=>{ const id="cam"+i;
     if(c.conn==="USB") edge(id,N.usb?"usb":pcIdx>=0?"s"+pcIdx:null,"usb","USB");
     else if(c.conn==="IP / NDI") edge(id,"net","net","PoE · IP/NDI");
-    else edge(id,coreId,"video",c.conn);
+    else edge(id,N.avb?"avb":coreId,"video",c.conn);
     if(c.type.startsWith("Video bar") && dspId) edge(id,dspId,"audio","USB/Dante");
   });
+  if(N.avb){ if(coreId) edge("avb",coreId,"video","program out"); if(dspId) edge(dspId,"avb","audio","room mix");
+    if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
+    if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
   if(N.usb && dspId) edge("usb",dspId,"usb","USB audio");
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
@@ -1315,7 +1343,7 @@ function diagram(){
   if(netId){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
-    link("dspx",port("dsp")||"LAN"); link("proc","LAN"); link("tp","PoE"); link("sched","PoE");
+    link("dspx",port("dsp")||"LAN"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
