@@ -618,6 +618,37 @@ function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!
   if(!sp || !ks.some(k=>k in sp)) return {known:false,unknown:true};
   let ok=true, sl=0; ks.forEach(k=>{ if(!(k in sp)) return; const have=sp[k], need=nd[k][0]; if(have<need) ok=false; sl+=(have-need)/Math.max(need,1); });
   return {known:true,ok,slack:sl}; }
+// Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
+const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
+const AUDIO_NET={
+  "MXA925":"DA","MXA920":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","IntelliMix P300":"DA","ANIUSB-MATRIX":"DA","ULX-D":"D","Axient Digital":"D","MXW":"D",
+  "TeamConnect Ceiling 2":"DA","TeamConnect Ceiling Medium":"DA","ATND1061":"D",
+  "Parlé TCM-X":"V","Parlé TCM-XA":"V","Parlé TTM-X":"V","Tesira AMP-450BP":"V","TesiraFORTÉ X 400":"DVA","TesiraFORTÉ X 800":"DVA","TesiraFORTÉ X 1600":"DVA","TesiraSERVER-IO":"V",
+  "Core Nano":"QADl","Core 8 Flex":"QADl","Core 110f":"QADl","Core 24f":"QADl","Core 510i":"QADl","NV-32-H (Core Capable)":"QDl","NM-T1":"Q","CX-Q 2K4":"Q","CX-Q 4K4":"Q","CX-Q 8K4":"Q","I/O-USB Bridge":"Q",
+  "Prism 4x4":"DA","Prism 8x8":"DA","Prism 12x12":"DA","Radius NX 12x8":"DA",
+  "NetPA U 1002":"D","NetPA U 1004":"D","Quattrocanali 4804 DSP+D":"DA",
+  "AV Bridge 2x1":"D","AV Bridge MatrixMIX":"D","EasyIP Mixer":"D"
+};
+const protos=m=>{ const c=AUDIO_NET[m]; if(!c) return null; const out=new Set(); if(/D(?!l)/.test(c.replace("Dl",""))) out.add("Dante"); if(c.includes("A")) out.add("AES67"); if(c.includes("Q")) out.add("Q-LAN"); if(c.includes("V")) out.add("AVB / Milan"); if(c.includes("Dl")) out.add("Dante*"); return out; };
+// The networked audio devices in this design: [label, model]
+function audioNetDevices(){ const out=[]; items().forEach(it=>{ if(it.extra||S.picks[it.key]===CUSTOM) return; const p=pickOf(it); if(p && AUDIO_NET[p[1]]) out.push([it.role,p[1],it]); }); return out; }
+function audioNet(){ const pick=S.audio.net||"auto"; if(pick!=="auto") return pick; const dev=audioNetDevices(); if(!dev.length) return "Analog only";
+  const hub=hubModel(); if(hub&&protos(hub)){ const hp=protos(hub); const order=["Dante","Q-LAN","AES67","AVB / Milan"].filter(n=>hp.has(n));
+    if(order.length){ const sc=n=>dev.filter(([,m])=>protos(m).has(n)||(n==="Dante"&&protos(m).has("Dante*"))).length; return order.sort((a,b)=>sc(b)-sc(a))[0]; } }
+  const score=n=>dev.filter(([,m])=>{ const s=protos(m); return s.has(n)||(n==="Dante"&&s.has("Dante*")); }).length;
+  return ["Dante","Q-LAN","AES67","AVB / Milan"].map(n=>[n,score(n)]).sort((a,b)=>b[1]-a[1])[0][0]; }
+// Auto mode: each device only has to share a protocol with the DSP it talks to (Q-SYS Cores and TesiraFORTÉ X bridge between protocols)
+let _hubBusy=false, _hubKey=null, _hubVal=null;
+function hubModel(){ const k=JSON.stringify([S.audio,S.picks,S.infra.eco,S.conf,S.project.length,S.project.width,S.project.seats,S.sources.length,S.displays.length,S.cameras.length]);
+  if(k===_hubKey) return _hubVal; _hubKey=k; _hubVal=null; _hubVal=hubModel0(); return _hubVal; }
+function hubModel0(){ const t=needsDSP(), ck=t==="Open-architecture DSP"?"dsp_open":t==="Small fixed DSP"?"dsp_small":null;
+  if(ck && S.picks.dsp!==CUSTOM) return pickOf({key:"dsp",catKey:ck})[1];
+  if(S.conf.usbBridge && S.picks.usb!==CUSTOM){ const u=pickOf({key:"usb",catKey:"usb_bridge"})[1]; if(AUDIO_NET[u]) return u; } return null; }
+function linkProto(m,hub){ const a=protos(m), b=hub?protos(hub):null; if(!a) return null; const pref=audioNet();
+  const has=(s,n)=>s.has(n)||(n==="Dante"&&s.has("Dante*"));
+  if(!b) return has(a,pref)?pref:null;
+  for(const n of [pref,"Dante","Q-LAN","AES67","AVB / Milan"]) if(has(a,n)&&has(b,n)) return n; return null; }
+function netOk(m,proto){ const s=protos(m); if(!s||proto==="Analog only") return true; return s.has(proto)||(proto==="Dante"&&s.has("Dante*")); }
 const AEC_CAP = {"TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"IntelliMix P300":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
 const NETPORT = {
@@ -643,7 +674,7 @@ const blank = () => ({
   project:{name:"",client:"",roomType:"Conference room",length:"",width:"",seats:"",notes:""},
   displays:[], sources:[], routes:{},
   routing:{mode:"auto",preview:false},
-  audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false},
+  audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false,net:"auto"},
   cameras:[],
   conf:{farEnd:false,usbBridge:false,avBridge:false,avContent:false},
   control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:""},
@@ -778,6 +809,8 @@ Audio(){
   <div class="grid">${sel("Speaker type","audio.speakers",["Ceiling","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers)}
   ${field("Speaker qty","audio.speakerCount",a.speakerCount,"number")}
   ${sel("DSP","audio.dsp",["auto","Not needed","USB bridge handles it","Small fixed DSP","Open-architecture DSP","Built into codec/bar"],a.dsp,true)}
+  ${sel("Network audio","audio.net",["auto","Dante","AES67","Q-LAN","AVB / Milan","Analog only"],a.net||"auto",true)}
+  <p class="q" style="font-size:.8rem;margin-top:-.3rem">Auto uses the protocol most of your gear speaks (now: <b>${esc(audioNet())}</b>). Gear that can't join it is flagged in Review.</p>
   ${a.dsp==="auto"&&usbBridgeIsDsp()?`<div class="note">No separate DSP: the mics' built-in IntelliMix processing (AEC, auto-mix) plus the ANIUSB-MATRIX handle audio for the laptop, and its analog output feeds the amp.</div>`:""}
   ${sel("Echo cancellation (AEC)","audio.aec",["auto","Required","Not needed"],a.aec||"auto",true)}</div>
   <div class="note">${aecSummary()}</div>
@@ -905,6 +938,24 @@ function transport(dist){ dist=+dist||0; if(!dist) return "?"; if(dist<=25) retu
 
 function checks(){
   const n=[];
+  { const pr=audioNet(), dev=audioNetDevices(), forced=S.audio.net&&S.audio.net!=="auto", hub=hubModel();
+    if(dev.length && pr!=="Analog only"){
+      dev.forEach(([role,m])=>{ const ps=protos(m);
+        const lp = forced ? (netOk(m,pr)?pr:null) : (m===hub ? (netOk(m,pr)||[...ps].length?pr:null) : linkProto(m,hub));
+        if(lp){ if(lp==="Dante" && !ps.has("Dante") && ps.has("Dante*")) n.push(`${esc(m)} (${esc(role)}) needs the Q-SYS Software-based Dante license to talk to the Dante gear — 8×8 is included on most Cores; confirm the channel count.`);
+          if(!forced && m!==hub && lp!==pr) n.push(`${esc(m)} (${esc(role)}) connects over ${lp}; the DSP bridges it to ${pr}.`);
+          if(lp==="Dante" && hub && m!==hub && protos(hub).has("Dante*") && !protos(hub).has("Dante") && !n.some(x=>x.includes("Software-based Dante"))) n.push(`${esc(hub)} needs the Q-SYS Software-based Dante license to receive ${esc(m)} — 8×8 is included on most Cores; confirm the channel count.`);
+          return; }
+        const fix = pr==="Dante" && ps.has("AES67") ? "it can meet the Dante gear over AES67 — enable AES67 on the Dante devices, or pick a Dante model"
+          : ps.has("AVB / Milan") && !ps.has("Dante") ? "Biamp AVB gear needs a TesiraFORTÉ X or TesiraCONNECT TC-5D to bridge AVB ↔ Dante, or pick a "+pr+" model"
+          : ps.has("Q-LAN") && !ps.has("AES67") ? "Q-SYS peripherals only speak Q-LAN — they need a Q-SYS Core as the DSP, or pick a "+pr+" model"
+          : pr==="AES67" && ps.has("Dante") ? "this model is Dante-only (no AES67 mode) — pick an AES67-capable model or bridge through a DSP"
+          : "pick a model that supports "+pr+" or add a protocol bridge";
+        n.push(`Network audio mismatch: ${esc(m)} (${esc(role)}) doesn't speak ${forced?pr:"a protocol shared with "+esc(hub||"the rest of the system")} — ${fix}.`); });
+      if(pr==="AES67") n.push("AES67: enable AES67 mode on Dante devices, run PTPv2 with one grandmaster, and allow multicast (IGMP snooping + querier) on the audio VLAN.");
+      if(pr==="AVB / Milan") n.push("AVB / Milan: every switch between AVB devices must be AVB/Milan-capable (gPTP, stream reservation).");
+      if(pr==="Dante" && dev.length>1) n.push("Dante: put audio on its own VLAN or QoS class (DSCP 56/46), with IGMP snooping + querier if multicast flows are used.");
+    } }
   if(!S.displays.length) n.push("No displays defined.");
   if(!S.sources.length) n.push("No sources defined.");
   S.displays.forEach(d=>{ if(!routed().some(r=>r[1]===d.id)) n.push(`${esc(d.name)} has no sources routed to it.`); if(!d.dist && (!d.tx||d.tx==="Auto")) n.push(`${esc(d.name)}: cable distance unknown — enter it or set Transport to HDMI / HDBaseT.`);
@@ -1091,6 +1142,10 @@ function choices(catKey){
 // Does a catalog entry have the capacity this design needs? (true = fits, false = too small, null = unknown)
 function fits(it,p){
   const m=p[1];
+  if(S.audio.net && !["auto","Analog only"].includes(S.audio.net) && AUDIO_NET[m] && !netOk(m,S.audio.net)) return false;
+  if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
+    if(h && h!==m && protos(h)){ const a=protos(m), b=protos(h), sh=n=>(a.has(n)||(n==="Dante"&&a.has("Dante*")))&&(b.has(n)||(n==="Dante"&&b.has("Dante*")));
+      if(!["Dante","Q-LAN","AES67","AVB / Milan"].some(sh)) return false; } } // can't talk to this room's DSP
   if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; return i>=S.sources.length && o>=(S.routing.da==="on"?1:S.displays.length) || (i>=S.sources.length && daActive()); }
   if(it.key==="da" && IO[m]) return IO[m][0]===1 && IO[m][1]>=daDisplays();
   if(it.key==="core") return null;
@@ -1129,7 +1184,8 @@ function pickWhy(it,p){
   if(it.key==="dsp" && aecOn() && typeof AEC_CAP[p[1]]==="number") bits.push(`${aecChannels()} AEC ch → ${AEC_CAP[p[1]]}`);
   const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs"}[k]||""}`); });
   return bits.length?(fits(it,p)===false?"⚠ Largest listed, still short: ":"Sized for: ")+bits.join(" · "):""; }
-function fitTag(it,p){ const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
+function fitTag(it,p){ const net=S.audio.net&&!["auto","Analog only"].includes(S.audio.net)&&AUDIO_NET[p[1]]&&!netOk(p[1],S.audio.net);
+  if(net) return " — no "+S.audio.net; const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
 function aecCapText(model){ const c=AEC_CAP[model]; return c==="sw"?"software AEC (scales with licensing)":c?c+"-ch AEC":"no AEC listed"; }
 const CUSTOM="__custom__";
 function pickOf(it){
@@ -1368,7 +1424,10 @@ function diagram(){
   const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
   const dspId=N.dspx?"dspx":usbHub?"usb":null;
   const port=k=>{ const it=has(k); if(!it) return null; if(S.picks[k]===CUSTOM) return null; return NETPORT[pickOf(it)[1]]||null; };
-  S.audio.mics.forEach((m,i)=>{ const np=port("mic"+i); edge("mic"+i,dspId,"audio",np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
+  const AN=audioNet(), netLbl=k=>{ const it=has(k); const mm=it&&S.picks[k]!==CUSTOM?pickOf(it)[1]:""; const ps=protos(mm); if(!ps) return null;
+    const f=S.audio.net&&S.audio.net!=="auto"; const lp=f?(netOk(mm,AN)?AN:null):linkProto(mm,hubModel());
+    return lp?lp.replace(" / Milan",""):[...ps].filter(x=>x!=="Dante*")[0].replace(" / Milan","")+" ⚠"; };
+  S.audio.mics.forEach((m,i)=>{ const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
   S.cameras.forEach((c,i)=>{ const id="cam"+i;
     if(c.conn==="USB") edge(id,N.usb?"usb":pcIdx>=0?"s"+pcIdx:null,"usb","USB");
@@ -1383,7 +1442,7 @@ function diagram(){
   if(N.usb && dspId && !usbHub) edge("usb",dspId,"usb","USB audio");
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
-  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":null,"audio",N.amp?(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog"):"");
+  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
 
