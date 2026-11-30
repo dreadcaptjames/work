@@ -1253,7 +1253,7 @@ function zoneLayout(N,E,o){
   settle(Z.rack?Z.rack.ids.filter(id=>N[id].col===2):[],2);
   settle(Z.rack?Z.rack.ids.filter(id=>N[id].col===4):[],4);
   // core blocks: tall, spanning what they connect to
-  const blocks=["core","dspx","proc","net"].filter(k=>N[k]); let floor=TOP+28;
+  const blocks=["core","da","dspx","proc","net"].filter(k=>N[k]); Object.keys(N).forEach(k=>{ if(N[k].col===3 && !blocks.includes(k)) blocks.push(k); }); let floor=TOP+28; // every center box gets its own slot
   blocks.forEach(k=>{ const ys=E.filter(e=>(e.a===k||e.b===k)&&e.k!=="net"&&e.k!=="control").map(e=>N[e.a===k?e.b:e.a]).filter(n=>n&&n.y!==undefined&&n.col!==3);
     let top=ys.length?Math.min(...ys.map(n=>n.y)):floor, bot=ys.length?Math.max(...ys.map(n=>n.y+nh(n))):floor+100;
     top=Math.max(top-6,floor); const h=Math.max(100,bot-top+6); N[k].y=top; N[k].h=h; floor=top+h+38; });
