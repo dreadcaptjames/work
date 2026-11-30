@@ -343,7 +343,8 @@ const CAT = {
 
   // ---- Microphones ----
   mic_ceiling:[
-    ["Shure","MXA920","Ceiling array, automatic coverage","*","ml"],
+    ["Shure","MXA925","Ceiling array, automatic coverage, AI AEC, dual RJ45","*","sml"],
+    ["Shure","MXA920","Ceiling array, automatic coverage (previous generation)","*","ml"],
     ["Shure","MXA902","Ceiling array with integrated speaker","*","sm"],
     ["Sennheiser","TeamConnect Ceiling 2","Beamforming ceiling array","*","ml"],
     ["Sennheiser","TeamConnect Ceiling Medium","Beamforming ceiling array, smaller rooms","*","sm"],
@@ -582,7 +583,7 @@ const SPEC = {
   "IntelliMix P300":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:4,aout:4},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
   "Core Nano":{ain:0,aout:0},"Core 8 Flex":{ain:8,aout:8},"Core 110f":{ain:16,aout:16},"Core 24f":{ain:16,aout:16},"Core 510i":{ain:32,aout:32},
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
-  "MXA920":{cov:900},"MXA902":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
+  "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
   "Parlé TCM-X":{cov:400},"Parlé TCM-XA":{cov:400},"ATND1061":{cov:900},"NM-T1":{cov:400},
   "Rally Bar Huddle":{len:10},"Rally Bar Mini":{len:13},"Rally Bar":{len:16},"Studio X52":{len:16},"Studio X72":{len:22},
   "Neat Bar":{len:13},"Neat Bar Pro":{len:20},"MeetingBar A20":{len:10},"MeetingBar A30":{len:13},"MeetingBar A40":{len:20},
@@ -617,7 +618,7 @@ const NETPORT = {
   "HD-PS622":"LAN","HD-PS402":"LAN","IN1608 xi":"LAN","IN1606":"LAN","AT-OME-PS62":"LAN","NV-32-H (Core Capable)":"Q-LAN",
   "DXP 84 HD 4K PLUS":"LAN","DXP 88 HD 4K PLUS":"LAN","DXP 168 HD 4K PLUS":"LAN","AT-UHD-PRO3-88M":"LAN",
   "AMP-X300":"LAN","CX-Q 2K4":"Q-LAN","NetPA U 1004":"PoE+ · Dante",
-  "MXA920":"PoE · Dante","MXA310":"PoE · Dante","TeamConnect Ceiling 2":"PoE · Dante","Parlé TCM-X":"PoE · network audio","NM-T1":"PoE · Q-LAN","ULX-D":"Dante",
+  "MXA925":"PoE+ · Dante","MXA920":"PoE · Dante","MXA310":"PoE · Dante","TeamConnect Ceiling 2":"PoE · Dante","Parlé TCM-X":"PoE · network audio","NM-T1":"PoE · Q-LAN","ULX-D":"Dante",
   "TesiraFORTÉ X 400":"Dante · LAN","TesiraFORTÉ X 800":"Dante · LAN","IntelliMix P300":"PoE · Dante","Core Nano":"Q-LAN","Core 8 Flex":"Q-LAN",
   "HD-PS401":"LAN","IN1604":"LAN","DTP3 CrossPoint 42":"LAN","DXP 44 HD 4K PLUS":"LAN","DXP 1616 HD 4K PLUS":"LAN","DM-MD8X8-CPU3":"LAN","DM-MD16X16-CPU3":"LAN","DM-MD32X32-CPU3":"LAN","AT-UHD-PRO3-66M":"LAN","VS-88H2":"LAN",
   "CX-Q 4K4":"Q-LAN","CX-Q 8K4":"Q-LAN","NetPA U 1002":"PoE+ · Dante","Tesira AMP-450BP":"PoE+ · AVB","Quattrocanali 4804 DSP+D":"Dante · LAN",
@@ -1090,7 +1091,8 @@ function slack(it,p){
   if(it.key==="dsp"){ const sf=specFit(it,m), ae=aecOn()&&typeof AEC_CAP[m]==="number"?AEC_CAP[m]-aecChannels():null;
     if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&AEC_CAP[m]==="sw") return null; }
   if(it.key==="amp" && AMPW[m]){ const n=ampNeedW()||1; return (AMPW[m]-n)/Math.max(n,50)*4; }
-  const sf=specFit(it,m); return sf.known?sf.slack:null;
+  const sf=specFit(it,m); if(sf.known && it.catKey==="mic_ceiling" && sf.ok) return 0; // extra mic coverage costs nothing: keep the list order (MXA925 first)
+  return sf.known?sf.slack:null;
 }
 // Oversized = well past what's needed, beyond a sensible spare margin
 function oversized(it,p){ const x=slack(it,p); if(x==null||fits(it,p)!==true) return false;
