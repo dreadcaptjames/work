@@ -143,6 +143,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   .bom .nt:empty{display:none}
 }
 @media print{.navbar,.stepper{display:none!important}header{position:static}}
+.xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}
 .resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
 </style>
 <script src="themes.js"></script>
@@ -673,7 +674,7 @@ function panelLocGuess(){ return S.sources.find(x=>x.loc==="Lectern")?"Lectern":
 function pickRow(path,cur,opts,labels){ return `<div class="pickrow">${opts.map((o,i)=>`<button class="sm ${String(cur)===String(o)?"pri":""}" onclick='setPath(${JSON.stringify(path)},${JSON.stringify(o)});renderKeepFocus()'>${esc(labels?labels[i]:o)}</button>`).join("")}</div>`; }
 function setPath(path, val){
   const keys = path.split("."); let o = S;
-  for(let i=0;i<keys.length-1;i++) o = o[keys[i]];
+  for(let i=0;i<keys.length-1;i++) o = (o[keys[i]] ??= {});
   o[keys.at(-1)] = val; save();
 }
 document.addEventListener("input", e => {
@@ -1103,6 +1104,9 @@ function pickOf(it){
   return sized.length?sized.slice().sort((a,b)=>slack(it,b)-slack(it,a))[0]:ch[0];
 }
 function setPick(k,v){ S.picks[k]=v; if(v===CUSTOM){ S.custom=S.custom||{}; S.custom[k]=S.custom[k]||{brand:"",model:"",desc:""}; } save(); render(); }
+// What a custom item does, so it can be wired into the sketch
+const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (display / recorder)"],["audio","Audio to/from the DSP"],["ctl","Controlled by the control processor"],["net","On the network (switch port)"],["poe","Needs PoE"],["usb","USB to the room PC"]];
+function xFn(x,k){ return !!(x.fn&&x.fn[k]); }
 function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:""}); save(); render();
   setTimeout(()=>{ const el=document.querySelectorAll(".extra-role"); el.length&&el[el.length-1].focus(); },50); }
 function delExtra(id){ S.extras=S.extras.filter(x=>x.id!==id); save(); render(); }
@@ -1114,7 +1118,8 @@ function bom(){
       return `<tr class="xrow"><td class="cat"><select data-k="extras.${i}.cat" data-rc="1">${opts(CATS,x.cat)}</select></td>
       <td class="itm">${f("role","Item (e.g. Rack fan)","extra-role")}<div class="cust">${f("brand","Brand")}${f("model","Model")}</div>${f("desc","Description (optional)")}</td>
       <td class="c qty"><input type="number" inputmode="decimal" min="1" data-k="extras.${i}.qty" data-rc="1" value="${esc(x.qty)}" style="width:4.5rem;text-align:center"></td>
-      <td class="nt">${f("note","Notes")}<button class="sm noprint" onclick="delExtra('${x.id}')" style="margin-top:.3rem">Remove</button></td></tr>`; }
+      <td class="nt">${f("note","Notes")}<button class="sm noprint" onclick="delExtra('${x.id}')" style="margin-top:.3rem">Remove</button></td></tr>
+      <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</td></tr>`; }
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
     const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option></select>`:"";
     const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">`:"";
@@ -1172,7 +1177,9 @@ function zoneLayout(N,E,o){
     // ---- rack ----
     else if(/^srx\d+$/.test(id)||/^wrx\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
     else if(["core","dspx","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
-    else if(/^htx\d+$/.test(id)||id==="amp"||/^x_/.test(id)) put(id,4,"rack",rackLabel,"C");
+    else if(/^x_/.test(id)){ const x=(S.extras||[]).find(e=>"x_"+e.id===id)||{};
+      if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
+    else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
     else if(/^(rx|dec)\d+$/.test(id)) put(id,5,"R:disp","Displays · front of room","R");
     else if(/^d\d+$/.test(id)){ const l=(S.displays[+id.slice(1)]||{}).loc||"Front of room"; put(id,6,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
@@ -1340,10 +1347,15 @@ function diagram(){
   const netId=N.net?"net":null;
   ["tp","kp"].forEach(k=>edge(k,N.proc?"proc":null,"control",""));
   edge("occ",N.proc?"proc":null,"control","contact");
+  (S.extras||[]).forEach(x=>{ const id="x_"+x.id, pc=S.sources.findIndex(z=>z.type==="Room PC");
+    if(xFn(x,"vsrc")) edge(id,coreId,"video","HDMI"); if(xFn(x,"vdst")) edge(coreId,id,"video","HDMI");
+    if(xFn(x,"audio")) edge(id,dspId,"audio","audio"); if(xFn(x,"ctl")) edge(N.proc?"proc":null,id,"control","");
+    if(xFn(x,"usb") && pc>=0) edge(id,"s"+pc,"usb","USB"); });
   if(N.proc){ if(coreId) edge("proc",coreId,"control","IP/RS-232"); if(dspId) edge("proc",dspId,"control","IP"); S.cameras.forEach((c,i)=>{ if(c.type==="PTZ"||c.type.startsWith("Intelligent")) edge("proc","cam"+i,"control","PTZ ctrl"); }); }
   if(netId){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
+    (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,xFn(x,"poe")?"PoE":"LAN"); });
     link("dspx",port("dsp")||"LAN"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=port("mic"+i); if(p) link("mic"+i,p); });
