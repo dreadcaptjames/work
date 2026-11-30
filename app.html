@@ -1374,6 +1374,8 @@ function diagram(){
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
     S.displays.forEach((d,j)=>link("d"+j,"LAN"));
   }
+  // HDBaseT runs are drawn as boxes (Tx/Rx), so the cable between them just reads CAT
+  E.forEach(e=>{ if(e.l==="HDBaseT") e.l="CAT"; });
   // switch naming + port count (AVoIP: video + control VLAN are one physical switch)
   const swEdges=E.filter(e=>(e.b===netId&&e.k==="net") || (avoip&&e.k==="video"&&(e.a===coreId||e.b===coreId)&&e.l==="1 GbE"));
 
