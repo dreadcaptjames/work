@@ -170,6 +170,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 const STEPS = ["Project","Displays","Sources","Routing","Audio","Cameras","Control","Infrastructure","Review","Sketch"];
 const DISPLAY_TYPES = ["Flat panel","Projector + screen","LED video wall","Interactive display","Confidence monitor"];
 const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other"];
+const DISP_LOCS = ["Front of room","Lectern","Table","Side wall","Rear wall","Confidence monitor","Projection screen","Overflow / lobby"];
 const LOCS = ["Table","Lectern","Wall plate","Credenza","Equipment rack","Ceiling","Remote room / IDF"];
 const ROOM_TYPES = ["Huddle room","Conference room","Boardroom","Training room","Classroom","Divisible room","Auditorium","Lobby / signage","Multi-room / campus","Other"];
 
@@ -716,7 +717,7 @@ Displays(){
   const list = S.displays.map((d,i)=>`<div class="item"><button class="sm x" onclick="del('displays',${i})">✕</button>
    <div class="grid">${field("Name","displays."+i+".name",d.name)}${sel("Type","displays."+i+".type",DISPLAY_TYPES,d.type)}
    ${field("Size (in)","displays."+i+".size",d.size,"number")}${sel("Resolution","displays."+i+".res",["1080p","4K","Native LED","Other"],d.res)}
-   ${field("Location","displays."+i+".loc",d.loc)}${field("Cable distance from rack (ft)","displays."+i+".dist",d.dist,"number",'data-rc="1"')}
+   ${sel("Location","displays."+i+".loc",DISP_LOCS.includes(d.loc)||!d.loc?DISP_LOCS:[...DISP_LOCS,d.loc],d.loc||"Front of room",true)}${field("Cable distance from rack (ft)","displays."+i+".dist",d.dist,"number",'data-rc="1"')}
    ${sel("Transport","displays."+i+".tx",TX_OPTS,d.tx||"Auto",true)}</div>${txNote(dispT(d),d.tx,d.dist)}</div>`).join("");
   const rec = sizeHint();
   return `<h2>How many displays are we trying to get to?</h2><p class="q">Add every screen in the design — main displays, confidence monitors, signage, overflow.</p>
@@ -847,7 +848,7 @@ Sketch(){
 }};
 
 // ---------- Logic ----------
-function addDisplay(n=1){ for(let i=0;i<n;i++){ const k=S.displays.length+1; S.displays.push({id:uid(),name:"Display "+k,type:"Flat panel",size:"",res:"4K",loc:"",dist:""}); } save(); render(); }
+function addDisplay(n=1){ for(let i=0;i<n;i++){ const k=S.displays.length+1; S.displays.push({id:uid(),name:"Display "+k,type:"Flat panel",size:"",res:"4K",loc:"Front of room",dist:""}); } save(); render(); }
 function addSource(t="Laptop (HDMI/USB-C)"){ const k=S.sources.length+1; S.sources.push({id:uid(),name:t.split(" (")[0]+" "+k,type:t,loc:t.includes("PC")||t.includes("IPTV")||t.includes("player")?"Equipment rack":"Table",audio:true}); save(); render(); }
 function addCamera(q){ const k=S.cameras.length+1; q=q||["Camera","PTZ","Front wall","Whole room"];
   S.cameras.push({id:uid(),name:q[0]+(q[0]==="Camera"?" "+k:""),type:q[1],mount:q[2],purpose:q[3],conn:q[1].startsWith("Video bar")||q[1]==="Fixed wide"?"USB":"IP / NDI",tracking:q[1].startsWith("Intelligent")}); save(); render(); }
@@ -1174,7 +1175,7 @@ function zoneLayout(N,E,o){
     else if(/^htx\d+$/.test(id)||id==="amp"||/^x_/.test(id)) put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
     else if(/^(rx|dec)\d+$/.test(id)) put(id,5,"R:disp","Displays · front of room","R");
-    else if(/^d\d+$/.test(id)) put(id,6,"R:disp","Displays · front of room","R");
+    else if(/^d\d+$/.test(id)){ const l=(S.displays[+id.slice(1)]||{}).loc||"Front of room"; put(id,6,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
     else if(id==="spk") put(id,6,"R:spk",S.audio.speakers==="Ceiling"?"Speakers · ceiling":"Speakers · room","R");
     else if(id==="ald") put(id,6,"R:ald","Assistive listening","R");
     else put(id,4,"rack",rackLabel,"C");
