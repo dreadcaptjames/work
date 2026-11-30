@@ -245,7 +245,7 @@ const CAT = {
   pres_sw:[
     ["Crestron","HD-MD4X1-4KZ-E","4×1 4K HDMI switcher","crestron","s"],
     ["Crestron","HD-MD4X2-4KZ-E","4×2 4K HDMI switcher","crestron","sm"],
-    ["Crestron","HD-DA2-4KZ-E","1×2 4K HDMI distribution amp","crestron","s"],
+    ["Crestron","HD-MD2X1-8K","2×1 8K switcher + smart display controller","crestron","s"],
     ["Extron","IN1604","4-input scaling presentation switcher","extron","s"],
     ["Extron","DTP3 CrossPoint 42","4×2 4K/60 scaling matrix, USB-C + HDMI in, DTP3 out","extron","sm"],
     ["Kramer","VS-211X","2×1 4K auto-switcher","*","s"],
@@ -394,6 +394,13 @@ const CAT = {
     ["Crestron","UC-ENGINE","Teams/Zoom room compute","crestron","ml"],
     ["Q-SYS","NC-Series + Core","Q-SYS native UC","qsys","ml"],
     ["Lenovo","ThinkSmart Core","Teams Room compute","*","ml"]],
+  da:[
+    ["Crestron","HD-DA2-4KZ-E","1:2 HDMI distribution amp, 4K60 4:4:4 HDR","crestron","sml"],
+    ["Crestron","HD-DA4-4KZ-E","1:4 HDMI distribution amp, 4K60 4:4:4 HDR","crestron","sml"],
+    ["Crestron","HD-DA8-4KZ-E","1:8 HDMI distribution amp, 4K60 4:4:4 HDR","crestron","ml"],
+    ["Extron","DA2 HD 4K PLUS","1:2 HDMI distribution amp, 4K/60 4:4:4","extron","sml"],
+    ["Extron","DA4 HD 4K PLUS","1:4 HDMI distribution amp, 4K/60 4:4:4","extron","sml"],
+    ["Extron","DA6 HD 4K PLUS","1:6 HDMI distribution amp, 4K/60 4:4:4","extron","ml"]],
   av_bridge:[
     ["Vaddio","AV Bridge Mini","1 camera + 2-ch audio → USB 3.0 and IP stream, half-rack","*","s"],
     ["Vaddio","AV Bridge Nano","Compact 1-input USB + IP streaming bridge","*","s"],
@@ -555,7 +562,7 @@ const CAT = {
 };
 // Inputs × outputs for switchers and matrices (used to pick the smallest model that fits)
 const IO = {
-  "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-DA2-4KZ-E":[1,2],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
+  "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-MD2X1-8K":[2,1],"HD-DA2-4KZ-E":[1,2],"HD-DA4-4KZ-E":[1,4],"HD-DA8-4KZ-E":[1,8],"DA2 HD 4K PLUS":[1,2],"DA4 HD 4K PLUS":[1,4],"DA6 HD 4K PLUS":[1,6],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
   "IN1606":[6,1],"IN1608 xi":[8,2],"AT-OME-PS62":[6,2],"NV-32-H (Core Capable)":[3,1],
   "DXP 44 HD 4K PLUS":[4,4],"DXP 84 HD 4K PLUS":[8,4],"DXP 88 HD 4K PLUS":[8,8],"DXP 168 HD 4K PLUS":[16,8],"DXP 1616 HD 4K PLUS":[16,16],
   "DM-MD8X8-CPU3":[8,8],"DM-MD16X16-CPU3":[16,16],"DM-MD32X32-CPU3":[32,32],"AT-UHD-PRO3-66M":[6,6],"AT-UHD-PRO3-88M":[8,8],"VS-88H2":[8,8]
@@ -567,7 +574,7 @@ const AMPW = {
 };
 // AEC channel capacity by DSP model ("sw" = software AEC that scales with the platform/licensing)
 // Team favorites: tie-breaker only — used when they are as well-sized as any alternative for this room, never over a better fit
-const FAV = new Set(["CP4N","CEN-SWPOE-10","AMP-X75","TS-880-B","HD-DA2-4KZ-E","MPC4-102-B","CEN-SWPOE-ULTRA-12","SAROS IC4P-W","TSW-880-B","HD-MD4X1-4KZ-E","MPC4-302-B",
+const FAV = new Set(["HD-DA4-4KZ-E","HD-MD2X1-8K","CP4N","CEN-SWPOE-10","AMP-X75","TS-880-B","HD-DA2-4KZ-E","MPC4-102-B","CEN-SWPOE-ULTRA-12","SAROS IC4P-W","TSW-880-B","HD-MD4X1-4KZ-E","MPC4-302-B",
   "HD-MD4X2-4KZ-E","RMC4","HD-RXC-4KZ-101","HD-TXC-4KZ-101","CS 26T Plus","DTP HDMI 4K 330 Rx","DTP HDMI 4K 330 Tx","DTP3 CrossPoint 42","IN1604","IPCP Pro 250 xi","MLC Plus 100","MPA 601","TLP Pro 835T"]);
 // Capacity specs used to right-size picks (approximate; confirm on spec sheets)
 // ain/aout = analog audio I/O · cov = ceiling-mic coverage (sq ft per unit) · len = max room depth (ft) · zoom = optical zoom · seats = max room seats
@@ -748,6 +755,8 @@ Routing(){
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
   <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
   ${chk("Need different content on different displays at the same time","routing.independent",S.routing.independent,true)}
+  <div class="grid">${sel("Distribution amp after the switcher","routing.da",["auto","on","off"],S.routing.da||"auto",true)}</div>
+  <p class="q" style="font-size:.8rem;margin-top:-.3rem">Auto adds one when the switcher you pick has fewer outputs than displays (e.g. a 2×1 feeding a 1:4 DA). Every display on the DA shows the same image.</p>
   <div class="note"><b>Suggested core:</b> ${core.name}<br>${core.why}</div>`;
 },
 Audio(){
@@ -957,6 +966,7 @@ function items(){
   } else {
     if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
     if(core.startsWith("Matrix")) add("core","Video","Matrix switcher","matrix",1,core.replace("Matrix switcher ",""));
+    if(L.some(i=>i.key==="core") && daActive()) add("da","Video","Distribution amplifier","da",1,`switcher out → ${daDisplays()} displays (all show the same image)`);
     const hb=hdbtPlan(core,L);
     if(hb.tx) add("hdtx","Video","HDBaseT transmitter","hdbt_tx",hb.tx,hb.txNote);
     if(hb.rx) add("hdrx","Video","HDBaseT receiver","hdbt_rx",hb.rx,"at displays; HDMI to display");
@@ -1016,6 +1026,14 @@ function srcNeedsExt(s){
   const r=S.infra.rackLoc, near={"Lectern":["Lectern"],"Credenza":["Table","Credenza"],"Behind display":["Table","Credenza","Wall plate"],"Floor rack in room":["Credenza"],"Wall rack":["Credenza"]};
   return !(near[r]||[]).includes(s.loc);
 }
+// Distribution amp after the switcher: forced on, or automatic when the chosen switcher has fewer outputs than displays
+function daDisplays(){ return S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; }
+function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; if(m==="on") return true;
+  if(S.picks.core===CUSTOM) return false; const p=S.picks.core?S.picks.core:null;
+  if(!p){ const rc=recommendCore().name, ck=rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
+    const nS=S.sources.length, nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
+    return sized.length>0 && !sized.some(q=>IO[q[1]][0]>=nS && IO[q[1]][1]>=nD) && sized.some(q=>IO[q[1]][0]>=nS); }
+  const mdl=Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
 function hdbtPlan(core,L){
   const long=S.displays.filter(d=>dispT(d)==="HDBaseT");
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
@@ -1052,7 +1070,8 @@ function choices(catKey){
 // Does a catalog entry have the capacity this design needs? (true = fits, false = too small, null = unknown)
 function fits(it,p){
   const m=p[1];
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; return i>=S.sources.length && o>=S.displays.length; }
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; return i>=S.sources.length && o>=(S.routing.da==="on"?1:S.displays.length) || (i>=S.sources.length && daActive()); }
+  if(it.key==="da" && IO[m]) return IO[m][0]===1 && IO[m][1]>=daDisplays();
   if(it.key==="core") return null;
   if(it.key==="dsp"){ const c=AEC_CAP[m], sf=specFit(it,m);
     const ae=!aecOn()?true:c==="sw"?true:typeof c==="number"?c>=aecChannels():null;
@@ -1066,7 +1085,8 @@ function fits(it,p){
 // How much spare capacity a fitting entry carries (0 = exact). null when unknown.
 function slack(it,p){
   const m=p[1];
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-S.sources.length; return (sp<1?2:sp-1)+(o-S.displays.length)*1.5; } // one spare input is ideal
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-S.sources.length; return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:S.displays.length))*1.5; } // one spare input is ideal
+  if(it.key==="da" && IO[m]) return IO[m][1]-daDisplays();
   if(it.key==="dsp"){ const sf=specFit(it,m), ae=aecOn()&&typeof AEC_CAP[m]==="number"?AEC_CAP[m]-aecChannels():null;
     if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&AEC_CAP[m]==="sw") return null; }
   if(it.key==="amp" && AMPW[m]){ const n=ampNeedW()||1; return (AMPW[m]-n)/Math.max(n,50)*4; }
@@ -1184,7 +1204,7 @@ function zoneLayout(N,E,o){
     else if(id==="sched") L0(id,0,"door","Door · corridor");
     // ---- rack ----
     else if(/^srx\d+$/.test(id)||/^wrx\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
-    else if(["core","dspx","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
+    else if(["core","da","dspx","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^x_/.test(id)){ const x=(S.extras||[]).find(e=>"x_"+e.id===id)||{};
       if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
     else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
@@ -1275,6 +1295,7 @@ function diagram(){
     srcEnd[s.id]=last;
     if(coreId && r) edge(last,coreId,"video",avoip?"1 GbE":"HDMI");
   });
+  if(has("da") && coreId){ node("da",3,rowY(0),"Distribution amp",model("da"),"ep"); edge(coreId,"da","video","HDMI"); }
   S.displays.forEach((d,j)=>{
     const m=model("disp_"+dmap[d.type]);
     const id=node("d"+j,4,rowY(j),d.name+(d.size?` · ${d.size}"`:""),m||d.type,"dsp");
@@ -1286,8 +1307,8 @@ function diagram(){
       if(p.tx){ const tx=node("htx"+j,3,rowY(j),"HDBaseT Tx",model("hdtx"),"ep",0,125,-62); edge(tx,first,"video","HDBaseT"); first=tx; }
       else if(!p.rx) first={hdbtIn:id};
     }
-    if(first && first.hdbtIn){ if(coreId && r) edge(coreId,first.hdbtIn,"video","HDBaseT"); }
-    else if(coreId && r) edge(coreId,first,"video",avoip?"1 GbE":dispT(d)!=="HDBaseT"?"HDMI":N["htx"+j]?"HDMI":"HDBaseT");
+    if(first && first.hdbtIn){ if(coreId && r) edge(N.da?"da":coreId,first.hdbtIn,"video","HDBaseT"); }
+    else if(coreId && r) edge(N.da?"da":coreId,first,"video",avoip?"1 GbE":dispT(d)!=="HDBaseT"?"HDMI":N["htx"+j]?"HDMI":"HDBaseT");
     else if(direct) routed().filter(x=>x[1]===d.id).forEach(x=>edge(srcEnd[x[0]],first.hdbtIn||first,"video",N["htx"+j]?"HDMI":dispT(d)==="?"?"HDMI":dispT(d)));
   });
   y=Math.max(rowY(rows-1)+bh, coreId?N[coreId].y+N[coreId].h:0)+70;
