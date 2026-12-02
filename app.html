@@ -413,6 +413,11 @@ const CAT = {
     ["Extron","DA2 HD 4K PLUS","1:2 HDMI distribution amp, 4K/60 4:4:4","extron","sml"],
     ["Extron","DA4 HD 4K PLUS","1:4 HDMI distribution amp, 4K/60 4:4:4","extron","sml"],
     ["Extron","DA6 HD 4K PLUS","1:6 HDMI distribution amp, 4K/60 4:4:4","extron","ml"]],
+  usb_ext:[
+    ["Extron","USB Extender Plus T/R","USB 2.0 extender over one CAT cable, up to 330 ft","extron","sml"],
+    ["Crestron","USB-EXT-DM-LOCAL/REMOTE","USB 2.0 extender over CAT","crestron","sml"],
+    ["Icron","USB 2.0 Ranger 2311","1-port USB 2.0 extender over CAT, 330 ft","*","sml"],
+    ["Icron","USB 3-2-1 Raven 3104","USB 3 extender over CAT6a, 330 ft","*","ml"]],
   av_bridge:[
     ["Vaddio","AV Bridge Mini","1 camera + 2-ch audio → USB 3.0 and IP stream, half-rack","*","s"],
     ["Vaddio","AV Bridge Nano","Compact 1-input USB + IP streaming bridge","*","s"],
@@ -794,7 +799,7 @@ Displays(){
 Sources(){
   const list = S.sources.map((s,i)=>`<div class="item"><button class="sm x" onclick="del('sources',${i})">✕</button>
    <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type)}
-   ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"')+sel("Transport","sources."+i+".tx",TX_OPTS,s.tx||"Auto",true):""}
+   ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"')+sel("Transport","sources."+i+".tx",SRC_TX_OPTS,s.tx||"Auto",true)+(isUsb(s)?`<div class="note">${s.tx==="USB-C"?"USB-C video (DisplayPort Alt Mode) into a switcher with a USB-C input; passive cables ~6 ft, active ~15 ft.":"USB data (camera/mics for BYOM, touch, keyboard). USB 2.0 runs 16 ft, USB 3.x about 10 ft."} ${usbNeedsExt(s)?"<b>Over 15 ft: a USB extender over CAT is added.</b>":s.tx==="USB-C"&&+s.dist>15?"<b>Over 15 ft: sent over HDBaseT — use a transmitter with a USB-C input.</b>":""}</div>`:""):""}
    ${chk("Carries audio","sources."+i+".audio",s.audio)}</div></div>`).join("");
   return `<h2>What are we trying to get to them?</h2><p class="q">List every source that needs to be seen — and where it plugs in.</p>
   ${list || '<div class="empty">No sources yet — tap a common one below to start.</div>'}
@@ -885,10 +890,10 @@ Review(){
   const sec=(t,body)=>`<div class="rv"><h3>${t}</h3>${body}</div>`;
   const panel=S.control.type==="Touch panel"||S.control.type==="Button keypad";
   const offRack=S.sources.map((x,i)=>[x,i]).filter(([x])=>x.loc!=="Equipment rack");
-  const runRow=(kind,o,i)=>{ const eff=kind==="displays"?dispT(o):(srcNeedsExt(o)?"HDBaseT":"HDMI");
+  const runRow=(kind,o,i)=>{ const eff=kind==="displays"?dispT(o):isUsb(o)?o.tx:(srcNeedsExt(o)?"HDBaseT":"HDMI");
     return `<div class="rvrow"><div class="rvname"><b>${esc(o.name)}</b><span>${kind==="displays"?esc(o.type):esc(o.loc)} · ${o.tx&&o.tx!=="Auto"?"set to":"Auto →"} <b>${eff==="?"?"needs a distance":eff}</b></span></div>
       <div class="rvctl"><input type="number" inputmode="decimal" placeholder="ft" data-k="${kind}.${i}.dist" data-rc="1" value="${esc(o.dist)}" aria-label="Cable distance (ft)">
-      ${pickRow(kind+"."+i+".tx",o.tx||"Auto",["Auto","HDMI","HDBaseT"])}</div></div>`; };
+      ${pickRow(kind+"."+i+".tx",o.tx||"Auto",kind==="sources"?SRC_TX_OPTS:["Auto","HDMI","HDBaseT"])}</div></div>`; };
   const spk=q("spk"), est=S.project.length&&S.project.width?Math.max(2,Math.ceil(S.project.length*S.project.width/150)):"";
   const flags=checks();
   return `<h2>Before we draw it</h2><p class="q">Here's what the sketch will assume. Confirm or adjust anything that's off — each change updates the preview.</p>
@@ -948,7 +953,10 @@ function recommendCore(){
   return {name,why};
 }
 function nextSize(n){ return [2,4,6,8,10,12,16,24,32].find(x=>x>=n)||n; }
-const TX_OPTS=["Auto","HDMI","HDBaseT"];
+const TX_OPTS=["Auto","HDMI","HDBaseT"], SRC_TX_OPTS=["Auto","HDMI","HDBaseT","USB-C","USB"];
+const isUsb=s=>s.tx==="USB-C"||s.tx==="USB";
+// USB-C video runs ~6 ft passive / ~15 ft active; USB data 16 ft (2.0) / ~10 ft (3.x) — past that, a USB extender over CAT
+const usbNeedsExt=s=>s.tx==="USB"&&s.loc!=="Equipment rack"&&+s.dist>15; // USB-C video past 15 ft goes over HDBaseT instead (Tx with a USB-C input)
 // Effective transport for a display run: an explicit pick wins, otherwise distance decides
 function dispT(d){ return d.tx==="HDMI"||d.tx==="HDBaseT" ? d.tx : transport(d.dist); }
 function txNote(eff,pick,dist){ const auto=!pick||pick==="Auto";
@@ -1066,8 +1074,9 @@ function items(){
     const hb=hdbtPlan(core,L);
     if(hb.tx) add("hdtx","Video","HDBaseT transmitter","hdbt_tx",hb.tx,hb.txNote);
     if(hb.rx) add("hdrx","Video","HDBaseT receiver","hdbt_rx",hb.rx,"at displays; HDMI to display");
+    { const ux=S.sources.filter(usbNeedsExt).length; if(ux) add("usbx","Video","USB extender set (Tx + Rx)","usb_ext",ux,"USB over CAT for runs past 15 ft"); }
     if(!direct){ const ex=S.sources.filter(srcNeedsExt), ext=ex.filter(x=>!x.link).length;
-      if(ext) add("srctx","Video","HDBaseT transmitter (input side)","hdbt_tx",ext,"at the source location");
+      if(ext) add("srctx","Video","HDBaseT transmitter (input side)","hdbt_tx",ext,"at the source location"+(ex.some(x=>!x.link&&x.tx==="USB-C")?" — USB-C sources need a Tx with a USB-C input, or a USB-C to HDMI adapter":""));
       if(ex.length) add("srcrx","Video","HDBaseT receiver (input side)","hdbt_rx",ex.length,ext<ex.length?"at the rack; includes feeds from other rooms (their Tx is in that room)":"at the rack; HDMI into switcher"); }
   }
   const tableIn=S.sources.filter(s=>s.loc==="Table").length; if(tableIn) add("tbox","Video","Table input box","tableinput",1,`${tableIn} connection(s)`);
@@ -1116,7 +1125,7 @@ function items(){
 // Which long-run displays need a separate HDBaseT Tx / Rx, based on the picked switcher and display models
 // Does a source need an HDBaseT Tx/Rx pair back to the rack? Distance wins; otherwise compare locations.
 function srcNeedsExt(s){
-  if(s.loc==="Equipment rack") return false;
+  if(s.loc==="Equipment rack"||s.tx==="USB") return false; if(s.tx==="USB-C") return +s.dist>15;
   if(s.tx==="HDBaseT") return true; if(s.tx==="HDMI") return false;
   if(+s.dist>0) return +s.dist>25;
   const r=S.infra.rackLoc, near={"Lectern":["Lectern"],"Credenza":["Table","Credenza"],"Behind display":["Table","Credenza","Wall plate"],"Floor rack in room":["Credenza"],"Wall rack":["Credenza"]};
@@ -1296,7 +1305,7 @@ function zoneLayout(N,E,o){
     let m;
     // ---- column 0: everything that originates a signal ----
     if((m=id.match(/^s(\d+)$/))){ const l=src(+m[1]).loc; l==="Equipment rack"?L0(id,0,"rack-src","Sources located in rack"):L0(id,0,l,"Sources · "+l); }
-    else if((m=id.match(/^(enc|tx)(\d+)$/))){ const l=src(+m[2]).loc; l==="Equipment rack"?L0(id,1,"rack-src","Sources located in rack"):L0(id,1,l,"Sources · "+l); }
+    else if((m=id.match(/^(enc|tx|utx)(\d+)$/))){ const l=src(+m[2]).loc; l==="Equipment rack"?L0(id,1,"rack-src","Sources located in rack"):L0(id,1,l,"Sources · "+l); }
     else if((m=id.match(/^mic(\d+)$/))){ const t=(S.audio.mics[+m[1]]||{}).type||"";
       if(/Ceiling/.test(t)) L0(id,0,"Ceiling","Ceiling");
       else if(/Wireless/.test(t)) L0(id,0,"Wireless","Wireless mics (handheld / body-pack)");
@@ -1309,7 +1318,7 @@ function zoneLayout(N,E,o){
     else if(id==="occ") L0(id,0,"Ceiling","Ceiling");
     else if(id==="sched") L0(id,0,"door","Door · corridor");
     // ---- rack ----
-    else if(/^srx\d+$/.test(id)||/^wrx\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
+    else if(/^(srx|urx|wrx)\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
     else if(["core","da","dspx","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^x_/.test(id)){ const x=(S.extras||[]).find(e=>"x_"+e.id===id)||{};
       if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
@@ -1398,9 +1407,12 @@ function diagram(){
     const r=routed().some(x=>x[0]===s.id);
     if(avoip && r){ const t=node("enc"+i,1,rowY(i),"Encoder",model("enc"),"ep"); edge(last,t,"video","HDMI"); last=t; }
     else if(!avoip && !direct && s.link && has("srcrx") && srcNeedsExt(s)){ const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(last,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
-    else if(!avoip && !direct && has("srctx") && srcNeedsExt(s)){ const t=node("tx"+i,1,rowY(i),"HDBaseT Tx",model("srctx"),"ep",0,120,-40); edge(last,t,"video","HDMI"); const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(t,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
+    else if(!avoip && !direct && has("srctx") && srcNeedsExt(s)){ const t=node("tx"+i,1,rowY(i),"HDBaseT Tx",model("srctx"),"ep",0,120,-40); edge(last,t,"video",s.tx==="USB-C"?"USB-C":"HDMI"); const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(t,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
     srcEnd[s.id]=last;
-    if(coreId && r) edge(last,coreId,"video",avoip?"1 GbE":"HDMI");
+    if(isUsb(s) && !avoip && !(s.tx==="USB-C" && srcNeedsExt(s))){ if(usbNeedsExt(s) && has("usbx")){ const ut=node("utx"+i,1,rowY(i),"USB extender Tx",model("usbx"),"ep"); const ur=node("urx"+i,1,rowY(i),"USB extender Rx",model("usbx"),"ep"); edge(last,ut,s.tx==="USB"?"usb":"video",s.tx); edge(ut,ur,s.tx==="USB"?"usb":"video","CAT"); last=ur; srcEnd[s.id]=last; }
+      if(s.tx==="USB"){ if(has("usb")) edge(last,"usb","usb","USB"); else if(coreId && r) edge(last,coreId,"usb","USB"); }
+      else if(coreId && r) edge(last,coreId,"video","USB-C"); }
+    else if(coreId && r) edge(last,coreId,"video",avoip?"1 GbE":"HDMI");
   });
   if(has("da") && coreId){ node("da",3,rowY(0),"Distribution amp",model("da"),"ep"); edge(coreId,"da","video","HDMI"); }
   S.displays.forEach((d,j)=>{
