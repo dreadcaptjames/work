@@ -1511,6 +1511,18 @@ function diagram(){
   }
   // HDBaseT runs are drawn as boxes (Tx/Rx), so the cable between them just reads CAT
   E.forEach(e=>{ if(e.l==="HDBaseT") e.l="CAT"; });
+  // Lines that leave this room: say where they go and what they land on
+  if(typeof P!=="undefined" && P.links.length){
+    const other=(lid,out)=>{ const l=P.links.find(k=>k.id===lid); if(!l) return null; const i=P.rooms.findIndex(r=>r.id===(out?l.to:l.from)); return {l,name:i<0?"other room":roomName(i)}; };
+    const vidEnd=(l,out)=>l.via==="HDBaseT"?(out?"HDBaseT Rx":"HDBaseT Tx"):l.via==="AV over IP"?(out?"decoder":"encoder"):out?"switcher input":"switcher output";
+    S.displays.forEach((d,j)=>{ if(!d.link) return; const o=other(d.link,true); if(!o) return;
+      E.forEach(e=>{ if(e.b==="d"+j) e.l=`${e.l==="CAT"||e.l==="HDBaseT"?"CAT":e.l} → ${o.name} ${vidEnd(o.l,true)}`; }); });
+    S.sources.forEach((x,i)=>{ if(!x.link) return; const o=other(x.link,false); if(!o) return;
+      E.forEach(e=>{ if(e.a==="s"+i) e.l=`${e.l==="CAT"||e.l==="HDBaseT"?"CAT":e.l} ← ${o.name} ${vidEnd(o.l,false)}`; }); });
+    (S.extras||[]).forEach(x=>{ if(!x.link) return; const l=P.links.find(k=>k.id===x.link); if(!l) return; const out=/ to /.test(x.role||"");
+      const o=other(x.link,out); if(!o) return; const id="x_"+x.id, gear=x.kind==="net"?"network switch":"DSP";
+      E.forEach(e=>{ if((e.a===id||e.b===id) && (x.kind==="net") === (e.k==="net")) e.l=`${x.kind==="net"?(/Fiber/.test(l.via)?"fiber":"uplink"):/Dante/.test(l.via)?"Dante":"analog"} ${out?"→":"←"} ${o.name} ${gear}`; }); });
+  }
   // switch naming + port count (AVoIP: video + control VLAN are one physical switch)
   const swEdges=E.filter(e=>(e.b===netId&&e.k==="net") || (avoip&&e.k==="video"&&(e.a===coreId||e.b===coreId)&&e.l==="1 GbE"));
 
