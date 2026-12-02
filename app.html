@@ -22,10 +22,10 @@ header h1 span{color:var(--acc)}
 .tools button{margin-left:.3rem}
 main{max-width:1100px;margin:0 auto;padding:1rem}
 .steps{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:1rem}
-.steps button{background:var(--panel);border:1px solid var(--line);color:var(--mute);padding:.4rem .7rem;border-radius:999px;font-size:.82rem;cursor:pointer}
+.steps button{background:var(--card2);border:1px solid var(--line);color:var(--mute);padding:.4rem .7rem;border-radius:999px;font-size:.82rem;cursor:pointer}
 .steps button.on{border-color:var(--acc);color:var(--text)}
 .steps button.done{color:var(--ok)}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1.2rem;margin-bottom:1rem}
+.card{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:1.2rem;margin-bottom:1rem}
 .card h2{margin:0 0 .2rem;font-size:1.2rem}
 .card .q{color:var(--mute);margin:0 0 1rem}
 label{display:block;font-size:.82rem;color:var(--mute);margin:.6rem 0 .25rem}
@@ -145,10 +145,10 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 @media print{.navbar,.stepper{display:none!important}header{position:static}}
 .xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}
 .roombar{margin:0 0 .6rem}.rtabs{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem}.rtab{white-space:nowrap;border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
-.rtab.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--accent)}
-.rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
+.rtab.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--acc)}
+.rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
 .rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform select,.rlform input{width:auto;flex:1 1 9rem}
-.resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
+.resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
 </style>
 <script src="themes.js"></script>
 </head>
@@ -1251,7 +1251,7 @@ function bom(){
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
     const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option></select>`:"";
     const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">`:"";
-    return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--accent)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div></td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
+    return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div></td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
   }).join("");
   return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Ecosystem: <select style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
   <div style="overflow-x:auto"><table class="bom"><tr class="hd"><th>Category</th><th>Item / model</th><th class="c">Qty</th><th>Notes</th></tr>${rows}</table></div>
