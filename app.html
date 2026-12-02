@@ -144,6 +144,10 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 }
 @media print{.navbar,.stepper{display:none!important}header{position:static}}
 .xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}
+.roombar{margin:0 0 .6rem}.rtabs{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem}.rtab{white-space:nowrap;border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
+.rtab.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--accent)}
+.rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
+.rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform select,.rlform input{width:auto;flex:1 1 9rem}
 .resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
 </style>
 <script src="themes.js"></script>
@@ -162,6 +166,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 </header>
 <main>
   <div id="resumebar" class="resumebar noprint" hidden></div>
+  <div id="roombar" class="roombar noprint"></div>
   <div class="stepper"><div class="meta" id="meta"></div><div class="bar"><i id="barfill"></i></div><div class="steps" id="steps"></div></div>
   <div id="view"></div>
 </main>
@@ -169,10 +174,10 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 
 <script>
 const STEPS = ["Project","Displays","Sources","Routing","Audio","Cameras","Control","Infrastructure","Review","Sketch"];
-const DISPLAY_TYPES = ["Flat panel","Projector + screen","LED video wall","Interactive display","Confidence monitor"];
-const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other"];
-const DISP_LOCS = ["Front of room","Lectern","Table","Side wall","Rear wall","Confidence monitor","Projection screen","Overflow / lobby"];
-const LOCS = ["Table","Lectern","Wall plate","Credenza","Equipment rack","Ceiling","Remote room / IDF"];
+const DISPLAY_TYPES = ["Flat panel","Projector + screen","LED video wall","Interactive display","Confidence monitor","Feed to another room"];
+const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other","Feed from another room"];
+const DISP_LOCS = ["Front of room","Lectern","Table","Side wall","Rear wall","Confidence monitor","Projection screen","Overflow / lobby","To another room"];
+const LOCS = ["Table","Lectern","Wall plate","Credenza","Equipment rack","Ceiling","Remote room / IDF","Another room"];
 const ROOM_TYPES = ["Huddle room","Conference room","Boardroom","Training room","Classroom","Divisible room","Auditorium","Lobby / signage","Multi-room / campus","Other"];
 
 // ---------- Product catalog (real models; verify current availability with distributor) ----------
@@ -676,7 +681,7 @@ const NET_SRC = {"Room PC":"LAN","Wireless presentation":"LAN","Media player":"L
 const ECOS = {auto:"Best fit",crestron:"Crestron",extron:"Extron",qsys:"Q-SYS",atlona:"Atlona"};
 
 const blank = () => ({
-  project:{name:"",client:"",roomType:"Conference room",length:"",width:"",seats:"",notes:""},
+  project:{name:"",client:"",room:"",roomType:"Conference room",length:"",width:"",seats:"",notes:""},
   displays:[], sources:[], routes:{},
   routing:{mode:"auto",preview:false},
   audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false,net:"auto"},
@@ -700,21 +705,30 @@ function migrate(o){
   return o;
 }
 // Every visit starts a new design; the last one is kept so the user can opt to resume it
-const hasContent=o=>!!(o&&((o.displays||[]).length||(o.sources||[]).length||(o.project&&o.project.name)));
+const hasContent=o=>!!(o&&(o.rooms?o.rooms.some(r=>hasContent(r.state)):((o.displays||[]).length||(o.sources||[]).length||(o.project&&o.project.name))));
 (function(){ const cur=load(); if(hasContent(cur)) try{ localStorage.setItem("avsketch-last",JSON.stringify(cur)); }catch(e){} })();
 function loadLast(){ try{ return JSON.parse(localStorage.getItem("avsketch-last")); }catch(e){ return null; } }
 const WANT_RESUME=typeof location!=="undefined"&&/[?&]resume=1/.test(location.search);
-let S = migrate((WANT_RESUME&&loadLast())||blank());
-function resumeLast(){ const o=loadLast(); if(!o) return; S=migrate(o); save(); document.getElementById("resumebar").hidden=true; history.replaceState(null,"","app.html"); go(0); }
+// ---------- Project = several rooms + links between them. S is always the room being edited ----------
+function wrap(o){
+  if(o && Array.isArray(o.rooms)){ o.rooms.forEach(r=>{ r.id=r.id||uid(); r.state=migrate(r.state); }); o.links=o.links||[]; o.cur=Math.min(Math.max(+o.cur||0,0),o.rooms.length-1); return o; }
+  return {v:2,rooms:[{id:uid(),state:migrate(o||blank())}],links:[],cur:0};
+}
+let P = wrap((WANT_RESUME&&loadLast())||null);
+let S = P.rooms[P.cur].state;
+const roomName=(i)=>{ const r=P.rooms[i]; return (r&&r.state.project.room)||("Room "+(i+1)); };
+function resumeLast(){ const o=loadLast(); if(!o) return; P=wrap(o); S=P.rooms[P.cur].state; save(); document.getElementById("resumebar").hidden=true; history.replaceState(null,"","app.html"); go(0); }
 function showResumeBar(){ const o=loadLast(), el=document.getElementById("resumebar"); if(!el||WANT_RESUME||!hasContent(o)) return;
-  el.innerHTML=`<span>Pick up where you left off: <b>${esc(o.project.name||"Untitled design")}</b> · ${o.displays.length} displays, ${o.sources.length} sources</span><button class="pri" onclick="resumeLast()">Resume</button><button class="sm x" onclick="this.parentNode.hidden=true" aria-label="Dismiss">✕</button>`;
+  const r0=o.rooms?o.rooms[0].state:o, nr=o.rooms?o.rooms.length:1;
+  el.innerHTML=`<span>Pick up where you left off: <b>${esc(r0.project.name||"Untitled design")}</b> · ${nr>1?nr+" rooms":r0.displays.length+" displays, "+r0.sources.length+" sources"}</span><button class="pri" onclick="resumeLast()">Resume</button><button class="sm x" onclick="this.parentNode.hidden=true" aria-label="Dismiss">✕</button>`;
   el.hidden=false; }
 let step = 0;
 window.onThemeChange = () => { if(document.getElementById("view")) render(); };
 
 function load(){ try{ return JSON.parse(localStorage.getItem("avsketch")); }catch(e){ return null; } }
 let savedT;
-function save(){ try{ localStorage.setItem("avsketch", JSON.stringify(S)); const el=document.getElementById("saved"); if(el){ el.classList.add("show"); clearTimeout(savedT); savedT=setTimeout(()=>el.classList.remove("show"),1200);} }catch(e){} }
+function syncProject(){ if(typeof P==="undefined") return; P.rooms.forEach(r=>{ if(r.state!==S){ r.state.project.name=S.project.name; r.state.project.client=S.project.client; } }); }
+function save(){ try{ syncProject(); localStorage.setItem("avsketch", JSON.stringify(P)); const el=document.getElementById("saved"); if(el){ el.classList.add("show"); clearTimeout(savedT); savedT=setTimeout(()=>el.classList.remove("show"),1200);} }catch(e){} }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const opts = (arr, v) => arr.map(o => `<option ${o==v?"selected":""}>${esc(o)}</option>`).join("");
 
@@ -731,6 +745,7 @@ document.addEventListener("input", e => {
   const k = e.target.dataset.k; if(!k) return;
   const v = e.target.type==="checkbox" ? e.target.checked : (e.target.type==="number" ? +e.target.value : e.target.value);
   setPath(k, v);
+  if(k==="project.room"){ syncLinks(); renderRooms(); }
   if(e.target.dataset.rerender && e.target.tagName!=="INPUT") renderKeepFocus();
 });
 // Re-render after focus has moved (e.g. Tab), then put focus back on the same field so Tab order works
@@ -760,7 +775,7 @@ Project(){
   const p=S.project;
   return `<h2>Start with the space</h2><p class="q">What kind of room is this, and who's using it?</p>
   <div class="grid">${field("Project name","project.name",p.name)}${field("Client / end user","project.client",p.client)}
-  ${sel("Room type","project.roomType",ROOM_TYPES,p.roomType)}${field("Seats / occupancy","project.seats",p.seats,"number")}
+  ${field("Room name","project.room",p.room||roomName(P.cur))}${sel("Room type","project.roomType",ROOM_TYPES,p.roomType)}${field("Seats / occupancy","project.seats",p.seats,"number")}
   ${field("Room length (ft)","project.length",p.length,"number")}${field("Room width (ft)","project.width",p.width,"number")}</div>
   <label>What does the room need to do? (use cases, pain points)</label><textarea data-k="project.notes">${esc(p.notes)}</textarea>`;
 },
@@ -1036,7 +1051,7 @@ function items(){
   const routedDsp=S.displays.filter(d=>routed().some(r=>r[1]===d.id));
   // Displays
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
-  const byT={}; S.displays.forEach(d=>{const k=dmap[d.type]; byT[k]=byT[k]||{n:0,sz:new Set()}; byT[k].n++; if(d.size) byT[k].sz.add(d.size+'"');});
+  const byT={}; S.displays.forEach(d=>{const k=dmap[d.type]; if(!k) return; byT[k]=byT[k]||{n:0,sz:new Set()}; byT[k].n++; if(d.size) byT[k].sz.add(d.size+'"');});
   Object.entries(byT).forEach(([k,v])=>add("disp_"+k,"Display",k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":"Flat panel",k,v.n,[...v.sz].join(", ")));
   // Switching / transport
   if(avoip){
@@ -1051,9 +1066,9 @@ function items(){
     const hb=hdbtPlan(core,L);
     if(hb.tx) add("hdtx","Video","HDBaseT transmitter","hdbt_tx",hb.tx,hb.txNote);
     if(hb.rx) add("hdrx","Video","HDBaseT receiver","hdbt_rx",hb.rx,"at displays; HDMI to display");
-    if(!direct){ const ext=S.sources.filter(srcNeedsExt).length;
-      if(ext){ add("srctx","Video","HDBaseT transmitter (input side)","hdbt_tx",ext,"at the source location");
-               add("srcrx","Video","HDBaseT receiver (input side)","hdbt_rx",ext,"at the rack; HDMI into switcher"); } }
+    if(!direct){ const ex=S.sources.filter(srcNeedsExt), ext=ex.filter(x=>!x.link).length;
+      if(ext) add("srctx","Video","HDBaseT transmitter (input side)","hdbt_tx",ext,"at the source location");
+      if(ex.length) add("srcrx","Video","HDBaseT receiver (input side)","hdbt_rx",ex.length,ext<ex.length?"at the rack; includes feeds from other rooms (their Tx is in that room)":"at the rack; HDMI into switcher"); }
   }
   const tableIn=S.sources.filter(s=>s.loc==="Table").length; if(tableIn) add("tbox","Video","Table input box","tableinput",1,`${tableIn} connection(s)`);
   // Sources
@@ -1095,7 +1110,7 @@ function items(){
     add("netsw","Network","Network switch (control / Dante / IP cameras)","avoip_switch",1,"PoE+, AV VLAN; IGMP if Dante/AES67");
   add("rack","Infrastructure",S.infra.rackLoc+" rack / power","rack",1,S.infra.network);
   const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note+=` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
-  (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.note||"",extra:x}));
+  (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.link?"Tie line":x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.link?(x.note||"")+" — tie line between rooms (cable/network only)":x.note||"",extra:x}));
   return L;
 }
 // Which long-run displays need a separate HDBaseT Tx / Rx, based on the picked switcher and display models
@@ -1122,7 +1137,7 @@ function hdbtPlan(core,L){
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
   const builtInRx=d=>{ const k="disp_"+dmap[d.type], it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
-  const per=long.map(d=>({d, tx:true, rx:true}));
+  const per=long.map(d=>({d, tx:true, rx:!d.link})); // a feed to another room: Tx here, Rx in the other room
   return {per, tx:per.filter(p=>p.tx).length, rx:per.filter(p=>p.rx).length, swTx,
     txNote: "at the rack; HDMI from the switcher"};
 }
@@ -1241,7 +1256,7 @@ function bom(){
   return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Ecosystem: <select style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
   <div style="overflow-x:auto"><table class="bom"><tr class="hd"><th>Category</th><th>Item / model</th><th class="c">Qty</th><th>Notes</th></tr>${rows}</table></div>
   <div class="addrow noprint"><button onclick="addExtra()">＋ Add custom item</button></div>
-  <div class="noprint" style="margin-top:.5rem"><button onclick="exportCSV()">Download BOM (CSV)</button></div>
+  <div class="noprint" style="margin-top:.5rem;display:flex;gap:.4rem;flex-wrap:wrap"><button onclick="exportCSV()">Download BOM (CSV)</button>${P.rooms.length>1?`<button onclick="exportCSVAll()">All rooms BOM (CSV)</button>`:""}</div>
   <p class="q" style="font-size:.78rem">Models are starting points — confirm current part numbers, compatibility and lead times with your distributor.</p>`;
 }
 function exportCSV(){ diagram(); // refresh port numbering
@@ -1250,6 +1265,10 @@ function exportCSV(){ diagram(); // refresh port numbering
   items().forEach(it=>{const p=pickOf(it)||["","",""]; lines.push([it.cat,it.role,p[0],p[1],p[2],it.qty,it.note].map(q).join(","));});
   dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+"-bom.csv");
 }
+function exportCSVAll(){ const q=s=>`"${String(s??"").replace(/"/g,'""')}"`, keep=S, kc=P.cur;
+  const lines=[["Room","Category","Role","Brand","Model","Description","Qty","Notes"].map(q).join(",")];
+  P.rooms.forEach((r,i)=>{ S=r.state; P.cur=i; diagram(); items().forEach(it=>{ const p=pickOf(it)||["","",""]; lines.push([roomName(i),it.cat,it.role,p[0],p[1],p[2],it.qty,it.note].map(q).join(",")); }); });
+  S=keep; P.cur=kc; dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+"-all-rooms-bom.csv"); }
 
 let LAST_PORTS=[];
 let LAST_LAYOUT=null, LCOLS={cx:[],CWD:[]};
@@ -1378,6 +1397,7 @@ function diagram(){
     let last=node("s"+i,0,rowY(i),s.name,sub,"src");
     const r=routed().some(x=>x[0]===s.id);
     if(avoip && r){ const t=node("enc"+i,1,rowY(i),"Encoder",model("enc"),"ep"); edge(last,t,"video","HDMI"); last=t; }
+    else if(!avoip && !direct && s.link && has("srcrx") && srcNeedsExt(s)){ const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(last,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
     else if(!avoip && !direct && has("srctx") && srcNeedsExt(s)){ const t=node("tx"+i,1,rowY(i),"HDBaseT Tx",model("srctx"),"ep",0,120,-40); edge(last,t,"video","HDMI"); const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(t,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
     srcEnd[s.id]=last;
     if(coreId && r) edge(last,coreId,"video",avoip?"1 GbE":"HDMI");
@@ -1524,7 +1544,7 @@ function diagram(){
   const ST={video:[D.acc,"",1.8],audio:[D.ok,"",1.8],control:[D.mute,"5 4",1.4],net:[D.acc2,"2 4",1.4],usb:[D.text,"7 3",1.2]};
   const KS={src:D.line,dsp:D.line,ep:D.acc,core:D.acc,aud:D.ok,conf:D.acc2,ctl:D.mute,net:D.acc2};
   let g=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="min-width:760px;font-family:system-ui,sans-serif;font-size:12px"><rect width="${W}" height="${H}" fill="${D.field}"/>`;
-  g+=`<text x="20" y="24" fill="${D.text}" font-weight="700" font-size="15">${esc(S.project.name||"Untitled design")} <tspan fill="${D.mute}" font-weight="400" font-size="12">· signal flow</tspan></text>`;
+  g+=`<text x="20" y="24" fill="${D.text}" font-weight="700" font-size="15">${esc(S.project.name||"Untitled design")}${P.rooms.length>1?" — "+esc(roomName(P.cur)):""} <tspan fill="${D.mute}" font-weight="400" font-size="12">· signal flow</tspan></text>`;
   zones.forEach(z=>{ g+=`<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="10" fill="none" stroke="${z.rack?D.acc:D.line}" stroke-width="${z.rack?1.6:1.2}" stroke-dasharray="${z.rack?"":"6 4"}"/><text x="${z.x+12}" y="${z.y+18}" fill="${z.rack?D.acc:D.mute}" font-style="italic" font-size="12.5">${esc(z.label)}</text>`; });
   [].forEach(([t,sy],i)=>{ if(i) g+=`<line x1="20" y1="${sy-18}" x2="${W-20}" y2="${sy-18}" stroke="${D.line}"/>`; g+=`<text x="20" y="${sy}" fill="${D.mute}" font-size="11" letter-spacing="1.5">${t}</text>`; });
   // legend
@@ -1712,7 +1732,7 @@ function isDone(i){
   }
 }
 function render(animate){
-  S.visited=S.visited||[];
+  S.visited=S.visited||[]; syncLinks(); renderRooms();
   const last=STEPS.length-1;
   document.getElementById("meta").innerHTML=`<b>${STEPS[step]}</b><span>Step ${step+1} of ${STEPS.length}</span>`;
   document.getElementById("barfill").style.width=((step+1)/STEPS.length*100)+"%";
@@ -1727,8 +1747,59 @@ function render(animate){
     (step<last ? `<button class="pri" onclick="go(${step+1})">${STEPS[step]==="Review"?"Looks good → Draw sketch":`Next: ${STEPS[step+1]} →`}</button>`
                : `<button class="pri" onclick="savePDF(this)">Download PDF</button>`);
 }
+// ---------- Rooms ----------
+let linksOpen=false;
+function renderRooms(){ const el=document.getElementById("roombar"); if(!el) return;
+  const tabs=P.rooms.map((r,i)=>`<button class="rtab ${i===P.cur?"on":""}" onclick="switchRoom(${i})">${esc(roomName(i))}</button>`).join("");
+  const nl=P.links.length;
+  el.innerHTML=`<div class="rtabs">${tabs}<button class="rtab add" onclick="addRoom()" title="Add a room">＋ Room</button></div>
+   <div class="ractions"><button class="sm" onclick="renameRoom()">Rename</button><button class="sm" onclick="dupRoom()">Duplicate</button>${P.rooms.length>1?`<button class="sm" onclick="delRoom()">Delete room</button>`:""}
+   ${P.rooms.length>1?`<button class="sm ${linksOpen?"on":""}" onclick="linksOpen=!linksOpen;renderRooms()">Room connections${nl?" ("+nl+")":""}</button>`:""}</div>
+   ${linksOpen&&P.rooms.length>1?linksPanel():""}`; }
+function linksPanel(){
+  const ro=P.rooms.map((r,i)=>`<option value="${r.id}">${esc(roomName(i))}</option>`).join("");
+  const rn=id=>{ const i=P.rooms.findIndex(r=>r.id===id); return i<0?"?":roomName(i); };
+  const list=P.links.map(l=>`<li><b>${esc(rn(l.from))}</b> → <b>${esc(rn(l.to))}</b> · ${esc(l.what)} over ${esc(l.via)}${l.note?" · "+esc(l.note):""} <button class="sm x" onclick="delLink('${l.id}')" aria-label="Remove">✕</button></li>`).join("");
+  return `<div class="rlinks"><p class="q" style="margin:.2rem 0 .4rem;font-size:.8rem">A connection adds a feed out of one room and a feed into the other, so both sketches and gear lists pick it up.</p>
+   ${list?`<ul>${list}</ul>`:""}
+   <div class="rlform"><select id="lk_from">${ro}</select><span>→</span><select id="lk_to">${ro.replace('<option value="'+P.rooms[0].id+'">','<option value="'+P.rooms[0].id+'">')}</select>
+   <select id="lk_what">${opts(["Video + audio","Video","Audio"],"Video + audio")}</select>
+   <select id="lk_via">${opts(["HDBaseT","AV over IP","Fiber","Dante / network audio","Analog audio"],"HDBaseT")}</select>
+   <input id="lk_note" placeholder="Note (e.g. overflow feed)"><button onclick="addLink()">Add connection</button></div></div>`; }
+function switchRoom(i){ if(i===P.cur) return; save(); P.cur=i; S=P.rooms[i].state; save(); render(true); }
+function addRoom(){ const n=prompt("Room name","Room "+(P.rooms.length+1)); if(n===null) return; const st=blank();
+  st.project.name=S.project.name; st.project.client=S.project.client; st.project.room=n||("Room "+(P.rooms.length+1)); st.infra.eco=S.infra.eco; st.infra.network=S.infra.network;
+  P.rooms.push({id:uid(),state:st}); P.cur=P.rooms.length-1; S=st; step=0; save(); render(true); }
+function dupRoom(){ const st=migrate(JSON.parse(JSON.stringify(S))); st.project.room=roomName(P.cur)+" copy";
+  st.displays=st.displays.filter(d=>!d.link); st.sources=st.sources.filter(x=>!x.link); st.extras=(st.extras||[]).filter(x=>!x.link);
+  P.rooms.splice(P.cur+1,0,{id:uid(),state:st}); P.cur++; S=st; save(); render(true); }
+function renameRoom(){ const n=prompt("Room name",roomName(P.cur)); if(!n) return; S.project.room=n; save(); render(); }
+function delRoom(){ if(P.rooms.length<2||!confirm(`Delete "${roomName(P.cur)}" and its connections?`)) return; const id=P.rooms[P.cur].id;
+  P.links.filter(l=>l.from===id||l.to===id).forEach(l=>delLink(l.id,true)); P.rooms.splice(P.cur,1); P.cur=Math.max(0,P.cur-1); S=P.rooms[P.cur].state; save(); render(true); }
+const roomById=id=>(P.rooms.find(r=>r.id===id)||{}).state;
+function addLink(spec){ const g=id=>document.getElementById(id).value;
+  spec=spec||{from:g("lk_from"),to:g("lk_to"),what:g("lk_what"),via:g("lk_via"),note:g("lk_note").trim()}; const {from,to}=spec;
+  if(from===to){ alert("Pick two different rooms."); return; }
+  const l={id:uid(),...spec}; P.links.push(l);
+  const A=roomById(from), B=roomById(to), hb=l.via==="HDBaseT"?"HDBaseT":"Auto";
+  if(l.what!=="Audio"){
+    const d={id:uid(),name:"",type:"Feed to another room",size:"",res:"4K",loc:"To another room",dist:"",tx:hb,link:l.id}; A.displays.push(d); A.sources.forEach(x=>A.routes[x.id+"|"+d.id]=true);
+    const src={id:uid(),name:"",type:"Feed from another room",loc:"Another room",tx:hb,dist:"",link:l.id}; B.sources.push(src); B.displays.forEach(x=>B.routes[src.id+"|"+x.id]=true); }
+  if(l.what==="Audio" || (l.what!=="Video" && /Dante|Analog/.test(l.via))){ // HDMI/HDBaseT/AVoIP video already carries the audio
+    const net=/Dante|AV over IP/.test(l.via);
+    A.extras=A.extras||[]; B.extras=B.extras||[];
+    A.extras.push({id:uid(),role:"",brand:"",model:"",qty:1,note:l.via,fn:{audio:1,net},link:l.id});
+    B.extras.push({id:uid(),role:"",brand:"",model:"",qty:1,note:l.via,fn:{audio:1,net},link:l.id}); }
+  syncLinks(); save(); render(); }
+function delLink(id,quiet){ P.rooms.forEach(r=>{ const st=r.state; st.displays=st.displays.filter(d=>d.link!==id); st.sources=st.sources.filter(x=>x.link!==id); st.extras=(st.extras||[]).filter(x=>x.link!==id); });
+  P.links=P.links.filter(l=>l.id!==id); if(!quiet){ save(); render(); } }
+// keep the names of linked feeds in step with room names
+function syncLinks(){ if(typeof P==="undefined") return; P.links.forEach(l=>{ const fi=P.rooms.findIndex(r=>r.id===l.from), ti=P.rooms.findIndex(r=>r.id===l.to); if(fi<0||ti<0) return;
+  const A=P.rooms[fi].state, B=P.rooms[ti].state, tag=l.note?` (${l.note})`:"";
+  A.displays.forEach(d=>{ if(d.link===l.id) d.name="To "+roomName(ti)+tag; }); B.sources.forEach(x=>{ if(x.link===l.id) x.name="From "+roomName(fi)+tag; });
+  (A.extras||[]).forEach(x=>{ if(x.link===l.id) x.role="Audio to "+roomName(ti); }); (B.extras||[]).forEach(x=>{ if(x.link===l.id) x.role="Audio from "+roomName(fi); }); }); }
 function go(i){ if(i<0||i>=STEPS.length) return; S.visited=[...new Set([...(S.visited||[]),step])]; save(); step=i; render(true); window.scrollTo(0,0); }
-function exportJSON(){ dl(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}),(S.project.name||"av-design")+".json"); }
+function exportJSON(){ dl(new Blob([JSON.stringify(P,null,2)],{type:"application/json"}),(S.project.name||"av-design")+".json"); }
 // Only the iPhone/iPad home-screen app can't download files; everywhere else just download.
 function needsShareSheet(){
   const iOS=/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
@@ -1771,7 +1842,7 @@ function exportDrawio(){
   const text=(val,X,Y,w,h,st)=>cells.push(`<mxCell id="${nid("t")}" value="${x(val)}" style="text;html=1;whiteSpace=nowrap;${FONT}${st}" vertex="1" parent="1"><mxGeometry x="${r1(X)}" y="${r1(Y)}" width="${r1(w)}" height="${r1(h)}" as="geometry"/></mxCell>`);
   // background, title, legend
   cells.push(`<mxCell id="bg" value="" style="rounded=0;html=1;fillColor=#ffffff;strokeColor=none;" vertex="1" parent="1"><mxGeometry x="0" y="0" width="${L.W}" height="${L.H}" as="geometry"/></mxCell>`);
-  text(`<b>${x(S.project.name||"Untitled design")}</b> <font color="${D.mute}" style="font-size:12px">· signal flow</font>`,16,8,420,22,`fontSize=15;fontColor=${D.text};align=left;verticalAlign=middle;`);
+  text(`<b>${x(S.project.name||"Untitled design")}${P.rooms.length>1?" — "+x(roomName(P.cur)):""}</b> <font color="${D.mute}" style="font-size:12px">· signal flow</font>`,16,8,420,22,`fontSize=15;fontColor=${D.text};align=left;verticalAlign=middle;`);
   [["Video","video"],["Audio","audio"],["Control","control"],["Network","net"],["USB","usb"]].forEach(([t,k],i)=>{ const lx=L.W-20-(5-i)*88, [c,da]=ES[k];
     cells.push(`<mxCell id="${nid("lg")}" value="" style="endArrow=none;html=1;strokeColor=${c};strokeWidth=2;${da?`dashed=1;dashPattern=${da};`:""}" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="${lx}" y="16" as="sourcePoint"/><mxPoint x="${lx+22}" y="16" as="targetPoint"/></mxGeometry></mxCell>`);
     text(t,lx+26,9,56,14,`fontSize=10;fontColor=${D.mute};align=left;verticalAlign=middle;`); });
@@ -1838,7 +1909,7 @@ function wrapText(x,text,maxW){
 async function buildPDFBlob(){
   const pages=[];
   const newPage=()=>{ const c=document.createElement("canvas"); c.width=PW; c.height=PH; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,PW,PH); x.textBaseline="top"; pages.push(c); return x; };
-  const title=S.project.name||"Untitled design";
+  const title=(S.project.name||"Untitled design")+(P.rooms.length>1?" — "+roomName(P.cur):"");
   const sub=[S.project.roomType,S.project.client,S.project.seats?S.project.seats+" seats":"",S.project.length&&S.project.width?S.project.length+"×"+S.project.width+" ft":""].filter(Boolean).join("  ·  ");
   const head=(x,label)=>{
     x.fillStyle="#0f1419"; x.font=`700 54px ${FONT}`; x.fillText(title,PM,PM);
@@ -1926,8 +1997,8 @@ async function savePDF(btn,kind="pdf"){
   }catch(e){ console.error(e); alert("Couldn't build the "+kind.toUpperCase()+": "+(e&&e.message||e)); }
   if(btn){ btn.disabled=false; btn.textContent=label; }
 }
-function importJSON(e){ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ S=migrate(JSON.parse(t)); save(); step=0; render(); }catch(err){ document.getElementById("view").insertAdjacentHTML("afterbegin",'<div class="note warn">Could not read that file.</div>'); } }); }
-function resetAll(){ if(confirm("Start a new design? Unsaved work will be cleared (export first if you want it).")){ S=blank(); save(); step=0; render(); } }
+function importJSON(e){ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ P=wrap(JSON.parse(t)); S=P.rooms[P.cur].state; save(); step=0; render(); }catch(err){ document.getElementById("view").insertAdjacentHTML("afterbegin",'<div class="note warn">Could not read that file.</div>'); } }); }
+function resetAll(){ if(confirm("Start a new design? Unsaved work will be cleared (export first if you want it).")){ P=wrap(null); S=P.rooms[0].state; save(); step=0; render(); } }
 render(); showResumeBar();
 </script>
 </body>
