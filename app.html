@@ -147,7 +147,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .roombar{margin:0 0 .6rem}.rtabs{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem}.rtab{white-space:nowrap;border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
 .rtab.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--acc)}
 .rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
-.rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform select,.rlform input{width:auto;flex:1 1 9rem}
+.rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform label{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);flex:1 1 9rem;gap:.15rem}.rlform select,.rlform input{width:100%}.rlform button{align-self:flex-end}
 .resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
 </style>
 <script src="themes.js"></script>
@@ -1768,16 +1768,31 @@ function renderRooms(){ const el=document.getElementById("roombar"); if(!el) ret
    <div class="ractions"><button class="sm" onclick="renameRoom()">Rename</button><button class="sm" onclick="dupRoom()">Duplicate</button>${P.rooms.length>1?`<button class="sm" onclick="delRoom()">Delete room</button>`:""}
    ${P.rooms.length>1?`<button class="sm ${linksOpen?"on":""}" onclick="linksOpen=!linksOpen;renderRooms()">Room connections${nl?" ("+nl+")":""}</button>`:""}</div>
    ${linksOpen&&P.rooms.length>1?linksPanel():""}`; }
+let LF=null;
 function linksPanel(){
-  const ro=P.rooms.map((r,i)=>`<option value="${r.id}">${esc(roomName(i))}</option>`).join("");
+  const ids=P.rooms.map(r=>r.id);
+  if(!LF||!ids.includes(LF.from)||!ids.includes(LF.to)) LF={from:ids[P.cur],to:ids[(P.cur+1)%ids.length],what:"Video + audio",via:"HDBaseT",src:"all",dst:"all",note:""};
   const rn=id=>{ const i=P.rooms.findIndex(r=>r.id===id); return i<0?"?":roomName(i); };
-  const list=P.links.map(l=>`<li><b>${esc(rn(l.from))}</b> → <b>${esc(rn(l.to))}</b> · ${esc(l.what)} over ${esc(l.via)}${l.note?" · "+esc(l.note):""} <button class="sm x" onclick="delLink('${l.id}')" aria-label="Remove">✕</button></li>`).join("");
-  return `<div class="rlinks"><p class="q" style="margin:.2rem 0 .4rem;font-size:.8rem">A connection adds a feed out of one room and a feed into the other, so both sketches and gear lists pick it up.</p>
+  const ro=v=>P.rooms.map((r,i)=>`<option value="${r.id}" ${r.id===v?"selected":""}>${esc(roomName(i))}</option>`).join("");
+  const A=roomById(LF.from), B=roomById(LF.to), vid=!/^(Audio|Network)/.test(LF.what), aud=LF.what==="Audio";
+  const srcO=vid?[["all","Any source (room's switched output)"],...A.sources.filter(x=>!x.link).map(x=>[x.id,x.name])]:aud?[["program","Program audio"],["mics","Mic mix"],["both","Program + mics"]]:[];
+  const dstO=vid?[["all","All displays"],...B.displays.filter(x=>!x.link).map(x=>[x.id,x.name])]:aud?[["speakers","Room speakers"],["record","Recording / far end"],["both","Speakers + recording"]]:[];
+  const o2=(arr,v)=>arr.map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
+  const set=k=>`onchange="LF.${k}=this.value;${k==="what"?"LF.via=linkViaList(this.value)[0];LF.src=LF.dst='';":""}${k==="from"||k==="to"?"LF.src=LF.dst='';":""}renderRooms()"`;
+  if(!srcO.some(x=>x[0]===LF.src)) LF.src=(srcO[0]||[""])[0]; if(!dstO.some(x=>x[0]===LF.dst)) LF.dst=(dstO[0]||[""])[0];
+  const list=P.links.map(l=>`<li><b>${esc(rn(l.from))}</b>${l.srcName?" · "+esc(l.srcName):""} → <b>${esc(rn(l.to))}</b>${l.dstName?" · "+esc(l.dstName):""} · ${esc(l.what)} over ${esc(l.via)}${l.note?" · "+esc(l.note):""} <button class="sm x" onclick="delLink('${l.id}')" aria-label="Remove">✕</button></li>`).join("");
+  return `<div class="rlinks"><p class="q" style="margin:.2rem 0 .4rem;font-size:.8rem">Pick what goes where. The feed shows up in each room's Routing step too, so you can change which sources or displays use it later.</p>
    ${list?`<ul>${list}</ul>`:""}
-   <div class="rlform"><select id="lk_from">${ro}</select><span>→</span><select id="lk_to">${ro.replace('<option value="'+P.rooms[0].id+'">','<option value="'+P.rooms[0].id+'">')}</select>
-   <select id="lk_what" onchange="document.getElementById('lk_via').innerHTML=linkVias(this.value)">${opts(["Video + audio","Video","Audio","Network (switch uplink)"],"Video + audio")}</select>
-   <select id="lk_via">${linkVias("Video + audio")}</select>
-   <input id="lk_note" placeholder="Note (e.g. overflow feed)"><button onclick="addLink()">Add connection</button></div></div>`; }
+   <div class="rlform">
+     <label>From<select ${set("from")}>${ro(LF.from)}</select></label>
+     ${srcO.length?`<label>${vid?"Send":"Carries"}<select ${set("src")}>${o2(srcO,LF.src)}</select></label>`:""}
+     <label>To<select ${set("to")}>${ro(LF.to)}</select></label>
+     ${dstO.length?`<label>${vid?"Show on":"Feeds"}<select ${set("dst")}>${o2(dstO,LF.dst)}</select></label>`:""}
+     <label>Signal<select ${set("what")}>${opts(["Video + audio","Video","Audio","Network (switch uplink)"],LF.what)}</select></label>
+     <label>Over<select ${set("via")}>${opts(linkViaList(LF.what),LF.via)}</select></label>
+     <label>Note<input value="${esc(LF.note)}" oninput="LF.note=this.value" placeholder="e.g. overflow"></label>
+     <button class="pri" onclick="addLink()">Add connection</button></div></div>`; }
+function linkViaList(w){ return w.startsWith("Network")?["Fiber (SFP)","CAT6 copper","Building network / IDF"]:w==="Audio"?["Dante / network audio","Analog audio"]:["HDBaseT","AV over IP","Fiber"]; }
 function linkVias(w){ return opts(w.startsWith("Network")?["Fiber (SFP)","CAT6 copper","Building network / IDF"]:w==="Audio"?["Dante / network audio","Analog audio"]:["HDBaseT","AV over IP","Fiber"],""); }
 function switchRoom(i){ if(i===P.cur) return; save(); P.cur=i; S=P.rooms[i].state; save(); render(true); }
 function addRoom(){ const n=prompt("Room name","Room "+(P.rooms.length+1)); if(n===null) return; const st=blank();
@@ -1790,29 +1805,35 @@ function renameRoom(){ const n=prompt("Room name",roomName(P.cur)); if(!n) retur
 function delRoom(){ if(P.rooms.length<2||!confirm(`Delete "${roomName(P.cur)}" and its connections?`)) return; const id=P.rooms[P.cur].id;
   P.links.filter(l=>l.from===id||l.to===id).forEach(l=>delLink(l.id,true)); P.rooms.splice(P.cur,1); P.cur=Math.max(0,P.cur-1); S=P.rooms[P.cur].state; save(); render(true); }
 const roomById=id=>(P.rooms.find(r=>r.id===id)||{}).state;
-function addLink(spec){ const g=id=>document.getElementById(id).value;
-  spec=spec||{from:g("lk_from"),to:g("lk_to"),what:g("lk_what"),via:g("lk_via"),note:g("lk_note").trim()}; const {from,to}=spec;
+function addLink(spec){
+  spec=spec||{...LF,note:(LF.note||"").trim()}; const {from,to}=spec;
   if(from===to){ alert("Pick two different rooms."); return; }
   const l={id:uid(),...spec}; P.links.push(l);
   const A=roomById(from), B=roomById(to), hb=l.via==="HDBaseT"?"HDBaseT":"Auto";
+  const one=(arr,id)=>id&&id!=="all"?arr.find(x=>x.id===id):null, sOne=one(A.sources,l.src), dOne=one(B.displays,l.dst);
+  if(sOne) l.srcName=sOne.name; if(dOne) l.dstName=dOne.name;
+  if(l.what==="Audio"){ l.srcName={program:"program audio",mics:"mic mix",both:"program + mics"}[l.src]||""; l.dstName={speakers:"speakers",record:"recording / far end",both:"speakers + recording"}[l.dst]||""; }
   if(l.what.startsWith("Network")){ A.extras=A.extras||[]; B.extras=B.extras||[];
     A.extras.push({id:uid(),role:"",qty:1,note:l.via,fn:{net:1},link:l.id,kind:"net"}); B.extras.push({id:uid(),role:"",qty:1,note:l.via,fn:{net:1},link:l.id,kind:"net"});
     syncLinks(); save(); render(); return; }
   if(l.what!=="Audio" && l.what!=="Network"){
-    const d={id:uid(),name:"",type:"Feed to another room",size:"",res:"4K",loc:"To another room",dist:"",tx:hb,link:l.id}; A.displays.push(d); A.sources.forEach(x=>A.routes[x.id+"|"+d.id]=true);
-    const src={id:uid(),name:"",type:"Feed from another room",loc:"Another room",tx:hb,dist:"",link:l.id}; B.sources.push(src); B.displays.forEach(x=>B.routes[src.id+"|"+x.id]=true); }
+    const d={id:uid(),name:"",type:"Feed to another room",size:"",res:"4K",loc:"To another room",dist:"",tx:hb,link:l.id}; A.displays.push(d); A.sources.forEach(x=>A.routes[x.id+"|"+d.id]=!sOne||x.id===sOne.id);
+    const src={id:uid(),name:"",type:"Feed from another room",loc:"Another room",tx:hb,dist:"",link:l.id}; B.sources.push(src); B.displays.forEach(x=>B.routes[src.id+"|"+x.id]=!dOne||x.id===dOne.id); }
   if(l.what==="Audio" || (l.what!=="Video" && /Dante|Analog/.test(l.via))){ // HDMI/HDBaseT/AVoIP video already carries the audio
     const net=/Dante|AV over IP/.test(l.via);
     A.extras=A.extras||[]; B.extras=B.extras||[];
-    A.extras.push({id:uid(),role:"",brand:"",model:"",qty:1,note:l.via,fn:{audio:1,net},link:l.id});
-    B.extras.push({id:uid(),role:"",brand:"",model:"",qty:1,note:l.via,fn:{audio:1,net},link:l.id}); }
+    const an=[l.via,l.srcName,l.dstName&&"→ "+l.dstName].filter(Boolean).join(" · ");
+    A.extras.push({id:uid(),role:"",brand:"",model:"",qty:1,note:an,fn:{audio:1,net},link:l.id});
+    B.extras.push({id:uid(),role:"",brand:"",model:"",qty:1,note:an,fn:{audio:1,net},link:l.id}); }
   syncLinks(); save(); render(); }
 function delLink(id,quiet){ P.rooms.forEach(r=>{ const st=r.state; st.displays=st.displays.filter(d=>d.link!==id); st.sources=st.sources.filter(x=>x.link!==id); st.extras=(st.extras||[]).filter(x=>x.link!==id); });
   P.links=P.links.filter(l=>l.id!==id); if(!quiet){ save(); render(); } }
 // keep the names of linked feeds in step with room names
 function syncLinks(){ if(typeof P==="undefined") return; P.links.forEach(l=>{ const fi=P.rooms.findIndex(r=>r.id===l.from), ti=P.rooms.findIndex(r=>r.id===l.to); if(fi<0||ti<0) return;
   const A=P.rooms[fi].state, B=P.rooms[ti].state, tag=l.note?` (${l.note})`:"";
-  A.displays.forEach(d=>{ if(d.link===l.id) d.name="To "+roomName(ti)+tag; }); B.sources.forEach(x=>{ if(x.link===l.id) x.name="From "+roomName(fi)+tag; });
+  const sN=l.src&&l.src!=="all"?(A.sources.find(x=>x.id===l.src)||{}).name:"", dN=l.dst&&l.dst!=="all"?(B.displays.find(x=>x.id===l.dst)||{}).name:"";
+  if(l.what!=="Audio"){ if(sN) l.srcName=sN; if(dN) l.dstName=dN; }
+  A.displays.forEach(d=>{ if(d.link===l.id) d.name="To "+roomName(ti)+(dN?" "+dN:"")+tag; }); B.sources.forEach(x=>{ if(x.link===l.id) x.name="From "+roomName(fi)+(sN?" "+sN:"")+tag; });
   (A.extras||[]).forEach(x=>{ if(x.link===l.id) x.role=(x.kind==="net"?"Network uplink to ":"Audio to ")+roomName(ti); }); (B.extras||[]).forEach(x=>{ if(x.link===l.id) x.role=(x.kind==="net"?"Network uplink from ":"Audio from ")+roomName(fi); }); }); }
 function go(i){ if(i<0||i>=STEPS.length) return; S.visited=[...new Set([...(S.visited||[]),step])]; save(); step=i; render(true); window.scrollTo(0,0); }
 function exportJSON(){ dl(new Blob([JSON.stringify(P,null,2)],{type:"application/json"}),(S.project.name||"av-design")+".json"); }
