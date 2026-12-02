@@ -1106,11 +1106,11 @@ function items(){
   if(["Touch panel","Button keypad","Mobile / web UI"].includes(t)) add("proc","Control","Control processor","processor",1);
   if(S.control.scheduler) add("sched","Control","Scheduling panel","scheduler",1);
   if(S.control.occupancy) add("occ","Control","Occupancy sensor","occupancy",1);
-  if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")))
+  if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
     add("netsw","Network","Network switch (control / Dante / IP cameras)","avoip_switch",1,"PoE+, AV VLAN; IGMP if Dante/AES67");
   add("rack","Infrastructure",S.infra.rackLoc+" rack / power","rack",1,S.infra.network);
   const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note+=` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
-  (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.link?"Tie line":x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.link?(x.note||"")+" — tie line between rooms (cable/network only)":x.note||"",extra:x}));
+  (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.link?"Tie line":x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.link?(x.note||"")+(x.kind==="net"?" — trunk between room switches (tag the AV VLANs; fiber needs matching SFPs)":" — tie line between rooms (cable/network only)"):x.note||"",extra:x}));
   return L;
 }
 // Which long-run displays need a separate HDBaseT Tx / Rx, based on the picked switcher and display models
@@ -1502,7 +1502,7 @@ function diagram(){
   if(netId){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
-    (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,xFn(x,"poe")?"PoE":"LAN"); });
+    (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,x.kind==="net"?(/Fiber/.test(x.note)?"SFP uplink":"uplink"):xFn(x,"poe")?"PoE":"LAN"); });
     link("dspx",port("dsp")||"LAN"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=port("mic"+i); if(p) link("mic"+i,p); });
@@ -1763,9 +1763,10 @@ function linksPanel(){
   return `<div class="rlinks"><p class="q" style="margin:.2rem 0 .4rem;font-size:.8rem">A connection adds a feed out of one room and a feed into the other, so both sketches and gear lists pick it up.</p>
    ${list?`<ul>${list}</ul>`:""}
    <div class="rlform"><select id="lk_from">${ro}</select><span>→</span><select id="lk_to">${ro.replace('<option value="'+P.rooms[0].id+'">','<option value="'+P.rooms[0].id+'">')}</select>
-   <select id="lk_what">${opts(["Video + audio","Video","Audio"],"Video + audio")}</select>
-   <select id="lk_via">${opts(["HDBaseT","AV over IP","Fiber","Dante / network audio","Analog audio"],"HDBaseT")}</select>
+   <select id="lk_what" onchange="document.getElementById('lk_via').innerHTML=linkVias(this.value)">${opts(["Video + audio","Video","Audio","Network (switch uplink)"],"Video + audio")}</select>
+   <select id="lk_via">${linkVias("Video + audio")}</select>
    <input id="lk_note" placeholder="Note (e.g. overflow feed)"><button onclick="addLink()">Add connection</button></div></div>`; }
+function linkVias(w){ return opts(w.startsWith("Network")?["Fiber (SFP)","CAT6 copper","Building network / IDF"]:w==="Audio"?["Dante / network audio","Analog audio"]:["HDBaseT","AV over IP","Fiber"],""); }
 function switchRoom(i){ if(i===P.cur) return; save(); P.cur=i; S=P.rooms[i].state; save(); render(true); }
 function addRoom(){ const n=prompt("Room name","Room "+(P.rooms.length+1)); if(n===null) return; const st=blank();
   st.project.name=S.project.name; st.project.client=S.project.client; st.project.room=n||("Room "+(P.rooms.length+1)); st.infra.eco=S.infra.eco; st.infra.network=S.infra.network;
@@ -1782,7 +1783,10 @@ function addLink(spec){ const g=id=>document.getElementById(id).value;
   if(from===to){ alert("Pick two different rooms."); return; }
   const l={id:uid(),...spec}; P.links.push(l);
   const A=roomById(from), B=roomById(to), hb=l.via==="HDBaseT"?"HDBaseT":"Auto";
-  if(l.what!=="Audio"){
+  if(l.what.startsWith("Network")){ A.extras=A.extras||[]; B.extras=B.extras||[];
+    A.extras.push({id:uid(),role:"",qty:1,note:l.via,fn:{net:1},link:l.id,kind:"net"}); B.extras.push({id:uid(),role:"",qty:1,note:l.via,fn:{net:1},link:l.id,kind:"net"});
+    syncLinks(); save(); render(); return; }
+  if(l.what!=="Audio" && l.what!=="Network"){
     const d={id:uid(),name:"",type:"Feed to another room",size:"",res:"4K",loc:"To another room",dist:"",tx:hb,link:l.id}; A.displays.push(d); A.sources.forEach(x=>A.routes[x.id+"|"+d.id]=true);
     const src={id:uid(),name:"",type:"Feed from another room",loc:"Another room",tx:hb,dist:"",link:l.id}; B.sources.push(src); B.displays.forEach(x=>B.routes[src.id+"|"+x.id]=true); }
   if(l.what==="Audio" || (l.what!=="Video" && /Dante|Analog/.test(l.via))){ // HDMI/HDBaseT/AVoIP video already carries the audio
@@ -1797,7 +1801,7 @@ function delLink(id,quiet){ P.rooms.forEach(r=>{ const st=r.state; st.displays=s
 function syncLinks(){ if(typeof P==="undefined") return; P.links.forEach(l=>{ const fi=P.rooms.findIndex(r=>r.id===l.from), ti=P.rooms.findIndex(r=>r.id===l.to); if(fi<0||ti<0) return;
   const A=P.rooms[fi].state, B=P.rooms[ti].state, tag=l.note?` (${l.note})`:"";
   A.displays.forEach(d=>{ if(d.link===l.id) d.name="To "+roomName(ti)+tag; }); B.sources.forEach(x=>{ if(x.link===l.id) x.name="From "+roomName(fi)+tag; });
-  (A.extras||[]).forEach(x=>{ if(x.link===l.id) x.role="Audio to "+roomName(ti); }); (B.extras||[]).forEach(x=>{ if(x.link===l.id) x.role="Audio from "+roomName(fi); }); }); }
+  (A.extras||[]).forEach(x=>{ if(x.link===l.id) x.role=(x.kind==="net"?"Network uplink to ":"Audio to ")+roomName(ti); }); (B.extras||[]).forEach(x=>{ if(x.link===l.id) x.role=(x.kind==="net"?"Network uplink from ":"Audio from ")+roomName(fi); }); }); }
 function go(i){ if(i<0||i>=STEPS.length) return; S.visited=[...new Set([...(S.visited||[]),step])]; save(); step=i; render(true); window.scrollTo(0,0); }
 function exportJSON(){ dl(new Blob([JSON.stringify(P,null,2)],{type:"application/json"}),(S.project.name||"av-design")+".json"); }
 // Only the iPhone/iPad home-screen app can't download files; everywhere else just download.
