@@ -143,6 +143,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   .bom .nt:empty{display:none}
 }
 @media print{.navbar,.stepper{display:none!important}header{position:static}}
+.cspec{display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:flex-end;margin:.35rem 0}.cspec .q{width:100%;margin:0;font-size:.75rem}.cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.1rem}.cf input{width:6.5rem}.cf select{width:auto}
 .xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}
 .roombar{margin:0 0 .6rem}.rtabs{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem}.rtab{white-space:nowrap;border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
 .rtab.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--acc)}
@@ -641,7 +642,7 @@ const AUDIO_NET={
 };
 const protos=m=>{ const c=AUDIO_NET[m]; if(!c) return null; const out=new Set(); if(/D(?!l)/.test(c.replace("Dl",""))) out.add("Dante"); if(c.includes("A")) out.add("AES67"); if(c.includes("Q")) out.add("Q-LAN"); if(c.includes("V")) out.add("AVB / Milan"); if(c.includes("Dl")) out.add("Dante*"); return out; };
 // The networked audio devices in this design: [label, model]
-function audioNetDevices(){ const out=[]; items().forEach(it=>{ if(it.extra||S.picks[it.key]===CUSTOM) return; const p=pickOf(it); if(p && AUDIO_NET[p[1]]) out.push([it.role,p[1],it]); }); return out; }
+function audioNetDevices(){ const out=[]; items().forEach(it=>{ if(it.extra||blindC(it.key)) return; const p=pickOf(it); if(p && AUDIO_NET[p[1]]) out.push([it.role,p[1],it]); }); return out; }
 function audioNet(){ const pick=S.audio.net||"auto"; if(pick!=="auto") return pick; const dev=audioNetDevices(); if(!dev.length) return "Analog only";
   const hub=hubModel(); if(hub&&protos(hub)){ const hp=protos(hub); const order=["Dante","Q-LAN","AES67","AVB / Milan"].filter(n=>hp.has(n));
     if(order.length){ const sc=n=>dev.filter(([,m])=>protos(m).has(n)||(n==="Dante"&&protos(m).has("Dante*"))).length; return order.sort((a,b)=>sc(b)-sc(a))[0]; } }
@@ -663,7 +664,7 @@ function netOk(m,proto){ const s=protos(m); if(!s||proto==="Analog only") return
 const AUDIO_OUT=new Set(["HD-MD2X1-8K","HD-MD4X1-4KZ-E","HD-MD4X2-4KZ-E","HD-PS401","HD-PS402","HD-PS622","IN1604","IN1606","IN1608 xi","DTP3 CrossPoint 42","VS-411X","AT-UHD-SW-510W","AT-OME-PS62"]);
 function noDspAudioPath(){ // where speaker audio comes from when there is no DSP
   const c=items().find(i=>i.key==="core"); if(!c) return {from:"display",ok:false};
-  if(S.picks.core===CUSTOM) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
+  if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
 const AEC_CAP = {"TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"IntelliMix P300":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
 const NETPORT = {
@@ -968,6 +969,8 @@ function transport(dist){ dist=+dist||0; if(!dist) return "?"; if(dist<=25) retu
 
 function checks(){
   const n=[];
+  { const ns=items().find(i=>i.key==="netsw"), sp=ns&&customSpec(ns); if(sp && typeof LAST_PORTS!=="undefined"){ const need=LAST_PORTS.length, pe=LAST_PORTS.filter(x=>/PoE/i.test(x.label||x.type||"")).length;
+    if(sp.poe!==""&&sp.poe!=null && pe>+sp.poe) n.push(`Network switch: ${pe} PoE devices but only ${sp.poe} PoE ports.`); } }
   if(!needsDSP() && items().some(i=>i.key==="amp") && !(S.conf.usbBridge&&(S.audio.dsp==="USB bridge handles it"||usbBridgeIsDsp()))){ const pth=noDspAudioPath();
     if(pth.from==="core" && pth.ok) n.push("No DSP: speaker audio comes from the switcher's analog audio output straight to the amp — volume is set at the switcher or amp, with no EQ or mic mixing.");
     else if(pth.from==="core") n.push("No DSP: the amp needs an audio feed — confirm the switcher has an analog audio output, or add an HDMI audio de-embedder (e.g. Extron HAE 100 4K PLUS) between switcher and amp.");
@@ -1013,9 +1016,9 @@ function checks(){
     if(!S.audio.mics.length) n.push("AEC is on but no microphones are listed.");
   }
   { const L=items(), c=L.find(i=>i.key==="core");
-    if(c && S.picks.core!==CUSTOM){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${S.sources.length}×${S.displays.length} — pick a larger model, or switch to AV over IP.`); }
+    if(c && !blindC("core")){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${S.sources.length}×${S.displays.length} — pick a larger model, or switch to AV over IP.`); }
   }
-  items().forEach(it=>{ if(it.extra||S.picks[it.key]===CUSTOM||it.key==="core") return; const p=pickOf(it); if(p&&fits(it,p)===false){
+  items().forEach(it=>{ if(it.extra||blindC(it.key)||it.key==="core") return; const p=pickOf(it); if(p&&fits(it,p)===false){
       const nd=needs(it), sp=SPEC[p[1]]||{}, why=Object.entries(nd).filter(([k,[v]])=>k in sp&&sp[k]<v).map(([k,[v,l]])=>l).join(", ");
       const tip={cam_bar:"video bars top out around 20 ft — use a PTZ/wide camera with ceiling or table mics",vc_teams:"video bars top out around 20 ft — use a room kit with separate camera and mics",
         mic_ceiling:"add ceiling mic units",av_bridge:"step up to an AV Bridge MatrixMIX or a production switcher",dsp_open:"step up a DSP or add a Dante/AVB I/O expander",dsp_small:"switch to an open-architecture DSP",wireless:"use a large-room model",cam_ptz:"use a longer-zoom camera"}[it.catKey]||"pick a larger model";
@@ -1039,7 +1042,7 @@ function aecSummary(){
 // Shure mics with on-board IntelliMix DSP/AEC: with an ANIUSB-MATRIX they make a complete laptop-driven room, no separate DSP
 const MIC_DSP=/^MXA(9\d\d|710|310)/;
 function usbBridgeIsDsp(){
-  if(!S.conf.usbBridge || S.picks.usb===CUSTOM) return false;
+  if(!S.conf.usbBridge || blindC("usb")) return false;
   if(pickOf({key:"usb",catKey:"usb_bridge"})[1]!=="ANIUSB-MATRIX") return false;
   if(!S.audio.mics.length || analogMics()>0) return false;
   return S.audio.mics.every((m,i)=>{ if(S.picks["mic"+i]===CUSTOM) return false; const k={"Ceiling array":"mic_ceiling","Table boundary":"mic_table"}[m.type]; return !!k && MIC_DSP.test(pickOf({key:"mic"+i,catKey:k})[1]); });
@@ -1137,15 +1140,15 @@ function srcNeedsExt(s){
 // Distribution amp after the switcher: forced on, or automatic when the chosen switcher has fewer outputs than displays
 function daDisplays(){ return S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; }
 function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; if(m==="on") return true;
-  if(S.picks.core===CUSTOM) return false; const p=S.picks.core?S.picks.core:null;
+  if(blindC("core")) return false; const p=S.picks.core===CUSTOM?pickOf({key:"core",catKey:"pres_sw",role:"Switcher"})[1]:S.picks.core?S.picks.core:null;
   if(!p){ const rc=recommendCore().name, ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
     const nS=S.sources.length, nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
     return sized.length>0 && !sized.some(q=>IO[q[1]][0]>=nS && IO[q[1]][1]>=nD) && sized.some(q=>IO[q[1]][0]>=nS); }
-  const mdl=Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
+  const mdl=IO[p]?p:Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
 function hdbtPlan(core,L){
   const long=S.displays.filter(d=>dispT(d)==="HDBaseT");
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
-  const swTx=!!coreIt && S.picks.core!==CUSTOM && HDBT_OUT.has(coreModel);
+  const swTx=!!coreIt && !blindC("core") && HDBT_OUT.has(coreModel);
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
   const builtInRx=d=>{ const k="disp_"+dmap[d.type], it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
@@ -1224,11 +1227,33 @@ function fitTag(it,p){ const net=S.audio.net&&!["auto","Analog only"].includes(S
   if(net) return " — no "+S.audio.net; const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
 function aecCapText(model){ const c=AEC_CAP[model]; return c==="sw"?"software AEC (scales with licensing)":c?c+"-ch AEC":"no AEC listed"; }
 const CUSTOM="__custom__";
+// What a custom model can do, per catalog line, so sizing, checks and the sketch treat it like catalog gear
+const NETO=["","Dante","Dante + AES67","Q-LAN","AVB / Milan"];
+const SW_F=[["in","Inputs","n"],["out","Outputs","n"],["hdbt","HDBaseT outputs","b"],["aout","Analog audio out","b"],["lan","Network control","b"]];
+const CFIELDS={av_sw:SW_F,pres_sw:SW_F,matrix:SW_F,da:[["out","Outputs","n"]],
+  dsp_small:[["ain","Analog inputs","n"],["aout","Analog outputs","n"],["aec","AEC channels","n"],["net","Network audio","s",NETO]],
+  dsp_open:[["ain","Analog inputs","n"],["aout","Analog outputs","n"],["aec","AEC channels","n"],["net","Network audio","s",NETO]],
+  amp:[["w","Total watts","n"],["ch","Channels","n"],["net","Network audio in","s",NETO]],
+  avoip_switch:[["ports","Ports","n"],["poe","PoE ports","n"],["budget","PoE budget (W)","n"]],
+  mic_ceiling:[["cov","Coverage per unit (sq ft)","n"],["net","Network audio","s",NETO]],mic_table:[["net","Network audio","s",NETO]],
+  cam_ptz:[["zoom","Optical zoom (×)","n"],["hdbt","HDBaseT output","b"]],cam_bar:[["len","Max room depth (ft)","n"]],cam_intel:[["zoom","Optical zoom (×)","n"]],
+  wireless:[["seats","Max seats","n"]],av_bridge:[["vin","Video inputs","n"],["net","Network audio","s",NETO]],usb_bridge:[["net","Network audio","s",NETO]],
+  processor:[["com","RS-232 ports","n"],["ir","IR ports","n"],["relay","Relays","n"]]};
+const NETCODE={"Dante":"D","Dante + AES67":"DA","Q-LAN":"Q","AVB / Milan":"V"};
+function customSpec(it){ const c=(S.custom||{})[it.key]; return c&&c.spec&&Object.values(c.spec).some(v=>v!==""&&v!=null&&v!==false)?c.spec:null; }
+// a custom line we know nothing about: skip capacity logic for it
+const blindC=k=>S.picks[k]===CUSTOM && !((S.custom||{})[k]||{}).spec;
+function registerCustom(it,m){ const sp=customSpec(it); if(!sp) return; const n=k=>sp[k]===""||sp[k]==null?null:+sp[k];
+  if(n("in")!=null||n("out")!=null) IO[m]=[n("in")??(it.catKey==="da"?1:0),n("out")??1];
+  ["hdbt"].forEach(()=>{ sp.hdbt?(HDBT_OUT.add(m)):HDBT_OUT.delete(m); }); sp.aout===true?AUDIO_OUT.add(m):AUDIO_OUT.delete(m);
+  delete NETPORT[m]; if(sp.lan) NETPORT[m]="LAN"; if(n("w")!=null) AMPW[m]=n("w"); if(n("aec")!=null) AEC_CAP[m]=n("aec");
+  const so={}; ["ain","aout","cov","len","zoom","seats","vin","ports"].forEach(k=>{ if(typeof sp[k]!=="boolean" && n(k)!=null) so[k]=n(k); }); if(Object.keys(so).length) SPEC[m]=so;
+  if(sp.net){ AUDIO_NET[m]=NETCODE[sp.net]; NETPORT[m]="PoE · "+(sp.net==="Q-LAN"?"Q-LAN":sp.net==="AVB / Milan"?"AVB":"Dante"); } else delete AUDIO_NET[m]; }
 function pickOf(it){
   if(it.extra) return [it.extra.brand||"",it.extra.model||"",it.extra.desc||"","*"];
   if(it.catKey==="custom" && S.picks[it.key]!==CUSTOM){ S.picks[it.key]=CUSTOM; S.custom=S.custom||{}; S.custom[it.key]=S.custom[it.key]||{brand:"",model:"",desc:""}; }
   const saved=S.picks[it.key];
-  if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; return [c.brand||"Custom",c.model||"",c.desc||"","*"]; }
+  if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; const m=c.model||("Custom "+(it.role||it.key)); registerCustom(it,m); return [c.brand||"Custom",m,c.desc||"","*"]; }
   const ch=choices(it.catKey), hit=ch.find(p=>p[0]+" "+p[1]===saved); if(hit) return hit;
   const eco=S.infra.eco||"auto", ecoPen=p=>eco==="auto"?(p[3]==="qsys"?1:0):p[3]!==eco&&p[3]!=="*"?2:p[3]==="*"?1:0; // Q-SYS gear needs a Q-SYS Core, so only default to it when Q-SYS is chosen
   const ok=ch.filter(p=>fits(it,p)===true);
@@ -1241,6 +1266,11 @@ function pickOf(it){
   const sized=ch.filter(p=>slack(it,p)!=null); // nothing fits: the biggest available, and the review flags it
   return sized.length?sized.slice().sort((a,b)=>slack(it,b)-slack(it,a))[0]:ch[0];
 }
+function customFields(it){ const f=CFIELDS[it.catKey]||(it.key==="core"?SW_F:null); if(!f) return ""; const sp=(S.custom[it.key].spec=S.custom[it.key].spec||{});
+  return `<div class="cspec"><span class="q">What it can do:</span>${f.map(([k,l,t,o])=>{ const dk=`custom.${it.key}.spec.${k}`;
+    if(t==="b") return `<label class="xf"><input type="checkbox" data-k="${dk}" data-rc="1" ${sp[k]?"checked":""}> ${l}</label>`;
+    if(t==="s") return `<label class="cf">${l}<select data-k="${dk}" data-rerender="1">${o.map(x=>`<option value="${esc(x)}" ${(sp[k]||"")===x?"selected":""}>${esc(x||"None / analog")}</option>`).join("")}</select></label>`;
+    return `<label class="cf">${l}<input type="number" inputmode="numeric" min="0" data-k="${dk}" data-rc="1" value="${esc(sp[k]??"")}"></label>`; }).join("")}</div>`; }
 function setPick(k,v){ S.picks[k]=v; if(v===CUSTOM){ S.custom=S.custom||{}; S.custom[k]=S.custom[k]||{brand:"",model:"",desc:""}; } save(); render(); }
 // What a custom item does, so it can be wired into the sketch
 const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (display / recorder)"],["audio","Audio to/from the DSP"],["ctl","Controlled by the control processor"],["net","On the network (switch port)"],["poe","Needs PoE"],["usb","USB to the room PC"]];
@@ -1263,7 +1293,7 @@ function bom(){
       <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</td></tr>`; }
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
     const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option></select>`:"";
-    const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">`:"";
+    const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">${customFields(it)}`:"";
     return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div></td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
   }).join("");
   return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Ecosystem: <select style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
@@ -1469,8 +1499,8 @@ function diagram(){
   band("AUDIO & CAMERAS",A);
   const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
   const dspId=N.dspx?"dspx":usbHub?"usb":null;
-  const port=k=>{ const it=has(k); if(!it) return null; if(S.picks[k]===CUSTOM) return null; return NETPORT[pickOf(it)[1]]||null; };
-  const AN=audioNet(), netLbl=k=>{ const it=has(k); const mm=it&&S.picks[k]!==CUSTOM?pickOf(it)[1]:""; const ps=protos(mm); if(!ps) return null;
+  const port=k=>{ const it=has(k); if(!it) return null; if(blindC(k)) return null; return NETPORT[pickOf(it)[1]]||null; };
+  const AN=audioNet(), netLbl=k=>{ const it=has(k); const mm=it&&!blindC(k)?pickOf(it)[1]:""; const ps=protos(mm); if(!ps) return null;
     const f=S.audio.net&&S.audio.net!=="auto"; const lp=f?(netOk(mm,AN)?AN:null):linkProto(mm,hubModel());
     return lp?lp.replace(" / Milan",""):[...ps].filter(x=>x!=="Dante*")[0].replace(" / Milan","")+" ⚠"; };
   S.audio.mics.forEach((m,i)=>{ if(m.type!=="Custom audio device") return; const c=m.conn||"Analog";
