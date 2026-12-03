@@ -13,7 +13,7 @@ function T(){ return THEMES[THEME_KEY]; }
 function applyTheme(k){
   if(!THEMES[k]) return; THEME_KEY=k; const t=THEMES[k], r=document.documentElement.style;
   ["bg","panel","card2","field","btn","accbg","line","text","mute","acc","acc2","ok","bad","onacc","glass"].forEach(v=>r.setProperty("--"+v,t[v]));
-  r.setProperty("--ring", t.acc+"33"); r.colorScheme = t.dark?"dark":"light";
+  r.setProperty("--ring", t.acc+"33"); r.colorScheme = t.dark?"dark":"light"; document.documentElement.classList.toggle("lighttheme",!t.dark);
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=t.bg);
   try{ localStorage.setItem("avsketch-theme",k); }catch(e){}
   if(typeof window.onThemeChange==="function") window.onThemeChange();
@@ -35,6 +35,10 @@ function toggleThemes(ev){
   const css=`#themepop{position:fixed;z-index:50;top:calc(64px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.5rem;box-shadow:0 12px 40px rgba(0,0,0,.35);width:220px;animation:tpin .16s ease}
   @keyframes tpin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
   #themepop .tp-h{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:.3rem .5rem .4rem}
+  html.lighttheme, html.lighttheme body{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M3 2 L3 18 L7.5 13.8 L10.6 20.5 L13.4 19.2 L10.4 12.6 L16.5 12.6 Z' fill='%23111820' stroke='%23ffffff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, default}
+  html.lighttheme button:not(:disabled), html.lighttheme a, html.lighttheme label.chk, html.lighttheme select, html.lighttheme [onclick]{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M9 2.5c1 0 1.8.8 1.8 1.8v6.2l1-.2c.9 0 1.6.6 1.8 1.4l.9-.1c.9 0 1.6.6 1.8 1.4l.8-.1c1 0 1.9.8 1.9 1.9v3.4c0 2.6-2.1 4.3-4.6 4.3h-2.3c-1.6 0-3-.8-3.9-2.1L4 15.8c-.6-.9-.4-2 .5-2.5.8-.5 1.8-.3 2.4.4l.3.4V4.3c0-1 .8-1.8 1.8-1.8z' fill='%23111820' stroke='%23ffffff' stroke-width='1.3'/%3E%3C/svg%3E") 9 3, pointer}
+  html.lighttheme input:not([type=checkbox]):not([type=radio]), html.lighttheme textarea{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='24'%3E%3Cpath d='M4 3h8M8 3v18M4 21h8' stroke='%23ffffff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M4 3h8M8 3v18M4 21h8' stroke='%23111820' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") 8 12, text; caret-color:#111820}
+  html.lighttheme .rvprev{cursor:zoom-in}
   #themepop button{display:flex;align-items:center;gap:.7rem;width:100%;background:transparent;border:1px solid transparent;color:var(--text);padding:.45rem .5rem;border-radius:10px;font:inherit;font-size:.92rem;min-height:44px;cursor:pointer;text-align:left}
   #themepop button:hover{background:var(--btn)}
   #themepop button.on{border-color:var(--acc)}
