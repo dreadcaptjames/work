@@ -574,9 +574,7 @@ const CAT = {
   rack:[
     ["Middle Atlantic","DWR wall rack","Wall-mount equipment rack","*","s"],
     ["Middle Atlantic","Forward credenza (FWD)","Credenza equipment rack","*","sm"],
-    ["Middle Atlantic","BGR floor rack","Floor-standing equipment rack","*","ml"],
-    ["Middle Atlantic","UPS-OL series","Rack UPS / power","*","sml"],
-    ["Furman","CN series","Power conditioner","*","sml"]]
+    ["Middle Atlantic","BGR floor rack","Floor-standing equipment rack","*","ml"]]
 };
 // Inputs × outputs for switchers and matrices (used to pick the smallest model that fits)
 const IO = {
@@ -879,10 +877,10 @@ Control(){
 },
 Infrastructure(){
   const f=S.infra;
-  return `<h2>Where does it all live?</h2><p class="q">Rack, cabling, network and power.</p>
+  return `<h2>Where does it all live?</h2><p class="q">Rack, cabling and network.</p>
   <div class="grid">${sel("Equipment location","infra.rackLoc",["Credenza","Behind display","Wall rack","Floor rack in room","Closet / IDF","Lectern"],f.rackLoc)}
   ${sel("Network","infra.network",["Shared corporate","Dedicated AV VLAN","Isolated AV network","Unknown"],f.network)}
-  ${field("Power / circuits","infra.power",f.power)}
+
   <div><label>Preferred ecosystem</label><select data-k="infra.eco">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${f.eco==k?"selected":""}>${v}</option>`).join("")}</select></div></div>
   <label>Notes (conduit, floor boxes, furniture, constraints)</label><textarea data-k="infra.notes">${esc(f.notes)}</textarea>
   ${checks().map(n=>`<div class="note warn">${n}</div>`).join("")}`;
@@ -1125,7 +1123,7 @@ function items(){
   if(S.control.occupancy) add("occ","Control","Occupancy sensor","occupancy",1);
   if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
     add("netsw","Network","Network switch (control / Dante / IP cameras)","avoip_switch",1,"PoE+, AV VLAN; IGMP if Dante/AES67");
-  add("rack","Infrastructure",S.infra.rackLoc+" rack / power","rack",1,S.infra.network);
+  add("rack","Infrastructure",S.infra.rackLoc+" rack","rack",1,S.infra.network);
   const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note+=` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
   (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.link?"Tie line":x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.link?(x.note||"")+(x.kind==="net"?" — trunk between room switches (tag the AV VLANs; fiber needs matching SFPs)":" — tie line between rooms (cable/network only)"):x.note||"",extra:x}));
   return L;
