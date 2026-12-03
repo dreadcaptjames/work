@@ -1243,6 +1243,10 @@ const NETCODE={"Dante":"D","Dante + AES67":"DA","Q-LAN":"Q","AVB / Milan":"V"};
 function customSpec(it){ const c=(S.custom||{})[it.key]; return c&&c.spec&&Object.values(c.spec).some(v=>v!==""&&v!=null&&v!==false)?c.spec:null; }
 // a custom line we know nothing about: skip capacity logic for it
 const blindC=k=>S.picks[k]===CUSTOM && !((S.custom||{})[k]||{}).spec;
+function specSummary(it){ const sp=customSpec(it); if(!sp) return ""; const f=CFIELDS[it.catKey]||(it.key==="core"?SW_F:[]), v=k=>sp[k]!==""&&sp[k]!=null&&sp[k]!==false;
+  const out=[]; if(v("in")||v("out")) out.push(`${sp.in||"?"}×${sp.out||"?"}`);
+  f.forEach(([k,l,t])=>{ if(k==="in"||k==="out"||!v(k)) return; out.push(t==="b"?l:t==="s"?sp[k]:`${l.toLowerCase()} ${sp[k]}`); });
+  return out.join(", "); }
 function registerCustom(it,m){ const sp=customSpec(it); if(!sp) return; const n=k=>sp[k]===""||sp[k]==null?null:+sp[k];
   if(n("in")!=null||n("out")!=null) IO[m]=[n("in")??(it.catKey==="da"?1:0),n("out")??1];
   ["hdbt"].forEach(()=>{ sp.hdbt?(HDBT_OUT.add(m)):HDBT_OUT.delete(m); }); sp.aout===true?AUDIO_OUT.add(m):AUDIO_OUT.delete(m);
@@ -1253,7 +1257,7 @@ function pickOf(it){
   if(it.extra) return [it.extra.brand||"",it.extra.model||"",it.extra.desc||"","*"];
   if(it.catKey==="custom" && S.picks[it.key]!==CUSTOM){ S.picks[it.key]=CUSTOM; S.custom=S.custom||{}; S.custom[it.key]=S.custom[it.key]||{brand:"",model:"",desc:""}; }
   const saved=S.picks[it.key];
-  if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; const m=c.model||("Custom "+(it.role||it.key)); registerCustom(it,m); return [c.brand||"Custom",m,c.desc||"","*"]; }
+  if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; const m=c.model||("Custom "+(it.role||it.key)); registerCustom(it,m); return [c.brand||"Custom",m,[c.desc,specSummary(it)].filter(Boolean).join(" · "),"*"]; }
   const ch=choices(it.catKey), hit=ch.find(p=>p[0]+" "+p[1]===saved); if(hit) return hit;
   const eco=S.infra.eco||"auto", ecoPen=p=>eco==="auto"?(p[3]==="qsys"?1:0):p[3]!==eco&&p[3]!=="*"?2:p[3]==="*"?1:0; // Q-SYS gear needs a Q-SYS Core, so only default to it when Q-SYS is chosen
   const ok=ch.filter(p=>fits(it,p)===true);
