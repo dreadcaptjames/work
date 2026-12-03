@@ -1984,7 +1984,7 @@ function exportDrawio(){
   const xml=`<?xml version="1.0" encoding="UTF-8"?>
 <mxfile host="AV Design Sketch" modified="${new Date().toISOString()}" type="device">
   <diagram id="signal-flow" name="Signal Flow">
-    <mxGraphModel dx="${Math.round(L.W)}" dy="${Math.round(L.H)}" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${Math.round(L.W)}" pageHeight="${Math.round(L.H)}" math="0" shadow="0" background="#ffffff">
+    <mxGraphModel dx="${Math.round(L.W)}" dy="${Math.round(L.H)}" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${Math.round(L.W)}" pageHeight="${Math.round(L.H)}" math="0" shadow="0" background="#ffffff" adaptiveColors="none">
       <root>
         ${cells.join("\n        ")}
       </root>
