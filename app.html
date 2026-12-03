@@ -1280,7 +1280,7 @@ function setPick(k,v){ S.picks[k]=v; if(v===CUSTOM){ S.custom=S.custom||{}; S.cu
 const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (display / recorder)"],["audio","Audio to/from the DSP"],["ctl","Controlled by the control processor"],["net","On the network (switch port)"],["poe","Needs PoE"],["usb","USB to the room PC"]];
 // Cameras like the RoboSHOT HDBT models send HDBaseT themselves: they only need a receiver
 function camNativeHdbt(c){ const k={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
-  if(!k) return false; const key="cam_"+k; if(S.picks[key]===CUSTOM) return false; const p=pickOf({key,catKey:k}); return !!p && /HDBT|HDBaseT/.test(p[1]+" "+p[2]); }
+  if(!k) return false; const key="cam_"+k; if(blindC(key)) return false; const p=pickOf({key,catKey:k}); if(S.picks[key]===CUSTOM) return !!(customSpec({key,catKey:k})||{}).hdbt; return !!p && /HDBT|HDBaseT/.test(p[1]+" "+p[2]); }
 function xFn(x,k){ return !!(x.fn&&x.fn[k]); }
 function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:""}); save(); render();
   setTimeout(()=>{ const el=document.querySelectorAll(".extra-role"); el.length&&el[el.length-1].focus(); },50); }
