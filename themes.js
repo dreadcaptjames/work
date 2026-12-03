@@ -13,7 +13,7 @@ function T(){ return THEMES[THEME_KEY]; }
 function applyTheme(k){
   if(!THEMES[k]) return; THEME_KEY=k; const t=THEMES[k], r=document.documentElement.style;
   ["bg","panel","card2","field","btn","accbg","line","text","mute","acc","acc2","ok","bad","onacc","glass"].forEach(v=>r.setProperty("--"+v,t[v]));
-  r.setProperty("--ring", t.acc+"33"); r.colorScheme = t.dark?"dark":"light"; document.documentElement.classList.toggle("lighttheme",!t.dark);
+  r.setProperty("--ring", t.acc+"33"); r.colorScheme = t.dark?"dark":"light"; document.documentElement.classList?.toggle("lighttheme",!t.dark);
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=t.bg);
   try{ localStorage.setItem("avsketch-theme",k); }catch(e){}
   if(typeof window.onThemeChange==="function") window.onThemeChange();

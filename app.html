@@ -175,7 +175,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 <script>
 const STEPS = ["Project","Displays","Sources","Routing","Audio","Cameras","Control","Infrastructure","Review","Sketch"];
 const DISPLAY_TYPES = ["Flat panel","Projector + screen","LED video wall","Interactive display","Confidence monitor","Feed to another room"];
-const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other","Feed from another room"];
+const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other","Feed from another room","Custom…"];
 const DISP_LOCS = ["Front of room","Lectern","Table","Side wall","Rear wall","Confidence monitor","Projection screen","Overflow / lobby","To another room"];
 const LOCS = ["Table","Lectern","Wall plate","Credenza","Equipment rack","Ceiling","Remote room / IDF","Another room"];
 const ROOM_TYPES = ["Huddle room","Conference room","Boardroom","Training room","Classroom","Divisible room","Auditorium","Lobby / signage","Multi-room / campus","Other"];
@@ -610,7 +610,7 @@ const SPEC = {
 };
 const roomArea=()=>(+S.project.length||0)*(+S.project.width||0);
 const NET_MICS=/Ceiling array/;
-function analogMics(){ return S.audio.mics.filter(m=>!NET_MICS.test(m.type)).reduce((n,m)=>n+(+m.qty||1),0); }
+function analogMics(){ return S.audio.mics.filter(m=>!NET_MICS.test(m.type) && !(m.type==="Custom audio device" && /Dante|USB/.test(m.conn||""))).reduce((n,m)=>n+(+m.qty||1)*(m.type==="Custom audio device"&&m.ret?1:1),0); }
 // What the design asks of a catalog line: {spec key: [needed amount, label]}
 function needs(it){
   const k=it.catKey, len=+S.project.length||0, seats=+S.project.seats||0, r={};
@@ -798,7 +798,7 @@ Displays(){
 },
 Sources(){
   const list = S.sources.map((s,i)=>`<div class="item"><button class="sm x" onclick="del('sources',${i})">✕</button>
-   <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type)}
+   <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type,true)}${s.type==="Custom…"?field("What is it?","sources."+i+".custom",s.custom||"")+field("Connection","sources."+i+".conn",s.conn||"","text",'placeholder="e.g. HDMI, SDI, VGA"'):""}
    ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"')+sel("Transport","sources."+i+".tx",SRC_TX_OPTS,s.tx||"Auto",true)+(isUsb(s)?`<div class="note">${s.tx==="USB-C"?"USB-C video (DisplayPort Alt Mode) into a switcher with a USB-C input; passive cables ~6 ft, active ~15 ft.":"USB data (camera/mics for BYOM, touch, keyboard). USB 2.0 runs 16 ft, USB 3.x about 10 ft."} ${usbNeedsExt(s)?"<b>Over 15 ft: a USB extender over CAT is added.</b>":s.tx==="USB-C"&&+s.dist>15?"<b>Over 15 ft: sent over HDBaseT — use a transmitter with a USB-C input.</b>":""}</div>`:""):""}
    ${chk("Carries audio","sources."+i+".audio",s.audio)}</div></div>`).join("");
   return `<h2>What are we trying to get to them?</h2><p class="q">List every source that needs to be seen — and where it plugs in.</p>
@@ -825,8 +825,10 @@ Routing(){
 Audio(){
   const a=S.audio;
   const mics = a.mics.map((m,i)=>`<div class="item"><button class="sm x" onclick="del('audio.mics',${i})">✕</button><div class="grid">
-   ${sel("Mic type","audio.mics."+i+".type",["Ceiling array","Table boundary","Gooseneck","Wireless handheld","Wireless lav","Wireless headset"],m.type)}
-   ${field("Qty","audio.mics."+i+".qty",m.qty,"number")}</div></div>`).join("");
+   ${sel("Mic type","audio.mics."+i+".type",["Ceiling array","Table boundary","Gooseneck","Wireless handheld","Wireless lav","Wireless headset","Custom audio device"],m.type,true)}
+   ${field("Qty","audio.mics."+i+".qty",m.qty,"number")}
+   ${m.type==="Custom audio device"?field("What is it?","audio.mics."+i+".name",m.name||"","text",'placeholder="e.g. Firecom headset station, PTT radio interface"')+sel("Connection","audio.mics."+i+".conn",["Analog","Dante","USB","RF wireless (receiver)","2-wire intercom"],m.conn||"Analog",true):""}</div>
+   ${m.type==="Custom audio device"?chk("Two-way — it also needs audio back (headset, push-to-talk, intercom)","audio.mics."+i+".ret",m.ret,true):""}</div>`).join("");
   return `<h2>What do people need to hear?</h2><p class="q">Program audio from sources, voices in the room, and the far end.</p>
   ${chk("Program audio (play source audio in the room)","audio.program",a.program)}
   ${chk("Speech reinforcement (amplify presenters)","audio.speech",a.speech)}
@@ -1083,6 +1085,7 @@ function items(){
   // Sources
   const smap={"Room PC":"pc","Media player":"player","Digital signage player":"player","Cable / IPTV":"iptv","Document camera":"doccam","Wireless presentation":"wireless"};
   const sc={}; S.sources.forEach(s=>{const k=smap[s.type]; if(k) sc[k]=(sc[k]||0)+1;});
+  S.sources.forEach(s=>{ if(s.type==="Custom…") add("srcc_"+s.id,"Sources",s.custom||"Custom source","custom",1,s.conn||""); });
   Object.entries(sc).forEach(([k,q])=>add("src_"+k,"Source",{pc:"Room PC",player:"Media player",iptv:"IPTV / STB",doccam:"Document camera",wireless:"Wireless presentation"}[k],k,q));
   // Audio
   const a=S.audio, dsp=needsDSP();
@@ -1090,7 +1093,7 @@ function items(){
   if(dsp==="Open-architecture DSP") add("dsp","Audio","DSP"+(aecOn()?" with AEC":""),"dsp_open",1,aecNote);
   else if(dsp==="Small fixed DSP") add("dsp","Audio","DSP"+(aecOn()?" with AEC":""),"dsp_small",1,aecNote);
   const mmap={"Ceiling array":"mic_ceiling","Table boundary":"mic_table","Gooseneck":"mic_goose","Wireless handheld":"mic_wireless","Wireless lav":"mic_wireless","Wireless headset":"mic_wireless"};
-  a.mics.forEach((m,i)=>add("mic"+i,"Audio","Mic — "+m.type,mmap[m.type],+m.qty||1));
+  a.mics.forEach((m,i)=>m.type==="Custom audio device"?add("mic"+i,"Audio",(m.name||"Custom audio device")+(m.conn?" ("+m.conn+")":""),"custom",+m.qty||1,m.ret?"two-way: send + receive audio":""):add("mic"+i,"Audio","Mic — "+m.type,mmap[m.type],+m.qty||1));
   const spkMap={"Ceiling":"spk_ceiling","Wall-mount":"spk_wall","Line array / PA":"spk_line"};
   const nSpk=+a.speakerCount || (S.project.length&&S.project.width?Math.max(2,Math.ceil(S.project.length*S.project.width/150)):0);
   if(spkMap[a.speakers]){
@@ -1223,6 +1226,7 @@ function aecCapText(model){ const c=AEC_CAP[model]; return c==="sw"?"software AE
 const CUSTOM="__custom__";
 function pickOf(it){
   if(it.extra) return [it.extra.brand||"",it.extra.model||"",it.extra.desc||"","*"];
+  if(it.catKey==="custom" && S.picks[it.key]!==CUSTOM){ S.picks[it.key]=CUSTOM; S.custom=S.custom||{}; S.custom[it.key]=S.custom[it.key]||{brand:"",model:"",desc:""}; }
   const saved=S.picks[it.key];
   if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; return [c.brand||"Custom",c.model||"",c.desc||"","*"]; }
   const ch=choices(it.catKey), hit=ch.find(p=>p[0]+" "+p[1]===saved); if(hit) return hit;
@@ -1307,7 +1311,8 @@ function zoneLayout(N,E,o){
     if((m=id.match(/^s(\d+)$/))){ const l=src(+m[1]).loc; l==="Equipment rack"?L0(id,0,"rack-src","Sources located in rack"):L0(id,0,l,"Sources · "+l); }
     else if((m=id.match(/^(enc|tx|utx)(\d+)$/))){ const l=src(+m[2]).loc; l==="Equipment rack"?L0(id,1,"rack-src","Sources located in rack"):L0(id,1,l,"Sources · "+l); }
     else if((m=id.match(/^mic(\d+)$/))){ const t=(S.audio.mics[+m[1]]||{}).type||"";
-      if(/Ceiling/.test(t)) L0(id,0,"Ceiling","Ceiling");
+      if(t==="Custom audio device") L0(id,0,"custom-audio","Audio devices");
+      else if(/Ceiling/.test(t)) L0(id,0,"Ceiling","Ceiling");
       else if(/Wireless/.test(t)) L0(id,0,"Wireless","Wireless mics (handheld / body-pack)");
       else { const l=/Gooseneck/.test(t)?"Lectern":"Table"; L0(id,0,l,"Sources · "+l); } }
     else if((m=id.match(/^cam(\d+)$/))){ const mt=(S.cameras[+m[1]]||{}).mount||"Wall";
@@ -1402,7 +1407,7 @@ function diagram(){
   const srcEnd={};
   S.sources.forEach((s,i)=>{
     const k=smap[s.type], m=k?model("src_"+k):"";
-    let sub=m||s.type.split(" (")[0]; if(s.loc==="Table" && has("tbox")) sub+=" · via "+pickOf(has("tbox"))[1];
+    let sub=s.type==="Custom…"?[s.custom||"Custom",s.conn].filter(Boolean).join(" · "):m||s.type.split(" (")[0]; if(s.loc==="Table" && has("tbox")) sub+=" · via "+pickOf(has("tbox"))[1];
     let last=node("s"+i,0,rowY(i),s.name,sub,"src");
     const r=routed().some(x=>x[0]===s.id);
     if(avoip && r){ const t=node("enc"+i,1,rowY(i),"Encoder",model("enc"),"ep"); edge(last,t,"video","HDMI"); last=t; }
@@ -1412,7 +1417,7 @@ function diagram(){
     if(isUsb(s) && !avoip && !(s.tx==="USB-C" && srcNeedsExt(s))){ if(usbNeedsExt(s) && has("usbx")){ const ut=node("utx"+i,1,rowY(i),"USB extender Tx",model("usbx"),"ep"); const ur=node("urx"+i,1,rowY(i),"USB extender Rx",model("usbx"),"ep"); edge(last,ut,s.tx==="USB"?"usb":"video",s.tx); edge(ut,ur,s.tx==="USB"?"usb":"video","CAT"); last=ur; srcEnd[s.id]=last; }
       if(s.tx==="USB"){ if(has("usb")) edge(last,"usb","usb","USB"); else if(coreId && r) edge(last,coreId,"usb","USB"); }
       else if(coreId && r) edge(last,coreId,"video","USB-C"); }
-    else if(coreId && r) edge(last,coreId,"video",avoip?"1 GbE":"HDMI");
+    else if(coreId && r) edge(last,coreId,"video",avoip?"1 GbE":s.type==="Custom…"&&s.conn&&last==="s"+i?s.conn:"HDMI");
   });
   if(has("da") && coreId){ node("da",3,rowY(0),"Distribution amp",model("da"),"ep"); edge(coreId,"da","video","HDMI"); }
   S.displays.forEach((d,j)=>{
@@ -1448,7 +1453,7 @@ function diagram(){
 
   // ---- AUDIO & CONFERENCING ----
   const A=[[],[],[],[],[]];
-  S.audio.mics.forEach((m,i)=>A[0].push({id:"mic"+i,title:`Mic ×${m.qty||1} · ${m.type}`,sub:model("mic"+i),kind:"aud"}));
+  S.audio.mics.forEach((m,i)=>A[0].push({id:"mic"+i,title:m.type==="Custom audio device"?`${m.name||"Custom audio device"} ×${m.qty||1}`:`Mic ×${m.qty||1} · ${m.type}`,sub:m.type==="Custom audio device"?[model("mic"+i),m.conn].filter(Boolean).join(" · "):model("mic"+i),kind:"aud"}));
   const camCat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"};
   S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+camCat[c.type])+" · "+c.mount,kind:"conf"}));
   S.cameras.forEach((c,i)=>{ if(c.conn!=="HDBaseT") return;
@@ -1468,7 +1473,10 @@ function diagram(){
   const AN=audioNet(), netLbl=k=>{ const it=has(k); const mm=it&&S.picks[k]!==CUSTOM?pickOf(it)[1]:""; const ps=protos(mm); if(!ps) return null;
     const f=S.audio.net&&S.audio.net!=="auto"; const lp=f?(netOk(mm,AN)?AN:null):linkProto(mm,hubModel());
     return lp?lp.replace(" / Milan",""):[...ps].filter(x=>x!=="Dante*")[0].replace(" / Milan","")+" ⚠"; };
-  S.audio.mics.forEach((m,i)=>{ const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
+  S.audio.mics.forEach((m,i)=>{ if(m.type!=="Custom audio device") return; const c=m.conn||"Analog";
+    edge("mic"+i,dspId,"audio",c==="RF wireless (receiver)"?"analog (RF rx)":c==="2-wire intercom"?"2-wire":c);
+    if(m.ret) edge(dspId,"mic"+i,"audio",c==="Dante"||c==="USB"?c+" return":"return audio"); });
+  S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device") return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
   S.cameras.forEach((c,i)=>{ const id="cam"+i;
     if(c.conn==="USB") edge(id,N.usb?"usb":pcIdx>=0?"s"+pcIdx:null,"usb","USB");
@@ -1517,7 +1525,7 @@ function diagram(){
     (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,x.kind==="net"?(/Fiber/.test(x.note)?"SFP uplink":"uplink"):xFn(x,"poe")?"PoE":"LAN"); });
     link("dspx",port("dsp")||"LAN"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
-    S.audio.mics.forEach((m,i)=>{ const p=port("mic"+i); if(p) link("mic"+i,p); });
+    S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
     S.displays.forEach((d,j)=>link("d"+j,"LAN"));
   }
