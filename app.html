@@ -1916,7 +1916,7 @@ function exportSVG(o){
   return {svg,W,H};
 }
 const svgURL=svg=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
-function downloadSVG(){ shareOrDownload(new Blob([exportSVG({}).svg],{type:"image/svg+xml"}),fileBase()+".svg"); }
+function downloadSVG(){ shareOrDownload(new Blob([exportSVG({print:true}).svg],{type:"image/svg+xml"}),fileBase()+".svg"); }
 async function buildPNGBlob(){
   const {svg,W,H}=exportSVG({transparent:true,print:true}), img=await loadImg(svgURL(svg));
   const sc=Math.min(2, 8000/W), c=document.createElement("canvas"); c.width=Math.round(W*sc); c.height=Math.round(H*sc);
