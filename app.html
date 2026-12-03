@@ -1064,8 +1064,10 @@ function items(){
   const routedDsp=S.displays.filter(d=>routed().some(r=>r[1]===d.id));
   // Displays
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
-  const byT={}; S.displays.forEach(d=>{const k=dmap[d.type]; if(!k) return; byT[k]=byT[k]||{n:0,sz:new Set()}; byT[k].n++; if(d.size) byT[k].sz.add(d.size+'"');});
-  Object.entries(byT).forEach(([k,v])=>add("disp_"+k,"Display",k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":"Flat panel",k,v.n,[...v.sz].join(", ")));
+  // one line per display, so each can be a different brand, model or size
+  S.displays.forEach(d=>{ const k=dmap[d.type]; if(!k) return; const key="disp_"+d.id;
+    if(S.picks[key]===undefined && S.picks["disp_"+k]!==undefined){ S.picks[key]=S.picks["disp_"+k]; if(S.custom&&S.custom["disp_"+k]) S.custom[key]=JSON.parse(JSON.stringify(S.custom["disp_"+k])); } // carry over older per-type picks
+    add(key,"Display",`${d.name} — ${k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.loc].filter(Boolean).join(" · ")); });
   // Switching / transport
   if(avoip){
     add("enc","Video","AVoIP encoder","avoip_enc",routedSrc.filter(s=>s.type!=="Wireless presentation"||true).length,"1 per source (or per input location)");
@@ -1150,7 +1152,7 @@ function hdbtPlan(core,L){
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
   const swTx=!!coreIt && !blindC("core") && HDBT_OUT.has(coreModel);
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
-  const builtInRx=d=>{ const k="disp_"+dmap[d.type], it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
+  const builtInRx=d=>{ const k="disp_"+d.id, it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
   const per=long.map(d=>({d, tx:true, rx:!d.link})); // a feed to another room: Tx here, Rx in the other room
   return {per, tx:per.filter(p=>p.tx).length, rx:per.filter(p=>p.rx).length, swTx,
@@ -1455,7 +1457,7 @@ function diagram(){
   });
   if(has("da") && coreId){ node("da",3,rowY(0),"Distribution amp",model("da"),"ep"); edge(coreId,"da","video","HDMI"); }
   S.displays.forEach((d,j)=>{
-    const m=model("disp_"+dmap[d.type]);
+    const m=model("disp_"+d.id);
     const id=node("d"+j,4,rowY(j),d.name+(d.size?` · ${d.size}"`:""),m||d.type,"dsp");
     const r=routed().some(x=>x[1]===d.id); let first=id;
     if(avoip && r){ first=node("dec"+j,3,rowY(j),"Decoder",model("dec"),"ep"); edge(first,id,"video","HDMI"); }
