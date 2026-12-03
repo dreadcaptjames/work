@@ -1777,7 +1777,7 @@ function renderRooms(){ const el=document.getElementById("roombar"); if(!el) ret
   const tabs=P.rooms.map((r,i)=>`<button class="rtab ${i===P.cur?"on":""}" onclick="switchRoom(${i})">${esc(roomName(i))}</button>`).join("");
   const nl=P.links.length;
   el.innerHTML=`<div class="rtabs">${tabs}<button class="rtab add" onclick="addRoom()" title="Add a room">＋ Room</button></div>
-   <div class="ractions"><button class="sm" onclick="renameRoom()">Rename</button><button class="sm" onclick="dupRoom()">Duplicate</button>${P.rooms.length>1?`<button class="sm" onclick="delRoom()">Delete room</button>`:""}
+   <div class="ractions">${P.rooms.length>1?`<button class="sm" onclick="moveRoom(-1)" ${P.cur===0?"disabled":""} aria-label="Move room left">◀ Move</button><button class="sm" onclick="moveRoom(1)" ${P.cur===P.rooms.length-1?"disabled":""} aria-label="Move room right">Move ▶</button>`:""}<button class="sm" onclick="renameRoom()">Rename</button><button class="sm" onclick="dupRoom()">Duplicate</button>${P.rooms.length>1?`<button class="sm" onclick="delRoom()">Delete room</button>`:""}
    ${P.rooms.length>1?`<button class="sm ${linksOpen?"on":""}" onclick="linksOpen=!linksOpen;renderRooms()">Room connections${nl?" ("+nl+")":""}</button>`:""}</div>
    ${linksOpen&&P.rooms.length>1?linksPanel():""}`; }
 let LF=null;
@@ -1813,6 +1813,9 @@ function addRoom(){ const n=prompt("Room name","Room "+(P.rooms.length+1)); if(n
 function dupRoom(){ const st=migrate(JSON.parse(JSON.stringify(S))); st.project.room=roomName(P.cur)+" copy";
   st.displays=st.displays.filter(d=>!d.link); st.sources=st.sources.filter(x=>!x.link); st.extras=(st.extras||[]).filter(x=>!x.link);
   P.rooms.splice(P.cur+1,0,{id:uid(),state:st}); P.cur++; S=st; save(); render(true); }
+function moveRoom(d){ const i=P.cur, j=i+d; if(j<0||j>=P.rooms.length) return;
+  P.rooms.forEach((r,k)=>{ if(!r.state.project.room) r.state.project.room=roomName(k); }); // keep default names with their room
+  [P.rooms[i],P.rooms[j]]=[P.rooms[j],P.rooms[i]]; P.cur=j; save(); render(); }
 function renameRoom(){ const n=prompt("Room name",roomName(P.cur)); if(!n) return; S.project.room=n; save(); render(); }
 function delRoom(){ if(P.rooms.length<2||!confirm(`Delete "${roomName(P.cur)}" and its connections?`)) return; const id=P.rooms[P.cur].id;
   P.links.filter(l=>l.from===id||l.to===id).forEach(l=>delLink(l.id,true)); P.rooms.splice(P.cur,1); P.cur=Math.max(0,P.cur-1); S=P.rooms[P.cur].state; save(); render(true); }
