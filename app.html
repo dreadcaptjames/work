@@ -692,7 +692,7 @@ const blank = () => ({
   cameras:[],
   conf:{farEnd:false,usbBridge:false,avBridge:false,avContent:false},
   control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:""},
-  infra:{maxRun:"",rackLoc:"Credenza",network:"Shared corporate",power:"",notes:"",eco:"auto"},
+  infra:{maxRun:"",rackLoc:"Credenza",network:"Shared enterprise / campus",power:"",notes:"",eco:"auto"},
   picks:{}, custom:{}, extras:[], view:{netLines:false}
 });
 
@@ -701,6 +701,7 @@ function migrate(o){
   const b=blank(); o=Object.assign(b,o); o.view=Object.assign({netLines:false},o.view);
   if(!Array.isArray(o.cameras)){ o.cameras=[]; }
   if(o.project && o.project.roomType==="Training / classroom") o.project.roomType="Classroom";
+  if(o.infra && o.infra.network==="Shared corporate") o.infra.network="Shared enterprise / campus";
   if(o.conf && "platform" in o.conf){
     const old=o.conf, n=+old.cameras||0;
     for(let i=0;i<n;i++) o.cameras.push({id:uid(),name:"Camera "+(i+1),type:old.cameraType==="Video bar (integrated)"?"Video bar (camera + mics + speakers)":old.cameraType==="Intelligent / multi-lens"?"Intelligent / auto-framing":old.cameraType||"PTZ",mount:"Front wall",purpose:"Whole room",conn:"USB",tracking:!!old.tracking});
@@ -879,7 +880,7 @@ Infrastructure(){
   const f=S.infra;
   return `<h2>Where does it all live?</h2><p class="q">Rack, cabling and network.</p>
   <div class="grid">${sel("Equipment location","infra.rackLoc",["Credenza","Behind display","Wall rack","Floor rack in room","Closet / IDF","Lectern"],f.rackLoc)}
-  ${sel("Network","infra.network",["Shared corporate","Dedicated AV VLAN","Isolated AV network","Unknown"],f.network)}
+  ${sel("Network","infra.network",["Shared enterprise / campus","Dedicated AV VLAN","Isolated AV network","Unknown"],f.network)}
 
   <div><label>Preferred ecosystem</label><select data-k="infra.eco">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${f.eco==k?"selected":""}>${v}</option>`).join("")}</select></div></div>
   <label>Notes (conduit, floor boxes, furniture, constraints)</label><textarea data-k="infra.notes">${esc(f.notes)}</textarea>
