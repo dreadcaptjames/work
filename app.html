@@ -150,10 +150,10 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
 .rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform label{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);flex:1 1 9rem;gap:.15rem}.rlform select,.rlform input{width:100%}.rlform button{align-self:flex-end}
 .resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
-.catdlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:1rem}.catdlg[hidden]{display:none}
-.catdlg .box{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
+.catdlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:1rem}.catdlg[hidden]{display:none}
+.catdlg .box{background:var(--bg);background-image:linear-gradient(var(--panel),var(--panel));color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
 .catdlg table{width:100%;border-collapse:collapse;font-size:.85rem}.catdlg td,.catdlg th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid var(--line)}.catdlg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
-.catdlg details{font-size:.8rem;color:var(--mute)}
+.catdlg h3{margin:0 0 .5rem}.catdlg .q{color:var(--mute);font-size:.88rem}.catdlg th{color:var(--mute);font-weight:600}.catdlg details{font-size:.8rem;color:var(--mute)}
 </style>
 <script src="themes.js"></script>
 <script src="catalog-import.js"></script>
@@ -1366,7 +1366,7 @@ function openCatalog(msg){ const el=document.getElementById("catdlg"), u=(()=>{ 
     ${i.hidden.length?`<tr><td colspan="5"><details><summary>${i.hidden.length} older ${esc(b)} model${i.hidden.length>1?"s":""} hidden (not on the list)</summary>${i.hidden.map(esc).join(", ")}</details></td></tr>`:""}`).join("");
   el.innerHTML=`<div class="box" role="dialog" aria-label="Product catalogs"><h3 style="margin-top:0">Product catalogs</h3>
     <p class="q">Each brand's price list is treated as its current product line. The app reads model numbers, descriptions and capacities (inputs × outputs, watts, ports, zoom, Dante, HDBaseT) and sizes picks from them. Prices are ignored.</p>
-    ${msg?`<p style="padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--card2)">${msg}</p>`:""}
+    ${msg?`<p style="padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--panel)">${msg}</p>`:""}
     <table><tr><th>Brand</th><th>Products</th><th>List date</th><th>Source</th><th></th></tr>${rows||`<tr><td colspan="5">No price lists loaded.</td></tr>`}</table>
     <div class="row"><button onclick="document.getElementById('plimp').click()">⤒ Import price list (.xlsx / .csv)</button><button onclick="document.getElementById('catdlg').hidden=true">Close</button></div>
     <p class="q" style="font-size:.78rem">An imported list replaces that brand's list in this browser only. To share it with everyone, send the file to whoever maintains the app so it can be bundled.</p></div>`;
