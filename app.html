@@ -1416,6 +1416,9 @@ function savePending(){ const P2=PENDING, r=P2.res, brand=(P2.brand||"").trim();
   try{ localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(x){ openCatalog("⚠ This browser's storage is full; the list couldn't be saved."); return; }
   const n=Object.values(P2.assign).filter(Boolean).length; PENDING=null; applyCatalog(); render();
   openCatalog(`✓ ${esc(brand)}: ${prods.length} products saved${n?` (${n} placed by hand)`:""}.`); }
+function downloadCatalogFile(){ const out=catalogLists();
+  const txt="// Generated from manufacturer price lists by AV Design Sketch — prices are not included.\nwindow.BUNDLED_CATALOG="+JSON.stringify(out)+";\n";
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([txt],{type:"text/javascript"})); a.download="catalog-data.js"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000); }
 function removeList(b){ try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); delete u[b]; localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(e){} applyCatalog(); render(); openCatalog(`Removed the imported ${esc(b)} list${window.BUNDLED_CATALOG&&BUNDLED_CATALOG[b]?" — the bundled list is back in use":""}.`); }
 function exportCSV(){ diagram(); // refresh port numbering
   const q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
