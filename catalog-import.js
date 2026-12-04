@@ -4,7 +4,7 @@
 (function(root){
   const WORDN={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,sixteen:16};
   const num=s=>s==null?null:(WORDN[String(s).toLowerCase()]??(isNaN(+s)?null:+s));
-  const clean=s=>String(s??"").replace(/[®™]/g,"").replace(/\s+/g," ").trim();
+  const clean=s=>String(s??"").replace(/[®™\u200b\u00a0]/g," ").replace(/[®™]/g,"").replace(/\s+/g," ").trim();
 
   // ---- find the header row and the useful columns, whatever the sheet looks like ----
   function findColumns(rows){
@@ -12,12 +12,12 @@
       const h=(rows[r]||[]).map(c=>clean(c).toLowerCase());
       const idx=(...res)=>{ for(const re of res){ const i=h.findIndex(x=>re.test(x)); if(i>=0) return i; } return -1; };
       const model=idx(/^model name$/,/^model$/,/^model number$/,/^model #$/,/^part number$/,/^part ?#$/,/^sku$/);
-      const desc=idx(/description\s*-\s*long/,/^description$/,/^item description/,/^product description/,/description/);
+      const desc=idx(/description\s*-\s*long/,/^long description$/,/^description$/,/^item description/,/^product description/,/description/);
       if(model>=0 && desc>=0) return {row:r,model,desc,
         brand:idx(/^manufacturer name$/,/^manufacturer$/,/^brand$/),
         cat:idx(/category/,/product line/,/^family$/),
         status:idx(/^item status$/,/^status$/),
-        short:idx(/description\s*-\s*short/),
+        short:idx(/description\s*-\s*short/,/^short description$/),
         part:idx(/^part number$/,/^number$/)};
     }
     return null;
@@ -30,6 +30,7 @@
     const kit=/\bkit\b/i.test(m) && !/extender|transmitter|receiver|switcher/i.test(d);
     const head=d.split(/\s(for|with|w\/)\s/i)[0];
     if((SKIP.test(head)&&!/cable management system/i.test(head))||/module|retractor|cloak|spacer/i.test(m+" "+head)||/government version|home os|call for quote|housing|template|grilles?\b|license key|upgrade$/i.test(d)) return null;
+    if(c){ const r=byCategory(c,m,d); if(r!==undefined) return r; }
     if(/punch ?down|lampcord|lamp cord|shelf|power module|lid tray|front panel controller|\bvga\b/i.test(t)) return null;
     if(/^UC-(BRKT|SB2-TTK)|mic(rophone)? pod|\bkit\b/i.test(m+" "+d)&&/^(UC-|CCS-)/i.test(m)) return null;
     if(/^UC-B\d|conference (system|solution)/i.test(m+" "+d)) return ["vc_teams"];
@@ -80,6 +81,32 @@
     return null;
   }
 
+  // manufacturer category column (Biamp-style lists): undefined = no opinion, fall through to the description rules
+  function byCategory(c,m,d){
+    const t=m+" "+d;
+    if(/processor/i.test(d)&&!/expander|\bcard\b/i.test(d)) return undefined;
+    if(/paging|pskit/i.test(m+" "+d)) return null;
+    if(/bundle|room solutions|accessor|mount|bracket|cabl|software|spare|kit|emitter|masking|subwoofer|outdoor|horn|stage monitor|paging|messaging|audience|expander|expansion|i\/o card|ex-mod|connection port|other|3rd party|monitors \/ controllers/.test(c)) return null;
+    if(/fixed i\/o dsp|configurable i\/o dsp/.test(c)) return ["dsp_open"];
+    if(/conferencing hub/.test(c)) return /hub/i.test(d)?["dsp_small"]:null;
+    if(/^amplifiers?$|mixer-amplifier|audio outputs/.test(c)) return /watt/i.test(d)&&!/module|card/i.test(t)?["amp"]:null;
+    if(/^(loudspeakers?, )?ceiling|ceiling loudspeaker/.test(c)) return ["spk_ceiling"];
+    if(/column|line source|vertical array|steerable/.test(c)) return ["spk_line"];
+    if(/loudspeaker/.test(c)&&/ceiling|in-ceiling|pendant/i.test(d)&&!/surface/i.test(d)) return /pendant/i.test(d)?["spk_wall"]:["spk_ceiling"];
+    if(/point source|vertical array|column/.test(c)) return ["spk_line"];
+    if(/loudspeaker|soundbars?$/.test(c)) return /video bar/i.test(d)?["cam_bar"]:/speaker|loudspeaker|full-range|2-way|two-way/i.test(d)&&!/audio bar|conferencing (audio|speaker) bar/i.test(d)?["spk_wall"]:null;
+    if(/microphone|ceiling microphone|tabletop microphone/.test(c)&&/conduit|connection box|mount|adapter|bracket|plenum attachment/i.test(d)) return null;
+    if(/base unit/.test(c)||/conferencing hub and microphone/i.test(d)) return ["dsp_small"];
+    if(/microphone/.test(c)) return /ceiling|pendant|tile/i.test(d)?["mic_ceiling"]:/tabletop/i.test(d)?["mic_table"]:/gooseneck/i.test(d)&&!/paging/i.test(d)?["mic_goose"]:null;
+    if(/network switch/.test(c)) return ["avoip_switch"];
+    if(/wireless presentation/.test(c)) return /wireless presentation/i.test(d)?["wireless"]:null;
+    if(/conferencing bar/.test(c)) return /video bar/i.test(d)?["cam_bar"]:null;
+    if(/conferencing camera|^camera$/.test(c)) return /kit/i.test(t)?null:["cam_fixed"];
+    if(/touch panel$|touch panels/.test(c)) return /evoko|room manager|desk manager/i.test(t)?(/room|naso|liso/i.test(t)?["scheduler"]:null):["touch"];
+    if(/control pads?$/.test(c)) return /control pad/i.test(d)?["keypad"]:null;
+    if(/uc compute|compute device/.test(c)) return /lenovo|compute/i.test(t)&&!/android|hub/i.test(d)?["vc_compute"]:null;
+    if(/video encoders? and decoders?/.test(c)) return /decoder/i.test(d)?["avoip_dec"]:["avoip_enc"];
+    return undefined; }
   // ---- what can it do? pulled from the model name and description ----
   function specs(cat,model,desc){
     const m=clean(model), d=clean(desc), t=m+" "+d, sp={};
@@ -102,10 +129,15 @@
       const ch=d.match(/\b(\w+)[- ](channel|ch)\b/i), n=num(ch&&ch[1])||1;
       const per=d.match(/(\d[\d,]*)\s?w(atts?)?\s?(\/|per)\s?ch/i), w=d.match(/(\d[\d,]*)\s?w(atts?)?\b/i);
       const bridge=d.match(/(\d+)\/(\d+)\s?watts/i);
-      let tot=null; if(per) tot=+per[1].replace(/,/g,"")*n; else if(bridge) tot=+bridge[1]*n; else if(w){ const v=+w[1].replace(/,/g,""); tot=/x-series|flexible output/i.test(d)&&!/channel/i.test(d)?v:(/channel|ch\b/i.test(d)?v*n:v); }
-      if(tot) sp.w=tot; sp.ch=n; if(/dante/i.test(d)) sp.net="Dante";
+      const xw=d.match(/(\d+)\s?x\s?(\d+)\s?w(atts?)?/i), hy=d.match(/(\d[\d,]*)-watt/i);
+      const vm=m.match(/\b(\d{3,4})\.(\d)M?\b/);
+      let tot=null; if(vm) tot=+vm[1]; else if(xw) tot=+xw[1]*+xw[2]; else if(hy) tot=+hy[1].replace(/,/g,""); else if(per) tot=+per[1].replace(/,/g,"")*n; else if(bridge) tot=+bridge[1]*n; else if(w){ const v=+w[1].replace(/,/g,""); tot=/x-series|flexible output/i.test(d)&&!/channel/i.test(d)?v:(/channel|ch\b/i.test(d)?v*n:v); }
+      if(tot) sp.w=tot; sp.ch=n; if(/dante/i.test(d)) sp.net="Dante"; else if(/\bAVB\b/.test(d)) sp.net="V";
     }
-    if(cat==="dsp_open"||cat==="dsp_small"){ if(xy){ sp.ain=+xy[1]; sp.aout=+xy[2]; } if(/\baec\b|echo/i.test(d)||/\bC\b/.test(m.replace(/^DMP \d+ /,""))) sp.aec=sp.ain?Math.min(sp.ain,8):4; if(/dante|\bAT\b/i.test(t)) sp.net="Dante"; }
+    if(cat==="dsp_open"||cat==="dsp_small"){ if(xy){ sp.ain=+xy[1]; sp.aout=+xy[2]; }
+      const ai=d.match(/(\d+) analog inputs?/i), ao=d.match(/(\d+) analog outputs?/i); if(ai) sp.ain=+ai[1]; if(ao) sp.aout=+ao[1];
+      if(/\b(CI|VT4?)$/.test(m)) sp.aec=Math.min(sp.ain||8,12); if(/\baec\b|echo/i.test(d)||/\bC\b/.test(m.replace(/^DMP \d+ /,""))) sp.aec=sp.ain?Math.min(sp.ain,8):4; if(/dante|\bAT\b/i.test(t)) sp.net="Dante"; if(/\bAVB\b/.test(t)) sp.net=(/dante|\bDAN\b/i.test(t)?"D":"")+"V"; }
+    if(/^mic_/.test(cat)){ if(/dante/i.test(d)) sp.net="D"; else if(/\bAVB\b/.test(d)) sp.net="V"; }
     if(cat==="avoip_switch"){ const p=d.match(/(\d+)[- ]port/i); if(p) sp.ports=Math.max(1,+p[1]-2); if(/poe/i.test(d)) sp.poe=true; }
     if(cat==="cam_ptz"||cat==="cam_intel"){ const z=d.match(/(\d+)x optical zoom/i); if(z) sp.zoom=+z[1]; if(/hdbaset|hdbt/i.test(t)) sp.hdbt=true; }
     if(cat==="usb_bridge"||cat==="mic_ceiling"){ if(/dante/i.test(d)) sp.net="Dante"; }
@@ -117,17 +149,24 @@
     if(["av_sw","pres_sw","matrix","dsp_open","dsp_small","avoip_switch"].includes(cat)&&big) return big<=4?"s":big<=8?"sm":big<=12?"ml":"l";
     if(cat==="amp"&&sp.w) return sp.w<=200?"s":sp.w<=600?"sm":sp.w<=1200?"ml":"l";
     if(cat==="touch"){ return "sml"; }
+    if(cat==="spk_line") return "ml";
     return "sml";
   }
   // collapse colour / region / packaging variants into one product
   function baseModel(m){
     return clean(m).replace(/-[BW]-S$/i,"").replace(/-(EACH\+?|PAIR)$/i,"").replace(/(-[BW](LK|HT)?-T|-[BW]-T)$/i,"").replace(/-(1G|2G)-[BW](-T)?$/i,"").replace(/-(B|W|BLK|WHT|AL|GV|I|TAA)$/i,"").replace(/-(B|W)$/i,"").replace(/\s+(BLACK|WHITE|BLK|WHT)$/i,"").trim();
   }
-  const ECO={crestron:"crestron",extron:"extron",kramer:"kramer",atlona:"atlona","q-sys":"qsys",qsc:"qsys",biamp:"biamp",shure:"*"};
+  const ECO={crestron:"crestron",extron:"extron",kramer:"kramer",atlona:"atlona","q-sys":"qsys",qsc:"qsys",biamp:"*",shure:"*"};
 
   // rows: array of arrays (one sheet) — returns {brand, products:[{b,m,d,cats,spec,tiers,eco}], skipped, total}
   function importRows(rows,brandHint){
     const col=findColumns(rows); if(!col) return {error:"Couldn't find Model and Description columns in this sheet."};
+    // category column: the candidate with the most distinct values (lists label it differently)
+    { const h=(rows[col.row]||[]).map(x=>clean(x).toLowerCase()); const cands=h.map((x,i)=>/category|other description|product line|product type|family/.test(x)?i:-1).filter(i=>i>=0);
+      let best=-1,bn=0; cands.forEach(i=>{ const n=new Set(rows.slice(col.row+1).map(r=>clean((r||[])[i]))).size; if(n>bn&&n<400){ bn=n; best=i; } }); if(best>=0) col.cat=best; }
+    // part-number-only lists (e.g. 900.0040): the short description carries the product name
+    if(col.short>=0){ const smp=rows.slice(col.row+1,col.row+80).map(r=>clean((r||[])[col.model])).filter(Boolean);
+      if(smp.length && smp.filter(v=>/^[\d.\-]+$/.test(v)).length/smp.length>0.6){ col.model=col.short; col.short=-1; } }
     const out=new Map(), all=new Set(); let total=0, skipped=0, brand=brandHint||"";
     for(let r=col.row+1;r<rows.length;r++){
       const row=rows[r]||[]; const mdl=clean(row[col.model]); if(!mdl) continue; total++; all.add(mdl);
@@ -135,7 +174,7 @@
       const b=clean(col.brand>=0&&row[col.brand]?row[col.brand]:brandHint)||"Unknown"; brand=brand||b;
       let d=clean(row[col.desc]); const sh=clean(col.short>=0?row[col.short]:""); if(!d||d.length<22||/^standard model$/i.test(d)) d=(sh&&sh.length>d.length?sh:d)||sh;
       const cats=classify(b,mdl,d,col.cat>=0?row[col.cat]:""); if(!cats){ skipped++; continue; }
-      const m=/crestron/i.test(b)?baseModel(mdl):mdl.replace(/\s+(BLACK|WHITE)$/i,"");
+      const m=/crestron/i.test(b)?baseModel(mdl):mdl.replace(/\s+(BLACK|WHITE)$/i,"").replace(/^Biamp\s+/i,"");
       const key=b.toLowerCase()+"|"+m.toLowerCase(); if(out.has(key)) continue;
       const sp=specs(cats[0],m,d);
       out.set(key,{b,m,d:d.replace(/,? (Black|White)( Textured)?$/i,"").slice(0,110),cats,spec:sp,tiers:tiers(cats[0],sp),eco:ECO[b.toLowerCase()]||"*"});

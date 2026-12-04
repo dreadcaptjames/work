@@ -721,7 +721,7 @@ function applyCatalog(){
       if(sp.aec&&!AEC_CAP[m]) AEC_CAP[m]=sp.aec;
       if(sp.zoom&&!SPEC[m]) SPEC[m]={zoom:sp.zoom};
       if(sp.ports&&!SPEC[m]) SPEC[m]={ports:sp.ports};
-      if(sp.net==="Dante"&&!AUDIO_NET[m]){ AUDIO_NET[m]="D"; NETPORT[m]=NETPORT[m]||(c==="amp"?"Dante · LAN":"Dante · LAN"); }
+      if(sp.net&&!AUDIO_NET[m]){ const code=sp.net==="Dante"?"D":sp.net; AUDIO_NET[m]=code; NETPORT[m]=NETPORT[m]||((/^mic_/.test(c)?"PoE · ":"")+(code.includes("D")?"Dante":"AVB")+(/^mic_/.test(c)?"":" · LAN")); }
       if(["pres_sw","matrix"].includes(c)&&!NETPORT[m]) NETPORT[m]="LAN";
     });
     CATALOG_INFO[brand]={count:prods.length,date:L.date||"",source:L.source||"",hidden,added:added.length};
