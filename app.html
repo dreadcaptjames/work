@@ -1368,8 +1368,8 @@ function openCatalog(msg){ const el=document.getElementById("catdlg"), u=(()=>{ 
     <p class="q">Each brand's price list is treated as its current product line. The app reads model numbers, descriptions and capacities (inputs × outputs, watts, ports, zoom, Dante, HDBaseT) and sizes picks from them. Prices are ignored.</p>
     ${msg?`<p style="padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--panel)">${msg}</p>`:""}
     <table><tr><th>Brand</th><th>Products</th><th>List date</th><th>Source</th><th></th></tr>${rows||`<tr><td colspan="5">No price lists loaded.</td></tr>`}</table>
-    <div class="row"><button onclick="document.getElementById('plimp').click()">⤒ Import price list (.xlsx / .csv)</button><button onclick="document.getElementById('catdlg').hidden=true">Close</button></div>
-    <p class="q" style="font-size:.78rem">An imported list replaces that brand's list in this browser only. To share it with everyone, send the file to whoever maintains the app so it can be bundled.</p></div>`;
+    <div class="row"><button onclick="document.getElementById('plimp').click()">⤒ Import price list (.xlsx / .csv)</button><button onclick="downloadCatalogFile()" title="Bundled lists plus anything imported here, as catalog-data.js">⤓ Download catalog file</button><button onclick="document.getElementById('catdlg').hidden=true">Close</button></div>
+    <p class="q" style="font-size:.78rem">An imported list replaces that brand's list in this browser only. To update it for everyone: import here, click <b>Download catalog file</b>, then on GitHub open the repo's <b>catalog</b> folder → <b>Add file → Upload files</b> → drop in <code>catalog-data.js</code> → <b>Commit changes</b>. Everyone gets it on their next page load (after that, you can <b>Remove</b> your local copy).</p></div>`;
   el.hidden=false; el.onclick=e=>{ if(e.target===el) el.hidden=true; }; }
 function loadSheetJS(){ return window.XLSX?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>bad(new Error("Couldn't load the spreadsheet reader (offline?)")); document.head.appendChild(s); }); }
 function guessBrand(name,sheets){ const t=(name+" "+JSON.stringify(sheets.map(s=>s.rows.slice(0,40)))).toLowerCase();
@@ -1386,6 +1386,9 @@ async function importPriceList(e){ const f=e.target.files[0]; e.target.value="";
     applyCatalog(); render(); const by={}; r.products.forEach(p=>by[p.cats[0]]=(by[p.cats[0]]||0)+1);
     openCatalog(`✓ ${esc(brand)}: ${r.products.length} products read from ${r.total} rows (${r.skipped} accessories, cables, parts and software skipped).`); }
   catch(x){ openCatalog("⚠ "+esc(x.message||String(x))); } }
+function downloadCatalogFile(){ const out=catalogLists();
+  const txt="// Generated from manufacturer price lists by AV Design Sketch — prices are not included.\nwindow.BUNDLED_CATALOG="+JSON.stringify(out)+";\n";
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([txt],{type:"text/javascript"})); a.download="catalog-data.js"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
 function removeList(b){ try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); delete u[b]; localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(e){} applyCatalog(); render(); openCatalog(`Removed the imported ${esc(b)} list${window.BUNDLED_CATALOG&&BUNDLED_CATALOG[b]?" — the bundled list is back in use":""}.`); }
 function exportCSV(){ diagram(); // refresh port numbering
   const q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
