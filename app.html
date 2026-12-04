@@ -723,7 +723,9 @@ function applyCatalog(){
     Object.entries(CAT).forEach(([k,rows])=>{ CAT[k]=rows.filter(r=>{ if(r[0].toLowerCase()!==bl) return true; const last=String(r[1]).split(" ").pop(); const ok=have.has(normM(r[1]))||have.has(normM(base(r[1])))||fam(r[1])||(/^[A-Z0-9-]{4,}$/.test(last)&&have.has(normM(last))); if(!ok) hidden.push(r[1]); return ok; }); });
     const inCat=new Set(); Object.values(CAT).forEach(rows=>rows.forEach(r=>{ if(r[0].toLowerCase()===bl){ inCat.add(normM(r[1])); inCat.add(normM(base(r[1]))); } }));
     prods.forEach(p=>{ const sp=p.spec||{};
-      p.cats.forEach(k=>{ if(!CAT[k]) return; if(inCat.has(normM(p.m))) return; CAT[k].push([p.b,p.m,p.d,p.eco||"*",p.tiers||"sml"]); });
+      p.cats.forEach(k=>{ if(!CAT[k]) return; if(CAT[k].some(r=>normM(r[1])===normM(p.m)||normM(base(r[1]))===normM(p.m))) return;
+        const cur=Object.values(CAT).flat().find(r=>r[0].toLowerCase()===bl&&(normM(r[1])===normM(p.m)||normM(base(r[1]))===normM(p.m)));
+        CAT[k].push(cur?[cur[0],cur[1],cur[2],cur[3],cur[4]]:[p.b,p.m,p.d,p.eco||"*",p.tiers||"sml"]); }); // curated entry keeps its wording; a list can add it to more categories
       if(inCat.has(normM(p.m))) return; added.push(p.m); const m=p.m, c=p.cats[0];
       if(sp.in!=null&&sp.out!=null&&!IO[m]) IO[m]=[sp.in,sp.out];
       if(sp.hdbt&&["pres_sw","matrix","av_sw"].includes(c)) HDBT_OUT.add(m);
@@ -1132,6 +1134,7 @@ function checks(){
     if(+a.zones>1 && !needsDSP()) n.push(`[H|Audio] ${a.zones} audio zones but no DSP — zones need a DSP (or a multi-channel amp with its own routing) to set levels per zone.`);
     if(dispBehavior()==="wall") n.push("[H|Video] Video wall: specify the processor for the wall's tile count, resolution and bezel compensation — it's a placeholder line until chosen.");
     if(has("proc") && ctlSimple()) n.push("[L|Control] Simple room — check whether the switcher's built-in control or a MediaLink-style keypad can replace the processor.");
+    { const c=it.find(i=>i.key==="core"); if(c && c.catKey==="matrix" && S.infra.eco==="crestron" && (S.sources.length>8||needOuts()>8)) n.push(`[M|Video] Crestron's current list has no matrix larger than 8×8 (the DM-MD card frames are discontinued) — for ${S.sources.length}×${needOuts()} use DM NVX (set Switching to AV over IP), or a matrix from another brand.`); }
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");

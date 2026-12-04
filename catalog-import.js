@@ -225,6 +225,7 @@
         continue; }
       const key=b.toLowerCase()+"|"+m.toLowerCase(); if(out.has(key)) continue;
       const sp=specs(cats[0],m,d);
+      if(cats[0]==="av_sw"&&sp.in>1&&sp.out>1&&!cats.includes("matrix")) cats.push("matrix"); // multi-output AV switchers route independently: offer them as matrices too
       out.set(key,{b,m,d:d.replace(/,? (Black|White)( Textured)?$/i,"").slice(0,110),cats,spec:sp,tiers:tiers(cats[0],sp),eco:ECO[b.toLowerCase()]||"*"});
     }
     return {brand,products:[...out.values()],all:[...all],unknown,skipped,dead,total,map};
