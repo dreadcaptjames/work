@@ -170,7 +170,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
     <button onclick="openCatalog()" title="Product catalogs and price lists">☰<span class="lbl"> Catalog</span></button>
     <button onclick="resetAll()" title="New design">＋<span class="lbl"> New</span></button>
     <input type="file" id="imp" accept=".json" hidden onchange="importJSON(event)">
-    <input type="file" id="plimp" accept=".xlsx,.xls,.csv" hidden onchange="importPriceList(event)">
+    <input type="file" id="plimp" accept=".xlsx,.xls,.csv,.pdf" hidden onchange="importPriceList(event)">
   </div>
 </header>
 <main>
@@ -1368,7 +1368,7 @@ function openCatalog(msg){ const el=document.getElementById("catdlg"), u=(()=>{ 
     <p class="q">Each brand's price list is treated as its current product line. The app reads model numbers, descriptions and capacities (inputs × outputs, watts, ports, zoom, Dante, HDBaseT) and sizes picks from them. Prices are ignored.</p>
     ${msg?`<p style="padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--panel)">${msg}</p>`:""}
     <table><tr><th>Brand</th><th>Products</th><th>List date</th><th>Source</th><th></th></tr>${rows||`<tr><td colspan="5">No price lists loaded.</td></tr>`}</table>
-    <div class="row"><button onclick="document.getElementById('plimp').click()">⤒ Import price list (.xlsx / .csv)</button><button onclick="downloadCatalogFile()" title="Bundled lists plus anything imported here, as catalog-data.js">⤓ Download catalog file</button><button onclick="document.getElementById('catdlg').hidden=true">Close</button></div>
+    <div class="row"><button onclick="document.getElementById('plimp').click()">⤒ Import price list (.xlsx / .csv / .pdf)</button><button onclick="downloadCatalogFile()" title="Bundled lists plus anything imported here, as catalog-data.js">⤓ Download catalog file</button><button onclick="document.getElementById('catdlg').hidden=true">Close</button></div>
     <p class="q" style="font-size:.78rem">An imported list replaces that brand's list in this browser only. To update it for everyone: import here, click <b>Download catalog file</b>, then on GitHub open the repo's <b>catalog</b> folder → <b>Add file → Upload files</b> → drop in <code>catalog-data.js</code> → <b>Commit changes</b>. Everyone gets it on their next page load (after that, you can <b>Remove</b> your local copy).</p></div>`;
   el.hidden=false; el.onclick=e=>{ if(e.target===el) el.hidden=true; }; }
 function loadSheetJS(){ return window.XLSX?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>bad(new Error("Couldn't load the spreadsheet reader (offline?)")); document.head.appendChild(s); }); }
@@ -1376,9 +1376,19 @@ function guessBrand(name,sheets){ const t=(name+" "+JSON.stringify(sheets.map(s=
   for(const b of ["Crestron","Extron","Kramer","Atlona","Biamp","Shure","QSC","Q-SYS","Vaddio","Legrand","Sennheiser","Audio-Technica","Netgear","Barco","Poly","Logitech","Yealink","Lightware","Visionary"]) if(t.includes(b.toLowerCase())) return b; return ""; }
 const CATNAMES={avoip_enc:"AV-over-IP encoder",avoip_dec:"AV-over-IP decoder",avoip_switch:"Network switch",hdbt_tx:"HDBaseT / extender Tx",hdbt_rx:"HDBaseT / extender Rx",av_sw:"AV switcher",pres_sw:"Presentation switcher",matrix:"Matrix switcher",dsp_open:"DSP (open architecture)",dsp_small:"DSP (small / fixed)",amp:"Amplifier",spk_ceiling:"Ceiling speaker",spk_wall:"Wall / pendant speaker",spk_line:"Line array / column",mic_ceiling:"Ceiling mic",mic_table:"Table mic",mic_goose:"Gooseneck mic",mic_wireless:"Wireless mic",ald:"Assistive listening",vc_teams:"Room system (Teams/Zoom)",vc_compute:"Room PC / UC compute",da:"Distribution amp",usb_ext:"USB extender",av_bridge:"AV bridge",cam_ptz:"PTZ camera",cam_fixed:"Fixed camera",cam_intel:"Auto-tracking camera",cam_bar:"Video bar",usb_bridge:"USB bridge",wireless:"Wireless presentation",pc:"PC",player:"Media player",iptv:"IPTV",doccam:"Document camera",touch:"Touch panel",keypad:"Keypad / button panel",processor:"Control processor",scheduler:"Room scheduler",occupancy:"Occupancy",panel:"Flat panel display",projector:"Projector",led:"LED wall",interactive:"Interactive display",tableinput:"Table box",rack:"Rack"};
 let PENDING=null;
+function loadPdfJS(){ return window.pdfjsLib?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; s.onload=()=>{ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; ok(); }; s.onerror=()=>bad(new Error("Couldn't load the PDF reader (offline?)")); document.head.appendChild(s); }); }
+// PDF price lists: read the positioned text on each page and rebuild the table rows
+async function readPdf(f){ await loadPdfJS(); const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise, pages=[];
+  for(let i=1;i<=doc.numPages;i++){ const p=await doc.getPage(i), vp=p.getViewport({scale:1}), tc=await p.getTextContent();
+    pages.push(tc.items.map(o=>({str:o.str,x:o.transform[4],y:vp.height-o.transform[5],w:o.width,h:Math.abs(o.transform[3])||o.height})));
+    if(i%10===0) openCatalog(`Reading ${esc(f.name)}… page ${i} of ${doc.numPages}`); }
+  if(!pages.some(p=>p.length)) throw new Error("This PDF has no readable text (it may be a scanned image). Ask the manufacturer for the Excel version.");
+  return [{name:"PDF",rows:CatalogImport.pdfToRows(pages)}]; }
 async function importPriceList(e){ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ openCatalog("Reading "+esc(f.name)+"…"); await loadSheetJS(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
-    const sheets=wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""})}));
+  try{ openCatalog("Reading "+esc(f.name)+"…"); let sheets;
+    if(/\.pdf$/i.test(f.name)||f.type==="application/pdf") sheets=await readPdf(f);
+    else { await loadSheetJS(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+      sheets=wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""})})); }
     const brand=guessBrand(f.name,sheets);
     PENDING={file:f.name,sheets,brand,maps:{},assign:{},filter:""}; runPending(); }
   catch(x){ openCatalog("⚠ "+esc(x.message||String(x))); } }

@@ -243,6 +243,35 @@
       total:res.reduce((a,r)=>a+r.total,0),skipped:res.reduce((a,r)=>a+r.skipped,0),dead:res.reduce((a,r)=>a+r.dead,0),
       sheets:res.map(r=>({name:r.sheet,index:r.index,map:r.map,count:r.products.length,rows:r.total}))};
   }
-  const api={importRows,importWorkbook,analyzeSheet,makeProduct,classify,specs,baseModel};
+  // ---- PDF price lists: rebuild table rows from positioned text ----
+  // pages: [[{str,x,y,w}]] with y measured from the top of the page. Returns rows like a spreadsheet sheet.
+  function pdfToRows(pages){
+    const lines=[];
+    pages.forEach((items,pi)=>{
+      const it=items.filter(o=>o.str&&o.str.trim()).sort((a,b)=>a.y-b.y||a.x-b.x); let cur=null;
+      it.forEach(o=>{ if(!cur||Math.abs(o.y-cur.y)>3){ cur={page:pi,y:o.y,items:[]}; lines.push(cur); } cur.items.push(o); });
+    });
+    lines.forEach(l=>{ l.items.sort((a,b)=>a.x-b.x); const cells=[]; l.items.forEach(o=>{ const c=cells[cells.length-1], gap=c?o.x-c.x2:99, h=Math.max(4,(o.h||8));
+        if(c&&gap<h*0.9) { c.text+=(gap>h*0.15?" ":"")+o.str; c.x2=Math.max(c.x2,o.x+(o.w||0)); } else cells.push({x:o.x,x2:o.x+(o.w||o.str.length*4),text:o.str}); });
+      l.cells=cells.map(c=>({...c,text:clean(c.text)})).filter(c=>c.text); l.key=l.cells.map(c=>c.text).join(" ").toLowerCase(); });
+    // page headers/footers repeat on most pages; page numbers vary — drop both
+    const np=pages.length, freq={}; lines.forEach(l=>{ freq[l.key]=(freq[l.key]||new Set()).add(l.page); });
+    const body=lines.filter(l=>l.cells.length&&!/^(page )?\d+( of \d+)?$/i.test(l.key)&&!(np>=3&&freq[l.key].size>=np*0.6&&l.cells.length<3));
+    // column anchors: left edges that many multi-cell lines share
+    const multi=body.filter(l=>l.cells.length>=3), hist={};
+    multi.forEach(l=>l.cells.forEach(c=>{ const b=Math.round(c.x/6); hist[b]=(hist[b]||0)+1; }));
+    const need=Math.max(3,multi.length*0.12); let anchors=Object.entries(hist).filter(([,n])=>n>=need).map(([b])=>+b*6).sort((a,b)=>a-b);
+    anchors=anchors.filter((a,i)=>i===0||a-anchors[i-1]>14);
+    if(anchors.length<2) return body.map(l=>l.cells.map(c=>c.text));
+    const colOf=x=>{ let k=0; anchors.forEach((a,i)=>{ if(x>=a-8) k=i; }); return k; };
+    const rows=[]; let prev=null, prevY=0, prevPage=-1;
+    body.forEach(l=>{ const row=new Array(anchors.length).fill("");
+      l.cells.forEach(c=>{ const k=colOf(c.x); row[k]=row[k]?row[k]+" "+c.text:c.text; });
+      const firstEmpty=!row[0], filled=row.filter(Boolean).length;
+      // a wrapped line of the row above (description running onto a second line)
+      if(prev&&firstEmpty&&filled<=2&&l.page===prevPage&&l.y-prevY<20){ row.forEach((v,i)=>{ if(v) prev[i]=prev[i]?prev[i]+" "+v:v; }); prevY=l.y; return; }
+      rows.push(row); prev=filled>=2?row:null; prevY=l.y; prevPage=l.page; });
+    return rows; }
+  const api={pdfToRows,importRows,importWorkbook,analyzeSheet,makeProduct,classify,specs,baseModel};
   if(typeof module!=="undefined"&&module.exports) module.exports=api; else root.CatalogImport=api;
 })(this);
