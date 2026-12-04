@@ -2206,6 +2206,7 @@ async function savePDF(btn,kind="pdf"){
 function importJSON(e){ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ P=wrap(JSON.parse(t)); S=P.rooms[P.cur].state; save(); step=0; render(); }catch(err){ document.getElementById("view").insertAdjacentHTML("afterbegin",'<div class="note warn">Could not read that file.</div>'); } }); }
 function resetAll(){ if(confirm("Start a new design? Unsaved work will be cleared (export first if you want it).")){ P=wrap(null); S=P.rooms[0].state; save(); step=0; render(); } }
 applyCatalog(); render(); showResumeBar();
+{ const q=new URLSearchParams(location.search).get("catalog"); if(q){ history.replaceState(null,"",location.pathname); openCatalog(q==="import"?"Choose a price list (.xlsx or .csv) to import.":""); if(q==="import") setTimeout(()=>{ try{ document.getElementById("plimp").click(); }catch(e){} },300); } }
 </script>
 </body>
 </html>
