@@ -1187,6 +1187,7 @@ function choices(catKey){
 // Does a catalog entry have the capacity this design needs? (true = fits, false = too small, null = unknown)
 function fits(it,p){
   const m=p[1];
+  if(it.key==="core" && it.catKey==="av_bridge" && (m==="EasyIP Mixer"||m==="I/O-USB Bridge")) return false; // no HDMI inputs for room sources
   if(S.audio.net && !["auto","Analog only"].includes(S.audio.net) && AUDIO_NET[m] && !netOk(m,S.audio.net)) return false;
   if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
     if(h && h!==m && protos(h)){ const a=protos(m), b=protos(h), sh=n=>(a.has(n)||(n==="Dante"&&a.has("Dante*")))&&(b.has(n)||(n==="Dante"&&b.has("Dante*")));
@@ -1198,7 +1199,6 @@ function fits(it,p){
     const ae=!aecOn()?true:c==="sw"?true:typeof c==="number"?c>=aecChannels():null;
     if(ae===false||(sf.known&&!sf.ok)) return false; return ae===null||sf.unknown?null:true; }
   if(it.key==="amp" && AMPW[m]) return AMPW[m]>=ampNeedW();
-  if(it.key==="core" && it.catKey==="av_bridge" && (m==="EasyIP Mixer"||m==="I/O-USB Bridge")) return false; // no HDMI inputs for room sources
   if(it.key==="avb" && m==="EasyIP Mixer" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // mixes EasyIP (network) cameras only
   if(it.key==="avb" && m==="I/O-USB Bridge" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // Q-SYS network cameras only
   const sf=specFit(it,m); if(sf.known) return sf.ok; if(sf.unknown) return null;
