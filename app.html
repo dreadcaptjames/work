@@ -153,7 +153,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .catdlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:1rem}.catdlg[hidden]{display:none}
 .catdlg .box{background:var(--bg);background-image:linear-gradient(var(--panel),var(--panel));color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
 .catdlg table{width:100%;border-collapse:collapse;font-size:.85rem}.catdlg td,.catdlg th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid var(--line)}.catdlg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
-.catdlg h3{margin:0 0 .5rem}.catdlg .q{color:var(--mute);font-size:.88rem}.catdlg th{color:var(--mute);font-weight:600}.catdlg details{font-size:.8rem;color:var(--mute)}
+.catdlg h3{margin:0 0 .5rem}.catdlg .q{color:var(--mute);font-size:.88rem}.catdlg th{color:var(--mute);font-weight:600}.catdlg .sheetbox{margin:.6rem 0;padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px}.catdlg .cspec{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.catdlg .cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.15rem;flex:1 1 10rem}.catdlg .chips{display:flex;flex-wrap:wrap;gap:.3rem}.catdlg .chip{border:1px solid var(--line);border-radius:999px;padding:.15rem .55rem;font-size:.78rem}.catdlg select,.catdlg input{max-width:100%}.catdlg details{font-size:.8rem;color:var(--mute)}
 </style>
 <script src="themes.js"></script>
 <script src="catalog-import.js"></script>
@@ -1374,21 +1374,48 @@ function openCatalog(msg){ const el=document.getElementById("catdlg"), u=(()=>{ 
 function loadSheetJS(){ return window.XLSX?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>bad(new Error("Couldn't load the spreadsheet reader (offline?)")); document.head.appendChild(s); }); }
 function guessBrand(name,sheets){ const t=(name+" "+JSON.stringify(sheets.map(s=>s.rows.slice(0,40)))).toLowerCase();
   for(const b of ["Crestron","Extron","Kramer","Atlona","Biamp","Shure","QSC","Q-SYS","Vaddio","Legrand","Sennheiser","Audio-Technica","Netgear","Barco","Poly","Logitech","Yealink","Lightware","Visionary"]) if(t.includes(b.toLowerCase())) return b; return ""; }
+const CATNAMES={avoip_enc:"AV-over-IP encoder",avoip_dec:"AV-over-IP decoder",avoip_switch:"Network switch",hdbt_tx:"HDBaseT / extender Tx",hdbt_rx:"HDBaseT / extender Rx",av_sw:"AV switcher",pres_sw:"Presentation switcher",matrix:"Matrix switcher",dsp_open:"DSP (open architecture)",dsp_small:"DSP (small / fixed)",amp:"Amplifier",spk_ceiling:"Ceiling speaker",spk_wall:"Wall / pendant speaker",spk_line:"Line array / column",mic_ceiling:"Ceiling mic",mic_table:"Table mic",mic_goose:"Gooseneck mic",mic_wireless:"Wireless mic",ald:"Assistive listening",vc_teams:"Room system (Teams/Zoom)",vc_compute:"Room PC / UC compute",da:"Distribution amp",usb_ext:"USB extender",av_bridge:"AV bridge",cam_ptz:"PTZ camera",cam_fixed:"Fixed camera",cam_intel:"Auto-tracking camera",cam_bar:"Video bar",usb_bridge:"USB bridge",wireless:"Wireless presentation",pc:"PC",player:"Media player",iptv:"IPTV",doccam:"Document camera",touch:"Touch panel",keypad:"Keypad / button panel",processor:"Control processor",scheduler:"Room scheduler",occupancy:"Occupancy",panel:"Flat panel display",projector:"Projector",led:"LED wall",interactive:"Interactive display",tableinput:"Table box",rack:"Rack"};
+let PENDING=null;
 async function importPriceList(e){ const f=e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ await loadSheetJS(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+  try{ openCatalog("Reading "+esc(f.name)+"…"); await loadSheetJS(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
     const sheets=wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""})}));
-    let brand=guessBrand(f.name,sheets); brand=prompt("Which brand is this price list for?",brand||"")||""; brand=brand.trim(); if(!brand) return;
-    const r=CatalogImport.importWorkbook(sheets,brand); if(r.error){ openCatalog("⚠ "+esc(r.error)); return; }
-    if(r.products.length<5){ openCatalog(`⚠ Only ${r.products.length} usable products were found in ${esc(f.name)} — nothing was changed.`); return; }
-    const u=(()=>{ try{ return JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); }catch(x){ return {}; } })();
-    u[brand]={date:new Date().toISOString().slice(0,10),source:f.name,all:r.all,products:r.products.map(p=>({...p,b:brand}))};
-    try{ localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(x){ openCatalog("⚠ This browser's storage is full; the list couldn't be saved."); return; }
-    applyCatalog(); render(); const by={}; r.products.forEach(p=>by[p.cats[0]]=(by[p.cats[0]]||0)+1);
-    openCatalog(`✓ ${esc(brand)}: ${r.products.length} products read from ${r.total} rows (${r.skipped} accessories, cables, parts and software skipped).`); }
+    const brand=guessBrand(f.name,sheets);
+    PENDING={file:f.name,sheets,brand,maps:{},assign:{},filter:""}; runPending(); }
   catch(x){ openCatalog("⚠ "+esc(x.message||String(x))); } }
-function downloadCatalogFile(){ const out=catalogLists();
-  const txt="// Generated from manufacturer price lists by AV Design Sketch — prices are not included.\nwindow.BUNDLED_CATALOG="+JSON.stringify(out)+";\n";
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([txt],{type:"text/javascript"})); a.download="catalog-data.js"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); }
+function runPending(){ const P2=PENDING; P2.res=CatalogImport.importWorkbook(P2.sheets,P2.brand,Object.keys(P2.maps).length?P2.maps:null);
+  if(!P2.res.error&&!P2.brand) P2.brand=P2.res.brand; showReview(); }
+function showReview(){ const P2=PENDING, r=P2.res, el=document.getElementById("catdlg");
+  const catOpts=sel=>`<option value="">Skip</option>`+Object.entries(CATNAMES).map(([k,v])=>`<option value="${k}" ${sel===k?"selected":""}>${esc(v)}</option>`).join("");
+  let body="";
+  if(r.error) body=`<p class="note warn">⚠ ${esc(r.error)}</p>`;
+  else{
+    const by={}; r.products.forEach(p=>by[p.cats[0]]=(by[p.cats[0]]||0)+1); Object.values(P2.assign).forEach(k=>{ if(k) by[k]=(by[k]||0)+1; });
+    const roles=[["model","Model / product name"],["desc","Description"],["short","Short name / 2nd description"],["cat","Category"],["status","Status"],["brand","Brand"]];
+    const sheetUI=r.sheets.map(sh=>{ const h=sh.map.headers; const o=(role)=>`<label class="cf">${roles.find(x=>x[0]===role)[1]}<select onchange="setMap(${sh.index},'${role}',this.value)"><option value="-1">— none —</option>${h.map((x,i)=>x?`<option value="${i}" ${sh.map[role]===i?"selected":""}>${esc(x)}</option>`:"").join("")}</select></label>`;
+      return `<div class="sheetbox"><b>Sheet “${esc(sh.name)}”</b> · ${sh.rows} rows · ${sh.count} products · columns read as:<div class="cspec">${roles.map(([k])=>o(k)).join("")}</div></div>`; }).join("");
+    const unused=P2.sheets.map((s,i)=>({s,i})).filter(({i})=>!r.sheets.some(x=>x.index===i));
+    const U=r.unknown.filter(u=>!P2.filter||(u.m+" "+u.d+" "+u.code).toLowerCase().includes(P2.filter.toLowerCase()));
+    body=`<p>Read <b>${r.products.length}</b> products from ${r.total} rows${r.dead?` (${r.dead} marked discontinued were left out)`:""}. Accessories, cables, parts and software are skipped.</p>
+      <label class="cf" style="max-width:20rem">Brand<input style="width:100%" value="${esc(P2.brand)}" onchange="PENDING.brand=this.value.trim();runPending()"></label>
+      ${sheetUI}${unused.length?`<p class="q" style="font-size:.8rem">Not used: ${unused.map(({s})=>"“"+esc(s.name)+"”").join(", ")} (didn't look like a product list).</p>`:""}
+      <p style="margin:.6rem 0 .3rem"><b>What it found</b></p><div class="chips">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span class="chip">${esc(CATNAMES[k]||k)} <b>${n}</b></span>`).join("")}</div>
+      ${r.unknown.length?`<details ${Object.keys(P2.assign).length?"open":""}><summary style="color:inherit;font-size:.9rem;margin-top:.6rem"><b>${r.unknown.length}</b> items it couldn't place — assign any that matter</summary>
+        <input placeholder="Filter…" value="${esc(P2.filter)}" oninput="PENDING.filter=this.value;clearTimeout(window._rf);window._rf=setTimeout(showReview,250)" style="margin:.4rem 0;width:100%">
+        <table>${U.slice(0,150).map(u=>{ const k=u.b+"|"+u.m; return `<tr><td><b>${esc(u.m)}</b><br><span class="q">${esc(u.d)}${u.code?" · "+esc(u.code):""}</span></td><td><select onchange="PENDING.assign['${esc(k).replace(/'/g,"\\'")}']=this.value;">${catOpts(P2.assign[k])}</select></td></tr>`; }).join("")}</table>
+        ${U.length>150?`<p class="q">Showing 150 of ${U.length} — filter to find more.</p>`:""}</details>`:""}`; }
+  el.innerHTML=`<div class="box" role="dialog" aria-label="Review price list"><h3>Review: ${esc(P2.file)}</h3>${body}
+    <div class="row">${r.error?"":`<button onclick="savePending()">✓ Save this list</button>`}<button onclick="PENDING=null;openCatalog()">Cancel</button></div></div>`;
+  el.hidden=false; }
+function setMap(i,role,v){ const sh=PENDING.res.sheets.find(x=>x.index===i); const m={...sh.map,[role]:+v}; PENDING.maps[i]=m; PENDING.res.sheets.forEach(x=>{ if(!(x.index in PENDING.maps)) PENDING.maps[x.index]=x.map; }); runPending(); }
+function savePending(){ const P2=PENDING, r=P2.res, brand=(P2.brand||"").trim(); if(!brand){ alert("Enter the brand first."); return; }
+  const prods=r.products.map(p=>({...p,b:brand}));
+  r.unknown.forEach(u=>{ const k=P2.assign[u.b+"|"+u.m]; if(k) prods.push(CatalogImport.makeProduct(brand,u.m,u.d,k)); });
+  if(prods.length<3){ alert("Fewer than 3 products would be saved — nothing changed."); return; }
+  const u=(()=>{ try{ return JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); }catch(x){ return {}; } })();
+  u[brand]={date:new Date().toISOString().slice(0,10),source:P2.file,all:r.all,products:prods};
+  try{ localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(x){ openCatalog("⚠ This browser's storage is full; the list couldn't be saved."); return; }
+  const n=Object.values(P2.assign).filter(Boolean).length; PENDING=null; applyCatalog(); render();
+  openCatalog(`✓ ${esc(brand)}: ${prods.length} products saved${n?` (${n} placed by hand)`:""}.`); }
 function removeList(b){ try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); delete u[b]; localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(e){} applyCatalog(); render(); openCatalog(`Removed the imported ${esc(b)} list${window.BUNDLED_CATALOG&&BUNDLED_CATALOG[b]?" — the bundled list is back in use":""}.`); }
 function exportCSV(){ diagram(); // refresh port numbering
   const q=s=>`"${String(s??"").replace(/"/g,'""')}"`;

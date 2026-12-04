@@ -6,22 +6,50 @@
   const num=s=>s==null?null:(WORDN[String(s).toLowerCase()]??(isNaN(+s)?null:+s));
   const clean=s=>String(s??"").replace(/[®™\u200b\u00a0]/g," ").replace(/[®™]/g,"").replace(/\s+/g," ").trim();
 
-  // ---- find the header row and the useful columns, whatever the sheet looks like ----
-  function findColumns(rows){
-    for(let r=0;r<Math.min(rows.length,40);r++){
-      const h=(rows[r]||[]).map(c=>clean(c).toLowerCase());
-      const idx=(...res)=>{ for(const re of res){ const i=h.findIndex(x=>re.test(x)); if(i>=0) return i; } return -1; };
-      const model=idx(/^model name$/,/^model$/,/^model number$/,/^model #$/,/^part number$/,/^part ?#$/,/^sku$/);
-      const desc=idx(/description\s*-\s*long/,/^long description$/,/^description$/,/^item description/,/^product description/,/description/);
-      if(model>=0 && desc>=0) return {row:r,model,desc,
-        brand:idx(/^manufacturer name$/,/^manufacturer$/,/^brand$/),
-        cat:idx(/category/,/product line/,/^family$/),
-        status:idx(/^item status$/,/^status$/),
-        short:idx(/description\s*-\s*short/,/^short description$/),
-        part:idx(/^part number$/,/^number$/)};
-    }
-    return null;
-  }
+  // ---- work out what each column is, from its header AND its contents ----
+  const isNum=v=>/^\$?\s?[\d,]+(\.\d+)?$/.test(v), isPart=v=>/^[\d.\-\/]{4,}$/.test(v);
+  const modelLike=v=>v.length>=2&&v.length<=34&&/\d/.test(v)&&/[A-Za-z]/.test(v)&&(v.match(/ /g)||[]).length<=4&&!/[.!?]$/.test(v)&&!/\b(with|for|and|the)\b/i.test(v);
+  const HINT={
+    model:[[/^model( name| number| #)?$/,7],[/^(product|item) name$/,5],[/model/,4],[/^(part|item|catalog)( number| #|no\.?)?$|^sku$|^p\/?n$/,3],[/short description|^name$/,2]],
+    desc:[[/description\s*-\s*long|^long description$/,7],[/^(product |item )?description$/,6],[/description|details|features/,4]],
+    short:[[/description\s*-\s*short|^short description$/,6],[/short|^name$/,3]],
+    cat:[[/manufacturer'?s? category|^category$|product category/,5],[/category|product (line|type|group)|^family$|^type$|^group$|other description|class/,4]],
+    status:[[/status|availability|lifecycle/,6]],
+    brand:[[/^manufacturer( name)?$|^brand$|^vendor$|^make$/,6]]};
+  const hint=(role,h)=>{ for(const [re,w] of HINT[role]) if(re.test(h)) return w; return 0; };
+  function headerRow(rows){
+    let best=-1,bs=-1;
+    for(let r=0;r<Math.min(rows.length,50);r++){ const row=(rows[r]||[]).map(clean), f=row.filter(Boolean); if(f.length<2) continue;
+      const txt=f.filter(v=>!isNum(v)&&v.length<45).length, below=rows.slice(r+1,r+6).filter(x=>(x||[]).filter(c=>clean(c)).length>=Math.min(2,f.length)).length;
+      const kw=row.filter(h=>/model|part|description|sku|item|product|category|price|msrp/i.test(h)).length;
+      const sc=txt+kw*3+below; if(below>=3&&sc>bs){ bs=sc; best=r; } }
+    return best; }
+  function analyzeSheet(rows){
+    const hr=headerRow(rows); if(hr<0) return null;
+    const head=(rows[hr]||[]).map(x=>clean(x).toLowerCase()), n=Math.max(...rows.slice(hr,hr+200).map(r=>(r||[]).length),head.length);
+    const data=rows.slice(hr+1,hr+601).filter(r=>(r||[]).filter(c=>clean(c)).length>=2);
+    const prof=[]; for(let i=0;i<n;i++){ const v=data.map(r=>clean((r||[])[i])).filter(Boolean); const k=v.length||1, u=new Set(v).size;
+      prof.push({i,h:head[i]||"",fill:v.length/(data.length||1),len:v.reduce((a,x)=>a+x.length,0)/k,uniq:u/k,distinct:u,
+        formula:v.filter(x=>/^=/.test(x)).length/k, price:/price|msrp|cost|\$|dealer|map\b|discount|net\b/i.test(head[i]||"")?1:0,
+        model:v.filter(modelLike).length/k,num:v.filter(isNum).length/k,part:v.filter(isPart).length/k,
+        stat:v.filter(x=>/^(active|current|available|discontinued|eol|end of life|obsolete|inactive|new|coming soon|limited)/i.test(x)).length/k}); }
+    const score={
+      model:c=>hint("model",c.h)+c.model*5+c.uniq*2-c.part*4-(c.len>40?4:0)-c.num*5+(c.fill>.8?1:0),
+      desc:c=>hint("desc",c.h)+Math.min(c.len/30,2.5)*2+c.uniq-c.num*5-(c.len<12?3:0),
+      cat:c=>hint("cat",c.h)+(c.distinct>=3&&c.distinct<=300&&c.uniq<.35&&c.len>3&&c.num<.2?3+Math.min(c.distinct/15,3):-2),
+      status:c=>hint("status",c.h)+c.stat*5-(c.stat<.3?3:0),
+      brand:c=>hint("brand",c.h)+(c.distinct<=6&&c.num<.1&&c.len>2&&c.len<30&&c.fill>.8?1:-3)};
+    prof.forEach(c=>{ if(c.formula>.3||c.price) c.fill=0; });
+    const used=new Set(), pick=(role,min)=>{ let b=null,bs=min; prof.forEach(c=>{ if(used.has(c.i)||c.fill<.2) return; const v=score[role](c); if(v>bs){ bs=v; b=c; } }); if(b) used.add(b.i); return b?b.i:-1; };
+    const map={row:hr}; map.model=pick("model",2); map.desc=pick("desc",2); map.status=pick("status",3); map.brand=pick("brand",3); map.cat=pick("cat",2);
+    // a second description-like column (short name / short description)
+    { let b=-1,bs=1; prof.forEach(c=>{ if(used.has(c.i)||c.fill<.2) return; const v=hint("short",c.h)+Math.min(c.len/30,2)-c.num*5-c.part*3; if(v>bs){ bs=v; b=c.i; } }); map.short=b; if(b>=0) used.add(b); }
+    // the "model" column is only part numbers and a product-name column exists → use the name
+    const pm=prof[map.model]; if(map.model<0||(pm&&pm.part>.6)){ const alt=prof.filter(c=>c.i!==map.desc&&c.model>.4&&c.part<.3&&c.uniq>.5).sort((x,y)=>(hint("model",y.h)+y.model*3)-(hint("model",x.h)+x.model*3))[0];
+      if(alt){ if(map.short===alt.i) map.short=-1; map.part=map.model; map.model=alt.i; } }
+    if(map.model<0||map.desc<0) return null;
+    map.headers=head; map.confidence=Math.round(Math.min(1,(score.model(prof[map.model])+score.desc(prof[map.desc]))/16)*100);
+    return map; }
 
   // ---- what kind of gear is it? returns an app catalog key (or several), or null to skip ----
   const SKIP=/\b(cable|cables|bracket|mounting|mount kit|back ?box|backbox|faceplate|bezel|button cap|buttons?\b.*(engrav|blank)|engrav|spool|connectors?|crimp|termination|adapter|adaptor|license|licen[sc]e|software|subscription|support plan|service|replacement|power supply|psu|demo|screen protector|lens|trim ring|grille|blank plate|blank panel|false faceplate|rack shelf|rack ear|tool|labels?|kit for|plenum kit|carrying case|charging station|battery|antenna|remote control|ir remote|tile bridge|back can|retrofit|keystone|patch cord|wall ?plate cover|surface mount box|sensor|occupancy|shade|drape|thermostat|lighting|dimmer|keypad demo|cevo|horizon|cameo|zum|infinet|cresnet distribution|clw|clk|gls-)\b/i;
@@ -37,6 +65,7 @@
     if(/^UC-SB|video ?bar|video soundbar/i.test(m+" "+d)) return ["cam_bar"];
     if(/^(CLK|CLW|CBL|CCR-|SPKA|GL|SW-|C2N|TSW-.*-?KIT|CCR |IR |PI \d|AMK)/i.test(m)||/\bIPCP (Q|A)\b|\b(MA 70|SA)$|with Lin|LinkLicense/i.test(m)) return null;
     if(kit) return null;
+    if(/^(FOX|eLink)\b/i.test(m)||/fiber optic|wireless (transmitter|receiver) for hdmi/i.test(d)) return null; // fiber / wireless links aren't modelled by the sketch
     // network AV
     if(/(network av|av-over-ip|av over ip|streaming).*(encoder\/decoder|encoder and decoder)/i.test(d)) return ["avoip_enc","avoip_dec"];
     if(/(network av|av-over-ip|av over ip|nav e\b|streaming av).*encoder|encoder.*(network av|av-over-ip|over ip)/i.test(d) && !/audio-over-ip|audio over ip/i.test(d)) return ["avoip_enc"];
@@ -78,7 +107,18 @@
     // wireless presentation / UC
     if(/airmedia|sharelink|wireless presentation|collaboration system/i.test(d) && /receiver|system|gateway|\bpresentation\b/i.test(d) && !/adaptor|endpoint|cradle/i.test(d)) return ["wireless"];
     if(/fliptop|table ?box|cable cubby|cable management system/i.test(d)) return ["tableinput"];
-    return null;
+    // plain-language fallbacks for lists from any brand
+    const xy=t.match(/\b(\d{1,2})\s?x\s?(\d{1,2})\b/);
+    if(/\bswitcher\b/i.test(d)&&/hdmi|4k|8k|video|displayport|usb-c/i.test(d)) return xy&&+xy[2]>1&&+xy[1]>1?(+xy[2]>=4||/matrix/i.test(d)?["matrix"]:["av_sw"]):["av_sw"];
+    if(/\bmatrix\b/i.test(d)&&/hdmi|video|4k/i.test(d)) return ["matrix"];
+    if(/fiber|fibre|\bFOX/i.test(t)||/service|remote control|\bremote\b|license|subscription|\bpod\b|sam-/i.test(t)) return undefined;
+    if(/(extender|transmitter|receiver)/i.test(d)&&/hdmi|video|4k/i.test(d)) return /receiver|\brx\b/i.test(t)?["hdbt_rx"]:["hdbt_tx"];
+    if(/\b(loud)?speakers?\b/i.test(d)&&!/cable|wire|bracket|grille|outdoor|landscape/i.test(d)) return /ceiling/i.test(d)?["spk_ceiling"]:/column|line array|array/i.test(d)?["spk_line"]:["spk_wall"];
+    if(/microphone/i.test(d)) return /ceiling|pendant/i.test(d)?["mic_ceiling"]:/gooseneck/i.test(d)?["mic_goose"]:/wireless|receiver|handheld|bodypack/i.test(d)?["mic_wireless"]:/table|boundary/i.test(d)?["mic_table"]:undefined;
+    if(/\bcamera\b/i.test(d)) return /ptz|pan.?tilt|optical zoom/i.test(d)?["cam_ptz"]:["cam_fixed"];
+    if(/\b(projector)\b/i.test(d)&&!/mount|lamp|lens|screen/i.test(d)) return ["projector"];
+    if(/\b(display|monitor)\b/i.test(d)&&/\d{2}["”]|\d{2}[- ]?in(ch)?\b|4k|uhd/i.test(d)&&!/mount|cart|stand|wall plate/i.test(d)) return ["panel"];
+    return undefined;
   }
 
   // manufacturer category column (Biamp-style lists): undefined = no opinion, fall through to the description rules
@@ -90,7 +130,7 @@
     if(/fixed i\/o dsp|configurable i\/o dsp/.test(c)) return ["dsp_open"];
     if(/conferencing hub/.test(c)) return /hub/i.test(d)?["dsp_small"]:null;
     if(/^amplifiers?$|mixer-amplifier|audio outputs/.test(c)) return /watt/i.test(d)&&!/module|card/i.test(t)?["amp"]:null;
-    if(/^(loudspeakers?, )?ceiling|ceiling loudspeaker/.test(c)) return ["spk_ceiling"];
+    if(/^(loudspeakers?, )?ceiling|ceiling (loud)?speaker/.test(c)) return /speaker|two-way|2-way|full.range|woofer|70 ?v/i.test(d)?["spk_ceiling"]:undefined;
     if(/column|line source|vertical array|steerable/.test(c)) return ["spk_line"];
     if(/loudspeaker/.test(c)&&/ceiling|in-ceiling|pendant/i.test(d)&&!/surface/i.test(d)) return /pendant/i.test(d)?["spk_wall"]:["spk_ceiling"];
     if(/point source|vertical array|column/.test(c)) return ["spk_line"];
@@ -106,6 +146,8 @@
     if(/control pads?$/.test(c)) return /control pad/i.test(d)?["keypad"]:null;
     if(/uc compute|compute device/.test(c)) return /lenovo|compute/i.test(t)&&!/android|hub/i.test(d)?["vc_compute"]:null;
     if(/video encoders? and decoders?/.test(c)) return /decoder/i.test(d)?["avoip_dec"]:["avoip_enc"];
+    // section headings / categories in plain words
+    if(/switcher|matrix|extender|transmitter|receiver|amplifier|speaker|microphone|camera|processor|touch ?panel|keypad|display|projector/.test(c)) return undefined;
     return undefined; }
   // ---- what can it do? pulled from the model name and description ----
   function specs(cat,model,desc){
@@ -159,33 +201,48 @@
   const ECO={crestron:"crestron",extron:"extron",kramer:"kramer",atlona:"atlona","q-sys":"qsys",qsc:"qsys",biamp:"*",shure:"*"};
 
   // rows: array of arrays (one sheet) — returns {brand, products:[{b,m,d,cats,spec,tiers,eco}], skipped, total}
-  function importRows(rows,brandHint){
-    const col=findColumns(rows); if(!col) return {error:"Couldn't find Model and Description columns in this sheet."};
-    // category column: the candidate with the most distinct values (lists label it differently)
-    { const h=(rows[col.row]||[]).map(x=>clean(x).toLowerCase()); const cands=h.map((x,i)=>/category|other description|product line|product type|family/.test(x)?i:-1).filter(i=>i>=0);
-      let best=-1,bn=0; cands.forEach(i=>{ const n=new Set(rows.slice(col.row+1).map(r=>clean((r||[])[i]))).size; if(n>bn&&n<400){ bn=n; best=i; } }); if(best>=0) col.cat=best; }
-    // part-number-only lists (e.g. 900.0040): the short description carries the product name
-    if(col.short>=0){ const smp=rows.slice(col.row+1,col.row+80).map(r=>clean((r||[])[col.model])).filter(Boolean);
-      if(smp.length && smp.filter(v=>/^[\d.\-]+$/.test(v)).length/smp.length>0.6){ col.model=col.short; col.short=-1; } }
-    const out=new Map(), all=new Set(); let total=0, skipped=0, brand=brandHint||"";
-    for(let r=col.row+1;r<rows.length;r++){
-      const row=rows[r]||[]; const mdl=clean(row[col.model]); if(!mdl) continue; total++; all.add(mdl);
-      if(col.status>=0 && row[col.status] && !/current|active|available/i.test(row[col.status])) { skipped++; continue; }
-      const b=clean(col.brand>=0&&row[col.brand]?row[col.brand]:brandHint)||"Unknown"; brand=brand||b;
-      let d=clean(row[col.desc]); const sh=clean(col.short>=0?row[col.short]:""); if(!d||d.length<22||/^standard model$/i.test(d)) d=(sh&&sh.length>d.length?sh:d)||sh;
-      const cats=classify(b,mdl,d,col.cat>=0?row[col.cat]:""); if(!cats){ skipped++; continue; }
-      const m=/crestron/i.test(b)?baseModel(mdl):mdl.replace(/\s+(BLACK|WHITE)$/i,"").replace(/^Biamp\s+/i,"");
+  const SKIP_SHEET=/instruction|read ?me|notes?$|terms|cover|legend|index|contents|discontinued|eol|change ?log/i;
+  const DEAD=/discontinu|^eol|end of life|obsolete|inactive|not available|no longer/i;
+  // rows: one sheet. map: optional column override (from the review screen). Returns products + rows it couldn't place.
+  function importRows(rows,brandHint,map){
+    map=map||analyzeSheet(rows); if(!map) return {error:"Couldn't find a model column and a description column in this sheet."};
+    const out=new Map(), all=new Set(), unknown=[], seenU=new Set(); let total=0, skipped=0, dead=0, brand=brandHint||"", section="";
+    const g=(row,i)=>i>=0?clean(row[i]):"";
+    for(let r=map.row+1;r<rows.length;r++){
+      const row=rows[r]||[], filled=row.map(clean).filter(Boolean), mdl=g(row,map.model);
+      // section headings inside the sheet ("SWITCHERS", "Ceiling Speakers") become the category for the rows under them
+      if(filled.length && filled.length<=2 && (!mdl||!modelLike(mdl)) && !g(row,map.desc)){ const t=filled[0]; if(t.length<60&&!isNum(t)) section=t; continue; }
+      if(!mdl||mdl.toLowerCase()===(map.headers[map.model]||"")) continue; total++; all.add(mdl);
+      if(map.status>=0 && DEAD.test(g(row,map.status))){ dead++; continue; }
+      let b=clean(map.brand>=0&&g(row,map.brand)?g(row,map.brand):brandHint)||"Unknown"; if(brandHint&&b.toLowerCase().startsWith(brandHint.toLowerCase().split(" ")[0])) b=brandHint; brand=brand||b;
+      let d=g(row,map.desc); const sh=g(row,map.short); if(!d||d.length<22||/^standard model$/i.test(d)) d=(sh&&sh.length>d.length?sh:d)||sh;
+      if(sh&&d!==sh&&sh.length<60&&!d.toLowerCase().includes(sh.toLowerCase())&&!/^[\d.\-]+$/.test(sh)) d=d.length<50?sh+" — "+d:d;
+      const code=g(row,map.cat)||section;
+      const cats=classify(b,mdl,d,code);
+      const m=/crestron/i.test(b)?baseModel(mdl):mdl.replace(/\s+(BLACK|WHITE)$/i,"").replace(new RegExp("^"+b.replace(/[^\w]/g,".")+"\\s+","i"),"");
+      if(!cats){ skipped++;
+        if(cats===undefined&&!/outlet|faceplate|plate\b|cover|button|engrav|cradle|accessory|kit\b|mount|grommet|monitoring|warranty/i.test(d+" "+m)&&!/accessor|spare|mount|cabl|software|licen|bundle|kit/i.test(code+" "+m)&&d.length>8&&!seenU.has(m.toLowerCase())){ seenU.add(m.toLowerCase()); unknown.push({b,m,d:d.slice(0,110),code}); }
+        continue; }
       const key=b.toLowerCase()+"|"+m.toLowerCase(); if(out.has(key)) continue;
       const sp=specs(cats[0],m,d);
       out.set(key,{b,m,d:d.replace(/,? (Black|White)( Textured)?$/i,"").slice(0,110),cats,spec:sp,tiers:tiers(cats[0],sp),eco:ECO[b.toLowerCase()]||"*"});
     }
-    return {brand,products:[...out.values()],all:[...all],skipped,total};
+    return {brand,products:[...out.values()],all:[...all],unknown,skipped,dead,total,map};
   }
-  // whole workbook: [{name,rows}] — uses the first sheet that has Model + Description columns
-  function importWorkbook(sheets,brandHint){
-    let best=null; for(const s of sheets){ const r=importRows(s.rows,brandHint); if(!r.error && (!best||r.products.length>best.products.length)) best={...r,sheet:s.name}; }
-    return best||{error:"No sheet with Model and Description columns was found."};
+  // a product the user placed by hand on the review screen
+  function makeProduct(b,m,d,cat){ const sp=specs(cat,m,d); return {b,m,d,cats:[cat],spec:sp,tiers:tiers(cat,sp),eco:ECO[b.toLowerCase()]||"*"}; }
+  // whole workbook: [{name,rows}] — reads every sheet that looks like a product list and merges them
+  function importWorkbook(sheets,brandHint,maps){
+    const res=[]; sheets.forEach((s,i)=>{ if(SKIP_SHEET.test(s.name)&&sheets.length>1&&!(maps&&maps[i])) return;
+      const r=importRows(s.rows,brandHint,maps&&maps[i]); if(!r.error&&(r.products.length>=3||(maps&&maps[i]))) res.push({...r,sheet:s.name,index:i}); });
+    if(!res.length) return {error:"None of the sheets looked like a product list (a column of model numbers next to a column of descriptions)."};
+    const seen=new Set(), products=[], unknown=[], all=new Set();
+    res.forEach(r=>{ r.products.forEach(p=>{ const k=p.b+"|"+p.m; if(!seen.has(k)){ seen.add(k); products.push(p); } }); r.all.forEach(x=>all.add(x)); unknown.push(...r.unknown); });
+    const brands={}; products.forEach(p=>brands[p.b]=(brands[p.b]||0)+1);
+    return {brand:Object.entries(brands).sort((a,b)=>b[1]-a[1])[0]?.[0]||brandHint,products,all:[...all],unknown:unknown.filter(u=>!seen.has(u.b+"|"+u.m)),
+      total:res.reduce((a,r)=>a+r.total,0),skipped:res.reduce((a,r)=>a+r.skipped,0),dead:res.reduce((a,r)=>a+r.dead,0),
+      sheets:res.map(r=>({name:r.sheet,index:r.index,map:r.map,count:r.products.length,rows:r.total}))};
   }
-  const api={importRows,importWorkbook,classify,specs,baseModel};
+  const api={importRows,importWorkbook,analyzeSheet,makeProduct,classify,specs,baseModel};
   if(typeof module!=="undefined"&&module.exports) module.exports=api; else root.CatalogImport=api;
 })(this);
