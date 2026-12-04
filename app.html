@@ -578,7 +578,7 @@ const CAT = {
 };
 // Inputs × outputs for switchers and matrices (used to pick the smallest model that fits)
 const IO = {
-  "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"SW6 HD 4K PLUS":[6,1],"SW8 HD 4K PLUS":[8,1],"VS-411X":[4,1],"HD-MD4X4-4KZ-E":[4,4],"HD-MD8X8-4KZ-E":[8,8],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-MD2X1-8K":[2,1],"HD-DA2-4KZ-E":[1,2],"HD-DA4-4KZ-E":[1,4],"HD-DA8-4KZ-E":[1,8],"DA2 HD 4K PLUS":[1,2],"DA4 HD 4K PLUS":[1,4],"DA6 HD 4K PLUS":[1,6],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
+  "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"SW6 HD 4K PLUS":[6,1],"SW8 HD 4K PLUS":[8,1],"VS-411X":[4,1],"HD-MD4X4-4KZ-E":[4,4],"HD-MD8X8-4KZ-E":[8,8],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-MD2X1-8K":[2,1],"HD-DA2-4KZ-E":[1,2],"HD-DA4-4KZ-E":[1,4],"HD-DA8-4KZ-E":[1,8],"AV Bridge Mini":[1,1],"AV Bridge Nano":[1,1],"AV Bridge 2x1":[2,1],"EasyIP Mixer":[4,1],"AV Bridge MatrixMIX":[8,2],"I/O-USB Bridge":[0,1],"DA2 HD 4K PLUS":[1,2],"DA4 HD 4K PLUS":[1,4],"DA6 HD 4K PLUS":[1,6],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
   "IN1606":[6,1],"IN1608 xi":[8,2],"AT-OME-PS62":[6,2],"NV-32-H (Core Capable)":[3,1],
   "DXP 44 HD 4K PLUS":[4,4],"DXP 84 HD 4K PLUS":[8,4],"DXP 88 HD 4K PLUS":[8,8],"DXP 168 HD 4K PLUS":[16,8],"DXP 1616 HD 4K PLUS":[16,16],
   "DM-MD8X8-CPU3":[8,8],"DM-MD16X16-CPU3":[16,16],"DM-MD32X32-CPU3":[32,32],"AT-UHD-PRO3-66M":[6,6],"AT-UHD-PRO3-88M":[8,8],"VS-88H2":[8,8]
@@ -816,7 +816,7 @@ Routing(){
   return `<h2>What needs to go where?</h2><p class="q">Check each source that should be viewable on each display.</p>
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
-  <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
+  <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
   ${chk("Need different content on different displays at the same time","routing.independent",S.routing.independent,true)}
   <div class="grid">${sel("Distribution amp after the switcher","routing.da",["auto","on","off"],S.routing.da||"auto",true)}</div>
   <p class="q" style="font-size:.8rem;margin-top:-.3rem">Auto adds one when the switcher you pick has fewer outputs than displays (e.g. a 2×1 feeding a 1:4 DA). Every display on the DA shows the same image.</p>
@@ -901,7 +901,7 @@ Review(){
   return `<h2>Before we draw it</h2><p class="q">Here's what the sketch will assume. Confirm or adjust anything that's off — each change updates the preview.</p>
   <div class="rvprev" onclick="go(STEPS.length-1)" title="Open the full sketch">${prev.svg.replace(/width="\d+" height="\d+"/,'width="100%"')}</div>
   ${sec("Switching approach",`<p class="q" style="margin:.2rem 0 .5rem">Using <b>${esc(core.name)}</b>. ${esc(core.why)}</p>
-     ${pickRow("routing.mode",S.routing.mode,["auto","AV switcher","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","AV switcher","Presentation","Matrix","AV over IP","Direct"])}`)}
+     ${pickRow("routing.mode",S.routing.mode,["auto","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","AV switcher","AV bridge","Presentation","Matrix","AV over IP","Direct"])}`)}
   ${sec("Placement",`<label>Where does the rack live?</label>${pickRow("infra.rackLoc",S.infra.rackLoc,["Credenza","Lectern","Behind display","Wall rack","Floor rack in room","Closet / IDF"])}
      ${panel?`<label>Where does the ${S.control.type==="Touch panel"?"touch panel":"keypad"} go?</label>${pickRow("control.loc",S.control.loc||"",["","Table","Lectern","Wall plate"],[`Auto (${panelLocGuess()})`,"Table","Lectern","Wall"])}`:""}
      <label>Display runs — distance from rack and how they connect</label>${S.displays.map((d,i)=>runRow("displays",d,i)).join("")||'<p class="q">No displays.</p>'}
@@ -949,6 +949,7 @@ function recommendCore(){
   if(S.routing.mode!=="auto"){ name=S.routing.mode; why="Selected manually."; }
   else if(nD>8 || S.project.roomType==="Multi-room / campus" || maxDist>330){ name="AV over IP"; why=`${nD} displays${maxDist>330?" and runs over 330 ft":""} — a networked encoder/decoder system scales better than a fixed matrix.`; }
   else if(nS<=1 && nD<=1){ name="Direct connection"; why="One source to one display — no switcher needed (consider a wall plate/extender if the run is long)."; }
+  else if(S.conf.avBridge && nD<=2 && !multi){ name="AV bridge"; why="Capture/streaming is needed and the room is small — one AV bridge switches the sources and cameras, feeds the display, and sends USB/stream out, so no separate switcher."; }
   else if(nD<=2 && !multi && nS<=8 && !S.sources.some(srcNeedsExt) && !S.displays.some(d=>dispT(d)==="HDBaseT")){ name="AV switcher"; why="A few sources to one or two displays, all within HDMI distance of the rack — a simple AV switcher does it without scaling or built-in extenders."; }
   else if(nD<=2 && !multi){ name="Presentation switcher"; why="A few sources to one or two displays showing the same thing — a presentation switcher/scaler with built-in extenders fits."; }
   else { name=`Matrix switcher (${Math.max(4,nextSize(nS))}×${Math.max(2,nextSize(nD))})`; why="Multiple displays with independent content — a matrix lets any source go to any display."; }
@@ -1074,6 +1075,7 @@ function items(){
     add("netsw","Network","AV network switch","avoip_switch",1,`1 GbE, IGMP snooping + querier, ${routedSrc.length+routedDsp.length+4}+ PoE ports`);
   } else {
     if(core.startsWith("AV switcher")) add("core","Video","AV switcher","av_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
+    if(core.startsWith("AV bridge")) add("core","Video","AV bridge (switching + capture)","av_bridge",1,`${bridgeInputs()} in (sources + cameras) / ${S.displays.length} out + USB / stream`);
     if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
     if(core.startsWith("Matrix")) add("core","Video","Matrix switcher","matrix",1,core.replace("Matrix switcher ",""));
     if(L.some(i=>i.key==="core") && daActive()) add("da","Video","Distribution amplifier","da",1,`switcher out → ${daDisplays()} displays (all show the same image)`);
@@ -1114,7 +1116,7 @@ function items(){
     if(hc.length-nat.length) add("camtx","Cameras","HDBaseT transmitter (camera)","hdbt_tx",hc.length-nat.length,"at the camera; HDMI from camera");
     if(hc.length) add("camrx","Cameras","HDBaseT receiver (camera)","hdbt_rx",hc.length,nat.length?"at the rack; camera has built-in HDBaseT out":"at the rack; HDMI into switcher"); }
   if(S.conf.usbBridge) add("usb","Cameras","USB bridge","usb_bridge",1,"laptop ↔ room cameras/mics");
-  if(S.conf.avBridge) add("avb","Cameras","AV bridge","av_bridge",1,"camera switching + audio mix → USB / stream / record");
+  if(S.conf.avBridge && !isBridgeCore()) add("avb","Cameras","AV bridge","av_bridge",1,"camera switching + audio mix → USB / stream / record");
   // Control
   const t=S.control.type;
   if(t==="Touch panel") add("tp","Control","Touch panel","touch",+S.control.panels||1);
@@ -1142,10 +1144,13 @@ function srcNeedsExt(s){
 function daDisplays(){ return S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; }
 function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; if(m==="on") return true;
   if(blindC("core")) return false; const p=S.picks.core===CUSTOM?pickOf({key:"core",catKey:"pres_sw",role:"Switcher"})[1]:S.picks.core?S.picks.core:null;
-  if(!p){ const rc=recommendCore().name, ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
+  if(!p){ const rc=recommendCore().name, ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("AV bridge")?"av_bridge":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
     const nS=S.sources.length, nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
     return sized.length>0 && !sized.some(q=>IO[q[1]][0]>=nS && IO[q[1]][1]>=nD) && sized.some(q=>IO[q[1]][0]>=nS); }
   const mdl=IO[p]?p:Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
+// AV bridge as the room's switcher: sources and cameras both land on it
+const isBridgeCore=()=>recommendCore().name==="AV bridge";
+const bridgeInputs=()=>S.sources.length+S.cameras.filter(c=>c.conn!=="USB"&&c.conn!=="IP / NDI").length;
 function hdbtPlan(core,L){
   const long=S.displays.filter(d=>dispT(d)==="HDBaseT");
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
@@ -1186,13 +1191,14 @@ function fits(it,p){
   if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
     if(h && h!==m && protos(h)){ const a=protos(m), b=protos(h), sh=n=>(a.has(n)||(n==="Dante"&&a.has("Dante*")))&&(b.has(n)||(n==="Dante"&&b.has("Dante*")));
       if(!["Dante","Q-LAN","AES67","AVB / Milan"].some(sh)) return false; } } // can't talk to this room's DSP
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; return i>=S.sources.length && o>=(S.routing.da==="on"?1:S.displays.length) || (i>=S.sources.length && daActive()); }
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m], nIn=it.catKey==="av_bridge"?bridgeInputs():S.sources.length; return i>=nIn && o>=(S.routing.da==="on"?1:S.displays.length) || (i>=nIn && daActive()); }
   if(it.key==="da" && IO[m]) return IO[m][0]===1 && IO[m][1]>=daDisplays();
   if(it.key==="core") return null;
   if(it.key==="dsp"){ const c=AEC_CAP[m], sf=specFit(it,m);
     const ae=!aecOn()?true:c==="sw"?true:typeof c==="number"?c>=aecChannels():null;
     if(ae===false||(sf.known&&!sf.ok)) return false; return ae===null||sf.unknown?null:true; }
   if(it.key==="amp" && AMPW[m]) return AMPW[m]>=ampNeedW();
+  if(it.key==="core" && it.catKey==="av_bridge" && (m==="EasyIP Mixer"||m==="I/O-USB Bridge")) return false; // no HDMI inputs for room sources
   if(it.key==="avb" && m==="EasyIP Mixer" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // mixes EasyIP (network) cameras only
   if(it.key==="avb" && m==="I/O-USB Bridge" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // Q-SYS network cameras only
   const sf=specFit(it,m); if(sf.known) return sf.ok; if(sf.unknown) return null;
@@ -1201,7 +1207,7 @@ function fits(it,p){
 // How much spare capacity a fitting entry carries (0 = exact). null when unknown.
 function slack(it,p){
   const m=p[1];
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-S.sources.length; return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:S.displays.length))*1.5; } // one spare input is ideal
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():S.sources.length); return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:S.displays.length))*1.5; } // one spare input is ideal
   if(it.key==="da" && IO[m]) return IO[m][1]-daDisplays();
   if(it.key==="dsp"){ const sf=specFit(it,m), ae=aecOn()&&typeof AEC_CAP[m]==="number"?AEC_CAP[m]-aecChannels():null;
     if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&AEC_CAP[m]==="sw") return null; }
@@ -1436,7 +1442,7 @@ function diagram(){
   let coreId=null;
   if(!direct){
     const ck=avoip?"netsw":"core";
-    const title=avoip?"AV network switch":core.startsWith("Matrix")?"Matrix switcher":core.startsWith("AV switcher")?"AV switcher":"Presentation switcher";
+    const title=avoip?"AV network switch":core.startsWith("Matrix")?"Matrix switcher":core.startsWith("AV switcher")?"AV switcher":core.startsWith("AV bridge")?"AV bridge":"Presentation switcher";
     coreId=node("core",2,rowY(0),title,model(ck)||core,"core",Math.max(rowY(rows-1)+bh-rowY(0),bh*2.4));
   }
   const srcEnd={};
@@ -1520,6 +1526,7 @@ function diagram(){
     else edge(id,N.avb?"avb":coreId,"video",c.conn);
     if(c.type.startsWith("Video bar") && dspId) edge(id,dspId,"audio","USB/Dante");
   });
+  if(isBridgeCore() && coreId){ const pc=S.sources.findIndex(x=>x.type==="Room PC"); if(pc>=0) edge(coreId,"s"+pc,"usb","USB capture"); }
   if(N.avb){ if(coreId) edge("avb",coreId,"video","program out"); if(dspId) edge(dspId,"avb","audio","room mix");
     if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
     if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
