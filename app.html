@@ -154,6 +154,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .catdlg .box{background:var(--bg);background-image:linear-gradient(var(--panel),var(--panel));color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
 .catdlg table{width:100%;border-collapse:collapse;font-size:.85rem}.catdlg td,.catdlg th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid var(--line)}.catdlg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
 .catdlg h3{margin:0 0 .5rem}.catdlg .q{color:var(--mute);font-size:.88rem}.catdlg th{color:var(--mute);font-weight:600}.catdlg .sheetbox{margin:.6rem 0;padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px}.catdlg .cspec{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.catdlg .cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.15rem;flex:1 1 10rem}.catdlg .chips{display:flex;flex-wrap:wrap;gap:.3rem}.catdlg .chip{border:1px solid var(--line);border-radius:999px;padding:.15rem .55rem;font-size:.78rem}.catdlg select,.catdlg input{max-width:100%}.catdlg details{font-size:.8rem;color:var(--mute)}
+.rvitem .sev{display:inline-block;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:.05rem .4rem;border-radius:4px;vertical-align:1px}.rvitem>div{margin-top:.2rem}
 </style>
 <script src="themes.js"></script>
 <script src="catalog-import.js"></script>
@@ -604,6 +605,9 @@ const FAV = new Set(["HD-DA4-4KZ-E","HD-MD2X1-8K","CP4N","CEN-SWPOE-10","AMP-X75
 // Capacity specs used to right-size picks (approximate; confirm on spec sheets)
 // ain/aout = analog audio I/O · cov = ceiling-mic coverage (sq ft per unit) · len = max room depth (ft) · zoom = optical zoom · seats = max room seats
 const SPEC = {
+  "CP4N":{com:3,ir:8,relay:8,io:8},"MC4-R":{com:1,ir:2,relay:2,io:2},"RMC4":{com:1,ir:2},
+  "IPCP Pro 250 xi":{com:2,ir:1,relay:2,io:4},"IPCP Pro 350 xi":{com:3,ir:4,relay:4,io:4},"IPCP Pro 550 xi":{com:8,ir:8,relay:8,io:4},
+  "NX-1200":{com:2,ir:2,relay:0,io:4},"NX-2200":{com:4,ir:4,relay:4,io:4},
   "IntelliMix P300":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:4,aout:4},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
   "Core Nano":{ain:0,aout:0},"Core 8 Flex":{ain:8,aout:8},"Core 110f":{ain:16,aout:16},"Core 24f":{ain:16,aout:16},"Core 510i":{ain:32,aout:32},
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
@@ -622,16 +626,24 @@ function analogMics(){ return S.audio.mics.filter(m=>!NET_MICS.test(m.type) && !
 // What the design asks of a catalog line: {spec key: [needed amount, label]}
 function needs(it){
   const k=it.catKey, len=+S.project.length||0, seats=+S.project.seats||0, r={};
-  if(k==="dsp_open"||k==="dsp_small"){ const am=analogMics(); r.ain=[am,`${am} analog mic input${am==1?"":"s"}`]; const ap=items0Amp(); r.aout=[ap&&NETPORT[ap]?1:2,ap&&NETPORT[ap]?"program output (network amp)":"amp + program outputs"]; }
+  if(k==="dsp_open"||k==="dsp_small"){ const am=analogMics(); r.ain=[am,`${am} analog mic input${am==1?"":"s"}`]; const ap=items0Amp(); const z=Math.max(1,+S.audio.zones||1); r.aout=[ap&&NETPORT[ap]?1:Math.max(2,z),ap&&NETPORT[ap]?"program output (network amp)":z>1?`${z} speaker zones`:"amp + program outputs"]; }
   if(k==="mic_ceiling" && roomArea()){ const q=+(S.audio.mics.find(m=>m.type==="Ceiling array")||{}).qty||1; r.cov=[Math.ceil(roomArea()/q),`${roomArea()} sq ft ÷ ${q} unit${q>1?"s":""}`]; }
   if((k==="cam_bar"||k==="vc_teams") && len) r.len=[len,`${len} ft room depth`];
   if(k==="cam_ptz" && len){ const z=len<=20?0:len<=35?12:20; if(z) r.zoom=[z,`${len} ft to the far seats`]; }
   if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined" && LAST_PORTS.length) r.ports=[LAST_PORTS.length,`${LAST_PORTS.length} network devices`];
   if(k==="av_bridge"){ const v=S.cameras.filter(c=>c.conn!=="USB").length+(S.conf.avContent?1:0); if(v) r.vin=[v,`${v} video input${v>1?"s":""}`]; }
   if(k==="wireless" && seats) r.seats=[seats,`${seats} seats`];
+  if(k==="processor"){ const c=ctlNeeds(); [["com","RS-232 device"],["ir","IR device"],["relay","relay"],["io","contact input"]].forEach(([f,l])=>{ if(c[f]>0) r[f]=[c[f],`${c[f]} ${l}${c[f]>1?"s":""}`]; }); }
   return r;
 }
-function items0Amp(){ if(!["Ceiling","Wall-mount","Line array / PA"].includes(S.audio.speakers)) return ""; return pickOf({key:"amp",catKey:"amp"})[1]; }
+const c2fn=()=>[S.control.presets&&"camera presets",S.control.screen&&"screen/lift",S.control.lighting&&"lighting",S.control.shades&&"shades"].filter(Boolean);
+// What the control processor has to drive (CTL rules): typed counts + things the design implies
+function ctlCounted(){ const c=S.control; return ["com","ir","relay","io"].some(k=>c[k]!==""&&c[k]!=null); }
+function ctlNeeds(){ const c=S.control, n=k=>+c[k]||0;
+  const relay=n("relay")+(c.screen&&!(+c.relay)?2:0)+(c.shades&&!(+c.relay)?0:0);
+  return {com:n("com"),ir:n("ir"),relay,io:n("io")+(c.occupancy&&!(+c.io)?1:0)}; }
+function ctlModes(){ return !!S.control.modes || /Divisible/.test(S.project.roomType||""); }
+function items0Amp(){ if(!["Ceiling","Pendant","Wall-mount","Line array / PA"].includes(S.audio.speakers)) return ""; return pickOf({key:"amp",catKey:"amp"})[1]; }
 function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!ks.length) return {known:false};
   if(!sp || !ks.some(k=>k in sp)) return {known:false,unknown:true};
   let ok=true, sl=0; ks.forEach(k=>{ if(!(k in sp)) return; const have=sp[k], need=nd[k][0]; if(have<need) ok=false; sl+=(have-need)/Math.max(need,1); });
@@ -731,13 +743,13 @@ function applyCatalog(){
 const ECOS = {auto:"Best fit",crestron:"Crestron",extron:"Extron",qsys:"Q-SYS",atlona:"Atlona"};
 
 const blank = () => ({
-  project:{name:"",client:"",room:"",roomType:"Conference room",length:"",width:"",seats:"",notes:""},
+  project:{name:"",client:"",room:"",roomType:"Conference room",length:"",width:"",seats:"",height:"",ceiling:"Unknown",notes:""},
   displays:[], sources:[], routes:{},
-  routing:{mode:"auto",preview:false},
-  audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false,net:"auto"},
+  routing:{mode:"auto",preview:false,behavior:"Not set",groups:2},
+  audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false,net:"auto",spkWiring:"Auto",zones:1},
   cameras:[],
   conf:{farEnd:false,usbBridge:false,avBridge:false,avContent:false},
-  control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:""},
+  control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:"",com:"",ir:"",relay:"",io:"",screen:false,modes:false,presets:false},
   infra:{maxRun:"",rackLoc:"Credenza",network:"Shared enterprise / campus",power:"",notes:"",eco:"auto"},
   picks:{}, custom:{}, extras:[], view:{netLines:false}
 });
@@ -747,6 +759,8 @@ function migrate(o){
   const b=blank(); o=Object.assign(b,o); o.view=Object.assign({netLines:false},o.view);
   if(!Array.isArray(o.cameras)){ o.cameras=[]; }
   if(o.project && o.project.roomType==="Training / classroom") o.project.roomType="Classroom";
+  o.routing=Object.assign({behavior:"Not set",groups:2},o.routing||{});
+  if(o.routing.independent && o.routing.behavior==="Not set") o.routing.behavior="Each shows its own content";
   if(o.infra && o.infra.network==="Shared corporate") o.infra.network="Shared enterprise / campus";
   if(o.conf && "platform" in o.conf){
     const old=o.conf, n=+old.cameras||0;
@@ -827,7 +841,9 @@ Project(){
   return `<h2>Start with the space</h2><p class="q">What kind of room is this, and who's using it?</p>
   <div class="grid">${field("Project name","project.name",p.name)}${field("Client / end user","project.client",p.client)}
   ${field("Room name","project.room",p.room||roomName(P.cur))}${sel("Room type","project.roomType",ROOM_TYPES,p.roomType)}${field("Seats / occupancy","project.seats",p.seats,"number")}
-  ${field("Room length (ft)","project.length",p.length,"number")}${field("Room width (ft)","project.width",p.width,"number")}</div>
+  ${field("Room length (ft)","project.length",p.length,"number")}${field("Room width (ft)","project.width",p.width,"number")}
+  ${field("Ceiling height (ft)","project.height",p.height,"number")}${sel("Ceiling","project.ceiling",["Unknown","Suspended (tile)","Hard (drywall)","Open / exposed"],p.ceiling||"Unknown")}</div>
+  ${roomProfile()}
   <label>What does the room need to do? (use cases, pain points)</label><textarea data-k="project.notes">${esc(p.notes)}</textarea>`;
 },
 Displays(){
@@ -840,6 +856,7 @@ Displays(){
   return `<h2>How many displays are we trying to get to?</h2><p class="q">Add every screen in the design — main displays, confidence monitors, signage, overflow.</p>
   ${list || '<div class="empty">No displays yet — add the first screen this system needs to reach.</div>'}
   <div class="addrow"><button onclick="addDisplay()">＋ Add display</button><button onclick="addDisplay(2)">＋ Add 2</button></div>
+  ${S.displays.length>1?behaviorUI():""}
   ${rec?`<div class="note">${rec}</div>`:""}`;
 },
 Sources(){
@@ -863,7 +880,7 @@ Routing(){
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
   <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
-  ${chk("Need different content on different displays at the same time","routing.independent",S.routing.independent,true)}
+  ${behaviorUI()}
   <div class="grid">${sel("Distribution amp after the switcher","routing.da",["auto","on","off"],S.routing.da||"auto",true)}</div>
   <p class="q" style="font-size:.8rem;margin-top:-.3rem">Auto adds one when the switcher you pick has fewer outputs than displays (e.g. a 2×1 feeding a 1:4 DA). Every display on the DA shows the same image.</p>
   <div class="note"><b>Suggested core:</b> ${core.name}<br>${core.why}</div>`;
@@ -879,7 +896,9 @@ Audio(){
   ${chk("Program audio (play source audio in the room)","audio.program",a.program)}
   ${chk("Speech reinforcement (amplify presenters)","audio.speech",a.speech)}
   ${chk("Assistive listening required","audio.assist",a.assist)}
-  <div class="grid">${sel("Speaker type","audio.speakers",["Ceiling","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers)}
+  <div class="grid">${sel("Speaker type","audio.speakers",["Ceiling","Pendant","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers,true)}
+  ${sel("Speaker wiring","audio.spkWiring",["Auto","70 V","Low-Z (8 Ω)"],a.spkWiring||"Auto",true)}
+  ${field("Audio zones","audio.zones",a.zones||1,"number",'data-rc="1"')}
   ${field("Speaker qty","audio.speakerCount",a.speakerCount,"number")}
   ${sel("DSP","audio.dsp",["auto","Not needed","USB bridge handles it","Small fixed DSP","Open-architecture DSP","Built into codec/bar"],a.dsp,true)}
   ${sel("Network audio","audio.net",["auto","Dante","AES67","Q-LAN","AVB / Milan","Analog only"],a.net||"auto",true)}
@@ -889,7 +908,7 @@ Audio(){
   <div class="note">${aecSummary()}</div>
   <h3 style="font-size:1rem;margin:1rem 0 .2rem">Microphones</h3>${mics||'<div class="empty">No microphones. Add some if people in the room need to be heard (conferencing or reinforcement).</div>'}
   <div class="addrow"><button onclick="S.audio.mics.push({type:'Ceiling array',qty:1});save();render()">＋ Add microphones</button></div>
-  ${a.speakerCount==="" && S.project.length && S.project.width ? `<div class="note">Rough ceiling speaker count for ${S.project.length}×${S.project.width} ft at ~9 ft ceiling: <b>${Math.max(2,Math.ceil(S.project.length*S.project.width/150))}</b></div>`:""}`;
+  ${a.speakerCount==="" && spkEstimate() ? `<div class="note">Estimated ${esc(a.speakers.toLowerCase())} speakers: <b>${spkEstimate()}</b>${a.speakers==="Ceiling"?` — ${spkSpacing()} ft spacing for a ${ceilH()} ft ceiling${+S.project.height?"":" (assumed)"}`:""}.</div>`:""}`;
 },
 Cameras(){
   const CT=["PTZ","Fixed wide","Intelligent / auto-framing","Video bar (camera + mics + speakers)"];
@@ -920,6 +939,12 @@ Control(){
   ${chk("Lighting integration","control.lighting",c.lighting)}
   ${chk("Shade integration","control.shades",c.shades)}
   ${chk("Occupancy-based power on/off","control.occupancy",c.occupancy)}
+  ${chk("Motorized screen or lift (2 relays)","control.screen",c.screen,true)}
+  ${chk("Camera presets","control.presets",c.presets)}
+  ${chk("Combine / separate room modes","control.modes",c.modes,true)}
+  <label>Devices the processor talks to directly <span class="q">(leave blank if unknown — IP control is assumed)</span></label>
+  <div class="grid">${field("RS-232 devices","control.com",c.com,"number",'data-rc="1"')}${field("IR devices","control.ir",c.ir,"number",'data-rc="1"')}${field("Relays (screens, lifts)","control.relay",c.relay,"number",'data-rc="1"')}${field("Contact inputs / sensors","control.io",c.io,"number",'data-rc="1"')}</div>
+  ${ctlSimple()?`<div class="note">Simple room: the switcher's built-in control or a MediaLink-style keypad may do this without a separate processor — worth checking before you spec one.</div>`:""}
   <label>Control notes (presets, one-touch modes, etc.)</label><textarea data-k="control.notes">${esc(c.notes)}</textarea>`;
 },
 Infrastructure(){
@@ -930,7 +955,7 @@ Infrastructure(){
 
   <div><label>Preferred ecosystem</label><select data-k="infra.eco">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${f.eco==k?"selected":""}>${v}</option>`).join("")}</select></div></div>
   <label>Notes (conduit, floor boxes, furniture, constraints)</label><textarea data-k="infra.notes">${esc(f.notes)}</textarea>
-  ${checks().map(n=>`<div class="note warn">${n}</div>`).join("")}`;
+  ${reviewHTML()}`;
 },
 Review(){
   const core=recommendCore(), it=items(), q=k=>it.find(i=>i.key===k);
@@ -942,11 +967,12 @@ Review(){
     return `<div class="rvrow"><div class="rvname"><b>${esc(o.name)}</b><span>${kind==="displays"?esc(o.type):esc(o.loc)} · ${o.tx&&o.tx!=="Auto"?"set to":"Auto →"} <b>${eff==="?"?"needs a distance":eff}</b></span></div>
       <div class="rvctl"><input type="number" inputmode="decimal" placeholder="ft" data-k="${kind}.${i}.dist" data-rc="1" value="${esc(o.dist)}" aria-label="Cable distance (ft)">
       ${pickRow(kind+"."+i+".tx",o.tx||"Auto",kind==="sources"?SRC_TX_OPTS:["Auto","HDMI","HDBaseT"])}</div></div>`; };
-  const spk=q("spk"), est=S.project.length&&S.project.width?Math.max(2,Math.ceil(S.project.length*S.project.width/150)):"";
-  const flags=checks();
+  const spk=q("spk"), est=spkEstimate()||"";
+  const flags=review();
   return `<h2>Before we draw it</h2><p class="q">Here's what the sketch will assume. Confirm or adjust anything that's off — each change updates the preview.</p>
   <div class="rvprev" onclick="go(STEPS.length-1)" title="Open the full sketch">${prev.svg.replace(/width="\d+" height="\d+"/,'width="100%"')}</div>
   ${sec("Switching approach",`<p class="q" style="margin:.2rem 0 .5rem">Using <b>${esc(core.name)}</b>. ${esc(core.why)}</p>
+     ${S.displays.length>1?`<label>How do the displays behave?</label>${pickRow("routing.behavior",S.routing.behavior||"Not set",BEHAVIORS.slice(1),["All the same","Each its own","Groups","Video wall","Switchable"])}`:""}
      ${pickRow("routing.mode",S.routing.mode,["auto","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","AV switcher","AV bridge","Presentation","Matrix","AV over IP","Direct"])}`)}
   ${sec("Placement",`<label>Where does the rack live?</label>${pickRow("infra.rackLoc",S.infra.rackLoc,["Credenza","Lectern","Behind display","Wall rack","Floor rack in room","Closet / IDF"])}
      ${panel?`<label>Where does the ${S.control.type==="Touch panel"?"touch panel":"keypad"} go?</label>${pickRow("control.loc",S.control.loc||"",["","Table","Lectern","Wall plate"],[`Auto (${panelLocGuess()})`,"Table","Lectern","Wall"])}`:""}
@@ -957,7 +983,7 @@ Review(){
      <label>Echo cancellation (AEC)</label>${pickRow("audio.aec",S.audio.aec||"auto",["auto","Required","Not needed"],[`Auto (${aecOn()?"on":"off"})`,"Required","Not needed"])}`)}
   ${sec("Drawing",`<label>Network connections</label>${pickRow("view.netLines",!!S.view.netLines,[false,true],["Port tags","Drawn lines"])}
      <label>Brand preference</label>${pickRow("infra.eco",S.infra.eco||"auto",Object.keys(ECOS),Object.values(ECOS))}`)}
-  ${sec(flags.length?`Open items <span class="q">(${flags.length})</span>`:"Open items",flags.length?flags.map(f=>`<div class="note warn">${f}</div>`).join(""):'<div class="note">Nothing open — ready to draw.</div>')}`;
+  ${sec(flags.length?`Open items <span class="q">(${flags.length})</span>`:"Open items",reviewHTML(flags))}`;
 },
 Sketch(){
   const core = recommendCore();
@@ -967,10 +993,18 @@ Sketch(){
     <button class="sm ${S.view.netLines?"":"pri"}" onclick="S.view.netLines=false;save();render()">Tags</button><button class="sm ${S.view.netLines?"pri":""}" onclick="S.view.netLines=true;save();render()">Lines</button></div>
   <div class="diagram">${diagram()}</div><div class="hint noprint">Swipe the diagram sideways to see all of it →</div>
   <h3 style="font-size:1rem">Equipment sketch</h3>${bom()}
-  <h3 style="font-size:1rem">Open items</h3>${(checks().map(n=>`<div class="note warn">${n}</div>`).join(""))||'<div class="note">No open flags.</div>'}
+  <h3 style="font-size:1rem">Review notes</h3>${reviewHTML()}
   <div class="noprint" style="margin-top:1rem"><button class="pri" onclick="savePDF(this)">Download PDF</button> <button onclick="savePNG(this)">Download PNG</button> <button onclick="exportDrawio()">Download .drawio</button> <button onclick="downloadSVG()">Download SVG</button></div>`;
 }};
 
+function ctlSimple(){ const c=ctlNeeds(); return S.displays.length<=1 && S.sources.length<=4 && !ctlModes() && !S.cameras.length && c.com<=1 && c.ir<=1 && c.relay<=2 && ["Touch panel","Button keypad"].includes(S.control.type); }
+// RM rules: normalized room profile (area, volume, density) shown on the Room step
+function roomProfile(){ const p=S.project, L=+p.length, W=+p.width, H=+p.height, seats=+p.seats; if(!(L&&W)) return `<div class="note">Add length and width to size speakers, ceiling mics and camera zoom.</div>`;
+  const area=L*W, bits=[`${area} sq ft`]; if(H) bits.push(`${Math.round(area*H).toLocaleString()} cu ft`); if(seats) bits.push(`${Math.round(area/seats)} sq ft per seat`);
+  return `<div class="note">Room profile: ${bits.join(" · ")}${H?"":" · ceiling height unknown (9 ft assumed)"}.</div>`; }
+function behaviorUI(){ if(S.displays.length<2) return "";
+  return `<div class="grid">${sel("How do the displays behave?","routing.behavior",BEHAVIORS,S.routing.behavior||"Not set",true)}${dispBehavior()==="groups"?field("How many groups?","routing.groups",S.routing.groups,"number",'data-rc="1"'):""}</div>
+  ${behaviorAssumed()?`<div class="note warn">Not set yet — the design assumes every display shows the same content. Pick one: it decides between a distribution amp, a switcher or a matrix.</div>`:""}`; }
 // ---------- Logic ----------
 function addDisplay(n=1){ for(let i=0;i<n;i++){ const k=S.displays.length+1; S.displays.push({id:uid(),name:"Display "+k,type:"Flat panel",size:"",res:"4K",loc:"Front of room",dist:""}); } save(); render(); }
 function addSource(t="Laptop (HDMI/USB-C)"){ const k=S.sources.length+1; S.sources.push({id:uid(),name:t.split(" (")[0]+" "+k,type:t,loc:t.includes("PC")||t.includes("IPTV")||t.includes("player")?"Equipment rack":"Table",audio:true}); save(); render(); }
@@ -988,17 +1022,30 @@ function sizeHint(){
   const far=L*0.85, h=far/6*12, diag=Math.round(h/0.49);
   return `For a ~${L} ft deep room, a main display around <b>${diag}"</b> diagonal (16:9) is a reasonable starting point for general viewing. Verify against the AVIXA DISCAS standard for detailed content.`;
 }
+// ---- How the displays behave (content behaviour drives routing, not the display count) ----
+const BEHAVIORS=["Not set","All show the same content","Each shows its own content","Groups — same within a group","One combined image (video wall)","Switch between mirrored and independent"];
+function dispBehavior(){ const nD=S.displays.length; if(nD<=1) return "single"; const b=S.routing.behavior||"Not set";
+  return {"All show the same content":"same","Each shows its own content":"indep","Groups — same within a group":"groups","One combined image (video wall)":"wall","Switch between mirrored and independent":"switch"}[b]||"same"; }
+const behaviorAssumed=()=>S.displays.length>1&&(S.routing.behavior||"Not set")==="Not set";
+const dispGroups=()=>Math.max(1,Math.min(S.displays.length,+S.routing.groups||2));
+// switcher outputs the design really needs: one per independent feed
+function needOuts(){ const b=dispBehavior(), nD=S.displays.length; return b==="indep"||b==="switch"?nD:b==="groups"?dispGroups():b==="wall"?1:nD; }
+function indepFeeds(){ const b=dispBehavior(); return b==="indep"||b==="switch"?S.displays.length:b==="groups"?dispGroups():1; }
 function recommendCore(){
-  const nS=S.sources.length, nD=S.displays.length, maxDist=Math.max(0,...S.displays.map(d=>+d.dist||0));
-  const multi = S.routing.independent;
+  const nS=S.sources.length, nD=S.displays.length, maxDist=Math.max(0,...S.displays.map(d=>+d.dist||0), ...S.sources.map(x=>+x.dist||0));
+  const feeds=indepFeeds(), beh=dispBehavior(), asm=behaviorAssumed()?" (display behaviour not set — assumed all show the same content)":"";
+  const ext=S.sources.some(srcNeedsExt)||S.displays.some(d=>dispT(d)==="HDBaseT");
   let name, why;
   if(S.routing.mode!=="auto"){ name=S.routing.mode; why="Selected manually."; }
-  else if(nD>8 || S.project.roomType==="Multi-room / campus" || maxDist>330){ name="AV over IP"; why=`${nD} displays${maxDist>330?" and runs over 330 ft":""} — a networked encoder/decoder system scales better than a fixed matrix.`; }
-  else if(nS<=1 && nD<=1){ name="Direct connection"; why="One source to one display — no switcher needed (consider a wall plate/extender if the run is long)."; }
-  else if(S.conf.avBridge && nD<=2 && !multi){ name="AV bridge"; why="Capture/streaming is needed and the room is small — one AV bridge switches the sources and cameras, feeds the display, and sends USB/stream out, so no separate switcher."; }
-  else if(nD<=2 && !multi && nS<=8 && !S.sources.some(srcNeedsExt) && !S.displays.some(d=>dispT(d)==="HDBaseT")){ name="AV switcher"; why="A few sources to one or two displays, all within HDMI distance of the rack — a simple AV switcher does it without scaling or built-in extenders."; }
-  else if(nD<=2 && !multi){ name="Presentation switcher"; why="A few sources to one or two displays showing the same thing — a presentation switcher/scaler with built-in extenders fits."; }
-  else { name=`Matrix switcher (${Math.max(4,nextSize(nS))}×${Math.max(2,nextSize(nD))})`; why="Multiple displays with independent content — a matrix lets any source go to any display."; }
+  else if(S.project.roomType==="Multi-room / campus" || maxDist>330 || feeds>32){ name="AV over IP"; why=(maxDist>330?`A ${maxDist} ft run is beyond HDBaseT's 330 ft — `:feeds>32?`${feeds} independent feeds exceed the largest matrix — `:"Multi-room / campus distribution — ")+"networked encoders and decoders carry it."; }
+  else if(nS<=1 && feeds<=1){
+    if(nD<=1){ name="Direct connection"; why="One source to one display — no switcher needed (an extender if the run is long)."; }
+    else if(beh==="wall"){ name="Direct connection"; why="One source into the video wall processor — no switcher needed."; }
+    else { name="Distribution amp"; why=`One source to ${nD} displays showing the same picture — a distribution amp, no switcher.`+asm; } }
+  else if(S.conf.avBridge && feeds<=1 && nD<=2){ name="AV bridge"; why="Capture/streaming is needed and every display shows the same thing — one AV bridge switches sources and cameras, feeds the display, and sends USB/stream out."+asm; }
+  else if(feeds<=1 && nS<=8 && !ext){ name="AV switcher"; why=`${nS} sources, ${nD>1?`${nD} displays showing the same content`:"one display"}, all within HDMI distance of the rack — a simple AV switcher${nD>2?" plus a distribution amp":""}.`+asm; }
+  else if(feeds<=1){ name="Presentation switcher"; why=`${nS} sources to ${nD>1?`${nD} displays showing the same content`:"one display"}${ext?" with long runs":""} — a presentation switcher with built-in extension${nD>2?", plus a distribution amp":""}.`+asm; }
+  else { name=`Matrix switcher (${Math.max(4,nextSize(nS))}×${Math.max(2,nextSize(feeds))})`; why=beh==="groups"?`${feeds} display groups each need their own content — a matrix with one output per group, and a distribution amp per group.`:beh==="switch"?"Displays switch between mirrored and independent — a matrix lets each display take its own source or all the same.":"Displays show independent content — a matrix lets any source go to any display."; }
   return {name,why};
 }
 function nextSize(n){ return [2,4,6,8,10,12,16,24,32].find(x=>x>=n)||n; }
@@ -1062,20 +1109,71 @@ function checks(){
     if(!S.audio.mics.length) n.push("AEC is on but no microphones are listed.");
   }
   { const L=items(), c=L.find(i=>i.key==="core");
-    if(c && !blindC("core")){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${S.sources.length}×${S.displays.length} — pick a larger model, or switch to AV over IP.`); }
+    if(c && !blindC("core")){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${S.sources.length}×${needOuts()} — pick a larger model, or switch to AV over IP.`); }
   }
   items().forEach(it=>{ if(it.extra||blindC(it.key)||it.key==="core") return; const p=pickOf(it); if(p&&fits(it,p)===false){
       const nd=needs(it), sp=SPEC[p[1]]||{}, why=Object.entries(nd).filter(([k,[v]])=>k in sp&&sp[k]<v).map(([k,[v,l]])=>l).join(", ");
       const tip={cam_bar:"video bars top out around 20 ft — use a PTZ/wide camera with ceiling or table mics",vc_teams:"video bars top out around 20 ft — use a room kit with separate camera and mics",
-        mic_ceiling:"add ceiling mic units",av_bridge:"step up to an AV Bridge MatrixMIX or a production switcher",dsp_open:"step up a DSP or add a Dante/AVB I/O expander",dsp_small:"switch to an open-architecture DSP",wireless:"use a large-room model",cam_ptz:"use a longer-zoom camera"}[it.catKey]||"pick a larger model";
+        mic_ceiling:"add ceiling mic units",processor:"step up a processor or add a control port expander (e.g. CEN-IO / IPL EXP)",av_bridge:"step up to an AV Bridge MatrixMIX or a production switcher",dsp_open:"step up a DSP or add a Dante/AVB I/O expander",dsp_small:"switch to an open-architecture DSP",wireless:"use a large-room model",cam_ptz:"use a longer-zoom camera"}[it.catKey]||"pick a larger model";
       n.push(`${esc(p[1])} (${esc(it.role)}) is undersized${why?" for "+why:""} — ${tip}.`); } });
   { const cm=S.audio.mics.find(m=>m.type==="Ceiling array"), it=items().find(i=>i.catKey==="mic_ceiling");
     if(cm && it && roomArea()){ const cov=(SPEC[pickOf(it)[1]]||{}).cov; if(cov){ const want=Math.ceil(roomArea()/cov);
       if(want>(+cm.qty||1)) n.push(`Ceiling mics: ${roomArea()} sq ft needs about ${want} × ${esc(pickOf(it)[1])} (~${cov} sq ft each) — ${+cm.qty||1} listed.`); } } }
   if(S.audio.assist) n.push("Assistive listening: confirm ADA receiver quantity for occupancy.");
+  // audio engineering rules
+  { const it=items(), has=k=>it.some(i=>i.key===k), a=S.audio, ceil=S.project.ceiling||"Unknown";
+    if(has("spk") && a.speakers==="Ceiling" && ceil==="Open / exposed") n.push("[M|Audio] Open ceiling with ceiling speakers — use pendant or surface-mount speakers instead (or confirm a hard lid / back-can mounting).");
+    if(a.mics.some(m=>m.type==="Ceiling array") && /Open|Hard/.test(ceil)) n.push(`[M|Audio] Ceiling mics in a ${ceil.toLowerCase()} ceiling — add the hanging or flush-mount kit, and confirm mounting height (most arrays are rated for ~6–10 ft above talkers).`);
+    if(has("spk") && a.speakers==="Ceiling" && ceilH()>14) n.push(`[M|Audio] ${ceilH()} ft ceiling — standard ceiling speakers lose intelligibility this high; consider pendants or a longer-throw ceiling model.`);
+    const wl=a.mics.filter(m=>/^Wireless/.test(m.type)).reduce((t,m)=>t+(+m.qty||1),0);
+    if(wl) n.push(`[${wl>4?"M":"L"}|Audio] ${wl} wireless mic channel${wl>1?"s":""} — coordinate frequencies on site${wl>4?"; over 4 channels add antenna distribution and remote antennas":""}.`);
+    if(has("dsp") && a.mics.reduce((t,m)=>t+(+m.qty||1),0)>1) n.push("[L|Audio] Multiple mics: use the DSP's automixer (gain sharing) so only active talkers are open.");
+    if(has("amp") && spkWiring()==="lowz") n.push(`[M|Audio] Low-impedance speakers: confirm the amp has ${lowzChannels()} channel${lowzChannels()>1?"s":""} rated at 4 Ω and keep 70 V taps out of this zone.`);
+    if(+a.zones>1 && !needsDSP()) n.push(`[H|Audio] ${a.zones} audio zones but no DSP — zones need a DSP (or a multi-channel amp with its own routing) to set levels per zone.`);
+    if(dispBehavior()==="wall") n.push("[H|Video] Video wall: specify the processor for the wall's tile count, resolution and bezel compensation — it's a placeholder line until chosen.");
+    if(has("proc") && ctlSimple()) n.push("[L|Control] Simple room — check whether the switcher's built-in control or a MediaLink-style keypad can replace the processor.");
+    if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
+  }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
   return n;
 }
+
+// ---------- Engineering review: assumptions, severity, design status ----------
+// Things the design is resting on that the user hasn't confirmed (ASSUMED / UNKNOWN)
+function assumptions(){ const a=[], p=S.project, it=items(), has=k=>it.some(i=>i.key===k);
+  if(behaviorAssumed()) a.push(["Video","Display behaviour not set — assumed every display shows the same content","Decides distribution amp vs switcher vs matrix"]);
+  if(!(+p.length&&+p.width)) a.push(["Room","Room length/width unknown","Speaker count, ceiling-mic coverage and camera zoom can't be checked"]);
+  if(!+p.seats) a.push(["Room","Seat count unknown","Mic, speaker and camera coverage and wireless-presentation sizing"]);
+  if(has("spk") && S.audio.speakers==="Ceiling" && !+p.height) a.push(["Audio","Ceiling height unknown — assumed ~9 ft","Speaker spacing and ceiling-mic pickup"]);
+  if(has("spk") && S.audio.speakerCount==="") a.push(["Audio",`Speaker count estimated (${spkCount()||"?"}) from room area`,"Amplifier power and DSP outputs"]);
+  if(has("spk") && (S.audio.spkWiring||"Auto")==="Auto") a.push(["Audio",`Speaker wiring assumed ${spkWiring()==="lowz"?"low-impedance (8 Ω)":"70 V"}`,"Amplifier type and power calculation"]);
+  S.sources.forEach(x=>{ if(x.loc!=="Equipment rack" && !x.dist && (!x.tx||x.tx==="Auto")) a.push(["Video",`${x.name}: distance to rack unknown — judged from locations (${srcNeedsExt(x)?"extended":"direct HDMI"})`,"Extenders at the source"]); });
+  if(S.infra.network==="Unknown") a.push(["Network","Network approach not confirmed with IT","VLANs, multicast, PoE and who supplies the switch"]);
+  if(has("proc") && !ctlCounted()) a.push(["Control","Devices to control not listed — processor sized for a basic room","Processor ports (RS-232, IR, relays)"]);
+  return a.map(([sub,text,impact])=>({sub,text,impact}));
+}
+// severity + subsystem for each check; a check can start with "[H|Video] " to set them directly
+const SEV_ORDER={CRITICAL:0,HIGH:1,MEDIUM:2,LOW:3};
+function classify(t){ const m=t.match(/^\[(C|H|M|L)\|([^\]]+)\] /); if(m) return {sev:{C:"CRITICAL",H:"HIGH",M:"MEDIUM",L:"LOW"}[m[1]],sub:m[2],text:t.slice(m[0].length)};
+  const sev=/undersized|is \d+×\d+ but the design needs|mismatch|isn't routed|has no sources routed|No displays|No sources|will hear echo|exceeds 330|rated to 330|but only \d+ PoE|channels but \d+ are needed/i.test(t)?"CRITICAL"
+    :/unknown|not confirmed|not listed|needs an audio feed|no cameras|no microphones|but no microphones|not set|unreliable past/i.test(t)?"HIGH"
+    :/confirm|license|feedback|needs|should|add /i.test(t)?"MEDIUM":"LOW";
+  const sub=/speaker|amp\b|amplif|DSP|AEC|mic|audio|Dante|AES67|AVB|Q-LAN|echo/i.test(t)?"Audio":/camera/i.test(t)?"Cameras":(/network|PoE|VLAN/i.test(t)||/\bIT\b/.test(t))?"Network":/processor|touch|keypad|control|RS-232|relay|IR\b/i.test(t)?"Control":"Video";
+  return {sev,sub,text:t}; }
+function review(){ const out=checks().map(classify);
+  assumptions().forEach(a=>out.push({sev:/behaviour|length\/width|Devices to control/.test(a.text)?"HIGH":"MEDIUM",sub:a.sub,text:`Assumed: ${esc(a.text)}. Affects: ${esc(a.impact)}.`,confirm:true}));
+  out.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]);
+  out.forEach((r,i)=>{ r.id="R-"+String(i+1).padStart(2,"0"); r.blocks=r.sev==="CRITICAL"; });
+  return out; }
+function designStatus(R){ R=R||review(); const c=R.filter(r=>r.sev==="CRITICAL").length, asm=R.filter(r=>r.confirm).length, open=R.filter(r=>r.sev==="HIGH"||r.sev==="MEDIUM").length;
+  if(c||asm) return {name:"Preliminary",why:c?`${c} critical issue${c>1?"s":""} must be fixed before the design passes technical checks.`:`${asm} assumption${asm>1?"s":""} still to confirm.`};
+  if(open) return {name:"In review",why:`Architecture set; ${open} technical detail${open>1?"s":""} still open.`};
+  return {name:"Technically validated",why:"All automatic checks pass. Site conditions, code compliance and installation still need professional review before construction."}; }
+const SEVCLR={CRITICAL:"#c0392b",HIGH:"#d35400",MEDIUM:"#b7950b",LOW:"#7f8c8d"};
+function reviewHTML(R){ R=R||review(); const st=designStatus(R);
+  const head=`<div class="note"><b>Design status: ${st.name}</b> — ${esc(st.why)}</div>`;
+  if(!R.length) return head;
+  return head+R.map(r=>`<div class="note warn rvitem"><span class="sev" style="background:${SEVCLR[r.sev]}">${r.sev}</span> <span class="q">${r.id} · ${esc(r.sub)}${r.confirm?" · needs your confirmation":""}${r.blocks?" · blocks validation":""}</span><div>${r.text}</div></div>`).join(""); }
 function aecOn(){ const v=S.audio.aec||"auto"; return v==="Required" || (v==="auto" && !!S.conf.farEnd); }
 // 1 AEC channel per discrete mic; arrays counted as 1 per unit (automixed output)
 function aecChannels(){ return S.audio.mics.reduce((n,m)=>n+(+m.qty||1),0); }
@@ -1123,8 +1221,10 @@ function items(){
     if(core.startsWith("AV switcher")) add("core","Video","AV switcher","av_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
     if(core.startsWith("AV bridge")) add("core","Video","AV bridge (switching + capture)","av_bridge",1,`${bridgeInputs()} in (sources + cameras) / ${S.displays.length} out + USB / stream`);
     if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
+    if(core.startsWith("Distribution")) add("core","Video","Distribution amplifier","da",1,`1 in / ${S.displays.length} out — every display shows the same picture`);
     if(core.startsWith("Matrix")) add("core","Video","Matrix switcher","matrix",1,core.replace("Matrix switcher ",""));
-    if(L.some(i=>i.key==="core") && daActive()) add("da","Video","Distribution amplifier","da",1,`switcher out → ${daDisplays()} displays (all show the same image)`);
+    if(L.some(i=>i.key==="core"&&i.catKey!=="da") && daActive()) add("da","Video","Distribution amplifier","da",dispBehavior()==="groups"?dispGroups():1,dispBehavior()==="groups"?`one per display group, each feeding ~${daDisplays()} displays`:`switcher out → ${daDisplays()} displays (all show the same image)`);
+    if(dispBehavior()==="wall") add("vwp","Video","Video wall processor","custom",1,"one image across the displays — size to the wall's tile count and resolution");
     const hb=hdbtPlan(core,L);
     if(hb.tx) add("hdtx","Video","HDBaseT transmitter","hdbt_tx",hb.tx,hb.txNote);
     if(hb.rx) add("hdrx","Video","HDBaseT receiver","hdbt_rx",hb.rx,"at displays; HDMI to display");
@@ -1145,9 +1245,9 @@ function items(){
   if(dsp==="Open-architecture DSP") add("dsp","Audio","DSP"+(aecOn()?" with AEC":""),"dsp_open",1,aecNote);
   else if(dsp==="Small fixed DSP") add("dsp","Audio","DSP"+(aecOn()?" with AEC":""),"dsp_small",1,aecNote);
   const mmap={"Ceiling array":"mic_ceiling","Table boundary":"mic_table","Gooseneck":"mic_goose","Wireless handheld":"mic_wireless","Wireless lav":"mic_wireless","Wireless headset":"mic_wireless"};
-  a.mics.forEach((m,i)=>m.type==="Custom audio device"?add("mic"+i,"Audio",(m.name||"Custom audio device")+(m.conn?" ("+m.conn+")":""),"custom",+m.qty||1,m.ret?"two-way: send + receive audio":""):add("mic"+i,"Audio","Mic — "+m.type,mmap[m.type],+m.qty||1));
-  const spkMap={"Ceiling":"spk_ceiling","Wall-mount":"spk_wall","Line array / PA":"spk_line"};
-  const nSpk=+a.speakerCount || (S.project.length&&S.project.width?Math.max(2,Math.ceil(S.project.length*S.project.width/150)):0);
+  a.mics.forEach((m,i)=>m.type==="Custom audio device"?add("mic"+i,"Audio",(m.name||"Custom audio device")+(m.conn?" ("+m.conn+")":""),"custom",+m.qty||1,m.ret?"two-way: send + receive audio":""):add("mic"+i,"Audio","Mic — "+m.type,mmap[m.type],+m.qty||1,/^Wireless/.test(m.type)?`${+m.qty||1} channel${(+m.qty||1)>1?"s":""} — receivers: ${Math.ceil((+m.qty||1)/4)} quad or ${+m.qty||1} single, frequency coordination on site`:""));
+  const spkMap={"Ceiling":"spk_ceiling","Pendant":"spk_wall","Wall-mount":"spk_wall","Line array / PA":"spk_line"};
+  const nSpk=spkCount();
   if(spkMap[a.speakers]){
     add("spk","Audio",a.speakers+" speakers",spkMap[a.speakers],nSpk||"TBD",a.speakerCount?"":"estimated from room size");
     const amp=ampSize(nSpk), pm=pickOf({key:"amp",catKey:"amp"})[1], aw=AMPW[pm], need=ampNeedW();
@@ -1167,7 +1267,8 @@ function items(){
   const t=S.control.type;
   if(t==="Touch panel") add("tp","Control","Touch panel","touch",+S.control.panels||1);
   if(t==="Button keypad") add("kp","Control","Keypad","keypad",+S.control.panels||1);
-  if(["Touch panel","Button keypad","Mobile / web UI"].includes(t)) add("proc","Control","Control processor","processor",1);
+  if(["Touch panel","Button keypad","Mobile / web UI"].includes(t)||ctlModes()&&t!=="None"&&t!=="Auto-switching only"){ const cn=ctlNeeds(), parts=[cn.com&&cn.com+" RS-232",cn.ir&&cn.ir+" IR",cn.relay&&cn.relay+" relay",cn.io&&cn.io+" I/O"].filter(Boolean);
+    add("proc","Control","Control processor","processor",1,(parts.length?"drives "+parts.join(", "):"IP control of AV gear")+(ctlModes()?" · combine/separate room modes":"")+(c2fn().length?" · "+c2fn().join(", "):"")); }
   if(S.control.scheduler) add("sched","Control","Scheduling panel","scheduler",1);
   if(S.control.occupancy) add("occ","Control","Occupancy sensor","occupancy",1);
   if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
@@ -1187,10 +1288,13 @@ function srcNeedsExt(s){
   return !(near[r]||[]).includes(s.loc);
 }
 // Distribution amp after the switcher: forced on, or automatic when the chosen switcher has fewer outputs than displays
-function daDisplays(){ return S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; }
+function daDisplays(){ const n=S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; return dispBehavior()==="groups"?Math.ceil(n/dispGroups()):n; }
 function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; if(m==="on") return true;
+  const b=dispBehavior(); if(b==="indep"||b==="switch"||b==="wall") return false; if(b==="groups") return S.displays.length>dispGroups();
   if(blindC("core")) return false; const p=S.picks.core===CUSTOM?pickOf({key:"core",catKey:"pres_sw",role:"Switcher"})[1]:S.picks.core?S.picks.core:null;
-  if(!p){ const rc=recommendCore().name, ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("AV bridge")?"av_bridge":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
+  if(!p){ const rc=recommendCore().name; if(rc.startsWith("Distribution")) return false;
+    if((b==="same"||b==="single") && daDisplays()>2 && !rc.startsWith("Matrix") && !rc.startsWith("AV over")) return true; // mirrored to 3+ displays: small switcher + DA, not a big matrix
+    const ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("AV bridge")?"av_bridge":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
     const nS=S.sources.length, nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
     return sized.length>0 && !sized.some(q=>IO[q[1]][0]>=nS && IO[q[1]][1]>=nD) && sized.some(q=>IO[q[1]][0]>=nS); }
   const mdl=IO[p]?p:Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
@@ -1208,13 +1312,26 @@ function hdbtPlan(core,L){
   return {per, tx:per.filter(p=>p.tx).length, rx:per.filter(p=>p.rx).length, swTx,
     txNote: "at the rack; HDMI from the switcher"};
 }
-function spkCount(){ return +S.audio.speakerCount || (S.project.length&&S.project.width?Math.max(2,Math.ceil(S.project.length*S.project.width/150)):0); }
-function ampNeedW(){ const n=spkCount(), tap=S.audio.speakers==="Line array / PA"?60:15; return Math.ceil(n*tap*1.25); }
+// Ceiling speakers: edge-to-edge spacing ≈ 2 × (ceiling height − 4 ft seated ear height), for ~90° coverage
+function ceilH(){ return +S.project.height||9; }
+function spkSpacing(){ return Math.max(6,2*(ceilH()-4)); }
+function spkEstimate(){ const L=+S.project.length, W=+S.project.width; if(!(L&&W)) return 0; const t=S.audio.speakers;
+  if(t==="Ceiling"){ const sp=spkSpacing(); return Math.max(2,Math.ceil(L/sp)*Math.ceil(W/sp)); }
+  if(t==="Line array / PA") return 2;
+  return Math.max(2,2*Math.ceil(L/30)); } // wall/pendant pairs every ~30 ft of depth
+function spkCount(){ return +S.audio.speakerCount || spkEstimate(); }
+// 70 V distributed vs low-impedance — never mixed in one calculation
+function spkWiring(){ const w=S.audio.spkWiring||"Auto"; if(w==="70 V") return "70v"; if(w.startsWith("Low")) return "lowz";
+  if(S.audio.speakers==="Line array / PA") return "lowz"; if(S.audio.speakers==="Ceiling") return "70v"; return spkCount()&&spkCount()<=4?"lowz":"70v"; }
+function lowzChannels(){ return Math.max(S.audio.zones>1?+S.audio.zones:1,Math.ceil(spkCount()/2)); } // two 8 Ω speakers per channel = 4 Ω
+function ampNeedW(){ const n=spkCount(); if(spkWiring()==="lowz"){ const per=S.audio.speakers==="Line array / PA"?250:50; return Math.ceil(n*per*1.25); } const tap=S.audio.speakers==="Line array / PA"?60:15; return Math.ceil(n*tap*1.25); }
 function ampSize(n){
   if(!n) return {qty:1,note:"size once speaker count is known"};
-  const tap=S.audio.speakers==="Line array / PA"?60:15, need=Math.ceil(n*tap*1.25);
-  if(n<=4 && S.audio.speakers!=="Line array / PA") return {qty:1,note:`${n} spkrs — low-Z possible; or 70 V @ ${tap} W taps ≈ ${need} W`};
-  return {qty:Math.max(1,Math.ceil(need/300)),note:`70 V: ${n} × ${tap} W taps × 1.25 headroom ≈ ${need} W`};
+  const need=ampNeedW();
+  if(spkWiring()==="lowz"){ const per=S.audio.speakers==="Line array / PA"?250:50, ch=lowzChannels();
+    return {qty:1,note:`Low-Z: ${n} × 8 Ω speakers, 2 per channel → ${ch} channel${ch>1?"s":""} at 4 Ω, ~${per} W each × 1.25 ≈ ${need} W`}; }
+  const tap=S.audio.speakers==="Line array / PA"?60:15;
+  return {qty:Math.max(1,Math.ceil(need/300)),note:`70 V: ${n} × ${tap} W taps × 1.25 headroom ≈ ${need} W${+S.audio.zones>1?` · ${S.audio.zones} zones = ${S.audio.zones} amp channels`:""}`};
 }
 // Room scale: s = huddle/small, m = conference/classroom, l = auditorium/campus/large
 function roomScale(){
@@ -1238,7 +1355,7 @@ function fits(it,p){
   if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
     if(h && h!==m && protos(h)){ const a=protos(m), b=protos(h), sh=n=>(a.has(n)||(n==="Dante"&&a.has("Dante*")))&&(b.has(n)||(n==="Dante"&&b.has("Dante*")));
       if(!["Dante","Q-LAN","AES67","AVB / Milan"].some(sh)) return false; } } // can't talk to this room's DSP
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m], nIn=it.catKey==="av_bridge"?bridgeInputs():S.sources.length; return i>=nIn && o>=(S.routing.da==="on"?1:S.displays.length) || (i>=nIn && daActive()); }
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m], nIn=it.catKey==="av_bridge"?bridgeInputs():S.sources.length; return i>=nIn && o>=(S.routing.da==="on"?1:needOuts()) || (i>=nIn && daActive()); }
   if(it.key==="da" && IO[m]) return IO[m][0]===1 && IO[m][1]>=daDisplays();
   if(it.key==="core") return null;
   if(it.key==="dsp"){ const c=AEC_CAP[m], sf=specFit(it,m);
@@ -1253,7 +1370,7 @@ function fits(it,p){
 // How much spare capacity a fitting entry carries (0 = exact). null when unknown.
 function slack(it,p){
   const m=p[1];
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():S.sources.length); return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:S.displays.length))*1.5; } // one spare input is ideal
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():S.sources.length); return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:needOuts()))*1.5; } // one spare input is ideal
   if(it.key==="da" && IO[m]) return IO[m][1]-daDisplays();
   if(it.key==="dsp"){ const sf=specFit(it,m), ae=aecOn()&&typeof AEC_CAP[m]==="number"?AEC_CAP[m]-aecChannels():null;
     if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&AEC_CAP[m]==="sw") return null; }
@@ -1263,7 +1380,7 @@ function slack(it,p){
 }
 // Oversized = well past what's needed, beyond a sensible spare margin
 function oversized(it,p){ const x=slack(it,p); if(x==null||fits(it,p)!==true) return false;
-  if(it.key==="core"){ const [i,o]=IO[p[1]]; return i>Math.max(S.sources.length*2,S.sources.length+3) || o>Math.max(S.displays.length*2,S.displays.length+2); }
+  if(it.key==="core"){ const [i,o]=IO[p[1]]; return i>Math.max(S.sources.length*2,S.sources.length+3) || o>Math.max(needOuts()*2,needOuts()+2); }
   if(it.key==="dsp") return x>Math.max(aecChannels(),4);
   if(it.key==="amp"){ const n=ampNeedW(); return n>0 && AMPW[p[1]]>Math.max(n*3,n+300); }
   const sp=SPEC[p[1]], nd=needs(it); return !!sp && Object.keys(nd).some(k=>k in sp && nd[k][0]>0 && sp[k]>=nd[k][0]*2.5 && sp[k]-nd[k][0]>4); }
@@ -1274,7 +1391,7 @@ function pickWhy(it,p){
   if(it.key==="core" && IO[p[1]]) bits.push(`${S.sources.length} source${S.sources.length==1?"":"s"} + spare → ${IO[p[1]].join("×")}`);
   if(it.key==="amp" && AMPW[p[1]]) bits.push(`~${ampNeedW()} W load → ${AMPW[p[1]]} W`);
   if(it.key==="dsp" && aecOn() && typeof AEC_CAP[p[1]]==="number") bits.push(`${aecChannels()} AEC ch → ${AEC_CAP[p[1]]}`);
-  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs"}[k]||""}`); });
+  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs",com:" COM",ir:" IR",relay:" relays",io:" I/O"}[k]||""}`); });
   return bits.length?(fits(it,p)===false?"⚠ Largest listed, still short: ":"Sized for: ")+bits.join(" · "):""; }
 function fitTag(it,p){ const net=S.audio.net&&!["auto","Analog only"].includes(S.audio.net)&&AUDIO_NET[p[1]]&&!netOk(p[1],S.audio.net);
   if(net) return " — no "+S.audio.net; const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
@@ -1291,7 +1408,7 @@ const CFIELDS={av_sw:SW_F,pres_sw:SW_F,matrix:SW_F,da:[["out","Outputs","n"]],
   mic_ceiling:[["cov","Coverage per unit (sq ft)","n"],["net","Network audio","s",NETO]],mic_table:[["net","Network audio","s",NETO]],
   cam_ptz:[["zoom","Optical zoom (×)","n"],["hdbt","HDBaseT output","b"]],cam_bar:[["len","Max room depth (ft)","n"]],cam_intel:[["zoom","Optical zoom (×)","n"]],
   wireless:[["seats","Max seats","n"]],av_bridge:[["vin","Video inputs","n"],["net","Network audio","s",NETO]],usb_bridge:[["net","Network audio","s",NETO]],
-  processor:[["com","RS-232 ports","n"],["ir","IR ports","n"],["relay","Relays","n"]]};
+  processor:[["com","RS-232 ports","n"],["ir","IR ports","n"],["relay","Relays","n"],["io","Digital I/O","n"]]};
 const NETCODE={"Dante":"D","Dante + AES67":"DA","Q-LAN":"Q","AVB / Milan":"V"};
 function customSpec(it){ const c=(S.custom||{})[it.key]; return c&&c.spec&&Object.values(c.spec).some(v=>v!==""&&v!=null&&v!==false)?c.spec:null; }
 // a custom line we know nothing about: skip capacity logic for it
@@ -1304,7 +1421,7 @@ function registerCustom(it,m){ const sp=customSpec(it); if(!sp) return; const n=
   if(n("in")!=null||n("out")!=null) IO[m]=[n("in")??(it.catKey==="da"?1:0),n("out")??1];
   ["hdbt"].forEach(()=>{ sp.hdbt?(HDBT_OUT.add(m)):HDBT_OUT.delete(m); }); sp.aout===true?AUDIO_OUT.add(m):AUDIO_OUT.delete(m);
   delete NETPORT[m]; if(sp.lan) NETPORT[m]="LAN"; if(n("w")!=null) AMPW[m]=n("w"); if(n("aec")!=null) AEC_CAP[m]=n("aec");
-  const so={}; ["ain","aout","cov","len","zoom","seats","vin","ports"].forEach(k=>{ if(typeof sp[k]!=="boolean" && n(k)!=null) so[k]=n(k); }); if(Object.keys(so).length) SPEC[m]=so;
+  const so={}; ["ain","aout","cov","len","zoom","seats","vin","ports","com","ir","relay","io"].forEach(k=>{ if(typeof sp[k]!=="boolean" && n(k)!=null) so[k]=n(k); }); if(Object.keys(so).length) SPEC[m]=so;
   if(sp.net){ AUDIO_NET[m]=NETCODE[sp.net]; NETPORT[m]="PoE · "+(sp.net==="Q-LAN"?"Q-LAN":sp.net==="AVB / Milan"?"AVB":"Dante"); } else delete AUDIO_NET[m]; }
 function pickOf(it){
   if(it.extra) return [it.extra.brand||"",it.extra.model||"",it.extra.desc||"","*"];
@@ -1559,7 +1676,7 @@ function diagram(){
   let coreId=null;
   if(!direct){
     const ck=avoip?"netsw":"core";
-    const title=avoip?"AV network switch":core.startsWith("Matrix")?"Matrix switcher":core.startsWith("AV switcher")?"AV switcher":core.startsWith("AV bridge")?"AV bridge":"Presentation switcher";
+    const title=avoip?"AV network switch":core.startsWith("Matrix")?"Matrix switcher":core.startsWith("AV switcher")?"AV switcher":core.startsWith("AV bridge")?"AV bridge":core.startsWith("Distribution")?"Distribution amp":"Presentation switcher";
     coreId=node("core",2,rowY(0),title,model(ck)||core,"core",Math.max(rowY(rows-1)+bh-rowY(0),bh*2.4));
   }
   const srcEnd={};
@@ -2162,12 +2279,12 @@ async function buildPDFBlob(){
     y+=rh; x.strokeStyle="#e3e7eb"; x.lineWidth=2; x.beginPath(); x.moveTo(PM,y-6); x.lineTo(PW-PM,y-6); x.stroke();
   });
   // Open items
-  const flags=checks().map(t=>t.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"'));
+  const RV=review(), ST=designStatus(RV); const flags=["Design status: "+ST.name+" — "+ST.why,...RV.map(r=>`${r.id} [${r.sev}] ${r.sub}: ${r.text.replace(/<[^>]+>/g,"")}`)].map(t=>t.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"'));
   if(flags.length){
-    if(y+160>PH-PM){ x=newPage(); y=head(x,"OPEN ITEMS"); } else { y+=40; }
-    x.fillStyle="#0f1419"; x.font=`700 34px ${FONT}`; x.fillText("Open items",PM,y); y+=56;
+    if(y+160>PH-PM){ x=newPage(); y=head(x,"REVIEW NOTES"); } else { y+=40; }
+    x.fillStyle="#0f1419"; x.font=`700 34px ${FONT}`; x.fillText("Review notes",PM,y); y+=56;
     x.font=`26px ${FONT}`;
-    flags.forEach(f=>{ const ls=wrapText(x,f,PW-2*PM-40); if(y+ls.length*34>PH-PM-40){ x=newPage(); y=head(x,"OPEN ITEMS (cont.)"); x.font=`26px ${FONT}`; }
+    flags.forEach(f=>{ const ls=wrapText(x,f,PW-2*PM-40); if(y+ls.length*34>PH-PM-40){ x=newPage(); y=head(x,"REVIEW NOTES (cont.)"); x.font=`26px ${FONT}`; }
       x.fillStyle="#ffb454"; x.fillRect(PM,y+4,8,ls.length*34-8); x.fillStyle="#222"; ls.forEach((l,j)=>x.fillText(l,PM+30,y+j*34)); y+=ls.length*34+14; });
   }
   // Footers
@@ -2219,7 +2336,7 @@ async function savePDF(btn,kind="pdf"){
 function importJSON(e){ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ P=wrap(JSON.parse(t)); S=P.rooms[P.cur].state; save(); step=0; render(); }catch(err){ document.getElementById("view").insertAdjacentHTML("afterbegin",'<div class="note warn">Could not read that file.</div>'); } }); }
 function resetAll(){ if(confirm("Start a new design? Unsaved work will be cleared (export first if you want it).")){ P=wrap(null); S=P.rooms[0].state; save(); step=0; render(); } }
 applyCatalog(); render(); showResumeBar();
-{ const q=new URLSearchParams(location.search).get("catalog"); if(q){ history.replaceState(null,"",location.pathname); openCatalog(q==="import"?"Choose a price list (.xlsx or .csv) to import.":""); if(q==="import") setTimeout(()=>{ try{ document.getElementById("plimp").click(); }catch(e){} },300); } }
+if(typeof location!=="undefined"&&location.search){ const q=new URLSearchParams(location.search).get("catalog"); if(q){ history.replaceState(null,"",location.pathname); openCatalog(q==="import"?"Choose a price list (.xlsx or .csv) to import.":""); if(q==="import") setTimeout(()=>{ try{ document.getElementById("plimp").click(); }catch(e){} },300); } }
 </script>
 </body>
 </html>
