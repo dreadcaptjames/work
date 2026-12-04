@@ -150,8 +150,14 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
 .rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform label{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);flex:1 1 9rem;gap:.15rem}.rlform select,.rlform input{width:100%}.rlform button{align-self:flex-end}
 .resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
+.catdlg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:1rem}.catdlg[hidden]{display:none}
+.catdlg .box{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
+.catdlg table{width:100%;border-collapse:collapse;font-size:.85rem}.catdlg td,.catdlg th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid var(--line)}.catdlg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
+.catdlg details{font-size:.8rem;color:var(--mute)}
 </style>
 <script src="themes.js"></script>
+<script src="catalog-import.js"></script>
+<script src="catalog/catalog-data.js"></script>
 </head>
 <body>
 <header>
@@ -161,8 +167,10 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
     <button class="themebtn" onclick="toggleThemes(event)" title="Theme" aria-label="Theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7" r="1.2" fill="currentColor"/><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor"/></svg></button>
     <button onclick="exportJSON()" title="Export project">⤓<span class="lbl"> Export</span></button>
     <button onclick="document.getElementById('imp').click()" title="Import project">⤒<span class="lbl"> Import</span></button>
+    <button onclick="openCatalog()" title="Product catalogs and price lists">☰<span class="lbl"> Catalog</span></button>
     <button onclick="resetAll()" title="New design">＋<span class="lbl"> New</span></button>
     <input type="file" id="imp" accept=".json" hidden onchange="importJSON(event)">
+    <input type="file" id="plimp" accept=".xlsx,.xls,.csv" hidden onchange="importPriceList(event)">
   </div>
 </header>
 <main>
@@ -171,6 +179,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   <div class="stepper"><div class="meta" id="meta"></div><div class="bar"><i id="barfill"></i></div><div class="steps" id="steps"></div></div>
   <div id="view"></div>
 </main>
+<div id="catdlg" class="catdlg noprint" hidden></div>
 <div class="navbar noprint"><div class="in" id="navbar"></div></div>
 
 <script>
@@ -682,6 +691,43 @@ const HDBT_OUT = new Set(["DTP3 CrossPoint 42","HD-PS622","HD-PS402","IN1608 xi"
 // Display families with a built-in HDBaseT input (they are the receiver).
 const HDBT_IN = new Set(["Pro L series laser","PT-RZ series"]);
 const NET_SRC = {"Room PC":"LAN","Wireless presentation":"LAN","Media player":"LAN","Digital signage player":"LAN","Cable / IPTV":"LAN · IPTV"};
+
+// ---------- Manufacturer price lists ----------
+// Bundled lists (catalog/catalog-data.js) and lists imported in the app (stored in this browser) are merged into CAT.
+// A brand with a list is treated as authoritative: curated lines for that brand that aren't on it are hidden as likely discontinued.
+const CAT0=JSON.parse(JSON.stringify(CAT)), BASE_TABLES={IO:{...IO},AMPW:{...AMPW},SPEC:{...SPEC},AUDIO_NET:{...AUDIO_NET},NETPORT:{...NETPORT},AEC_CAP:{...AEC_CAP},HDBT_OUT:new Set(HDBT_OUT),AUDIO_OUT:new Set(AUDIO_OUT)};
+let CATALOG_INFO={};
+const normM=m=>String(m||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+function catalogLists(){ const lists={...(window.BUNDLED_CATALOG||{})}; try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); Object.assign(lists,u); }catch(e){} return lists; }
+function applyCatalog(){
+  Object.keys(CAT).forEach(k=>delete CAT[k]); Object.entries(CAT0).forEach(([k,v])=>CAT[k]=v.map(r=>r.slice()));
+  [[IO,"IO"],[AMPW,"AMPW"],[SPEC,"SPEC"],[AUDIO_NET,"AUDIO_NET"],[NETPORT,"NETPORT"],[AEC_CAP,"AEC_CAP"]].forEach(([t,n])=>{ Object.keys(t).forEach(k=>delete t[k]); Object.assign(t,BASE_TABLES[n]); });
+  HDBT_OUT.clear(); BASE_TABLES.HDBT_OUT.forEach(x=>HDBT_OUT.add(x)); AUDIO_OUT.clear(); BASE_TABLES.AUDIO_OUT.forEach(x=>AUDIO_OUT.add(x));
+  CATALOG_INFO={};
+  Object.entries(catalogLists()).forEach(([brand,L])=>{ const prods=L.products||[]; if(!prods.length) return;
+    const have=new Set(), base=s=>window.CatalogImport?CatalogImport.baseModel(s):s, names=(L.all||prods.map(p=>p.m)); names.forEach(n=>{ have.add(normM(n)); have.add(normM(base(n))); });
+    const fam=m=>{ const u=String(m).toUpperCase(); return names.some(n=>{ const N=String(n).toUpperCase(); return N.startsWith(u+" ")||N.startsWith(u+"-"); }); };
+    const hidden=[], added=[]; const bl=brand.toLowerCase();
+    Object.entries(CAT).forEach(([k,rows])=>{ CAT[k]=rows.filter(r=>{ if(r[0].toLowerCase()!==bl) return true; const last=String(r[1]).split(" ").pop(); const ok=have.has(normM(r[1]))||have.has(normM(base(r[1])))||fam(r[1])||(/^[A-Z0-9-]{4,}$/.test(last)&&have.has(normM(last))); if(!ok) hidden.push(r[1]); return ok; }); });
+    const inCat=new Set(); Object.values(CAT).forEach(rows=>rows.forEach(r=>{ if(r[0].toLowerCase()===bl){ inCat.add(normM(r[1])); inCat.add(normM(base(r[1]))); } }));
+    prods.forEach(p=>{ const sp=p.spec||{};
+      p.cats.forEach(k=>{ if(!CAT[k]) return; if(inCat.has(normM(p.m))) return; CAT[k].push([p.b,p.m,p.d,p.eco||"*",p.tiers||"sml"]); });
+      if(inCat.has(normM(p.m))) return; added.push(p.m); const m=p.m, c=p.cats[0];
+      if(sp.in!=null&&sp.out!=null&&!IO[m]) IO[m]=[sp.in,sp.out];
+      if(sp.hdbt&&["pres_sw","matrix","av_sw"].includes(c)) HDBT_OUT.add(m);
+      if(sp.aout===true) AUDIO_OUT.add(m);
+      if(sp.w&&!AMPW[m]) AMPW[m]=sp.w;
+      if(c.startsWith("dsp")&&sp.ain!=null&&!SPEC[m]) SPEC[m]={ain:sp.ain,aout:sp.aout};
+      if(sp.aec&&!AEC_CAP[m]) AEC_CAP[m]=sp.aec;
+      if(sp.zoom&&!SPEC[m]) SPEC[m]={zoom:sp.zoom};
+      if(sp.ports&&!SPEC[m]) SPEC[m]={ports:sp.ports};
+      if(sp.net==="Dante"&&!AUDIO_NET[m]){ AUDIO_NET[m]="D"; NETPORT[m]=NETPORT[m]||(c==="amp"?"Dante · LAN":"Dante · LAN"); }
+      if(["pres_sw","matrix"].includes(c)&&!NETPORT[m]) NETPORT[m]="LAN";
+    });
+    CATALOG_INFO[brand]={count:prods.length,date:L.date||"",source:L.source||"",hidden,added:added.length};
+  });
+  if(typeof _hubKey!=="undefined") _hubKey=null;
+}
 const ECOS = {auto:"Best fit",crestron:"Crestron",extron:"Extron",qsys:"Q-SYS",atlona:"Atlona"};
 
 const blank = () => ({
@@ -1313,6 +1359,34 @@ function bom(){
   <div class="noprint" style="margin-top:.5rem;display:flex;gap:.4rem;flex-wrap:wrap"><button onclick="exportCSV()">Download BOM (CSV)</button>${P.rooms.length>1?`<button onclick="exportCSVAll()">All rooms BOM (CSV)</button>`:""}</div>
   <p class="q" style="font-size:.78rem">Models are starting points — confirm current part numbers, compatibility and lead times with your distributor.</p>`;
 }
+
+// ---------- Catalog dialog / price-list import ----------
+function openCatalog(msg){ const el=document.getElementById("catdlg"), u=(()=>{ try{ return JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); }catch(e){ return {}; } })();
+  const rows=Object.entries(CATALOG_INFO).map(([b,i])=>`<tr><td><b>${esc(b)}</b></td><td>${i.count}</td><td>${esc(i.date||"")}</td><td>${u[b]?"Imported here":"Bundled"}</td><td>${u[b]?`<button onclick="removeList('${esc(b)}')">Remove</button>`:""}</td></tr>
+    ${i.hidden.length?`<tr><td colspan="5"><details><summary>${i.hidden.length} older ${esc(b)} model${i.hidden.length>1?"s":""} hidden (not on the list)</summary>${i.hidden.map(esc).join(", ")}</details></td></tr>`:""}`).join("");
+  el.innerHTML=`<div class="box" role="dialog" aria-label="Product catalogs"><h3 style="margin-top:0">Product catalogs</h3>
+    <p class="q">Each brand's price list is treated as its current product line. The app reads model numbers, descriptions and capacities (inputs × outputs, watts, ports, zoom, Dante, HDBaseT) and sizes picks from them. Prices are ignored.</p>
+    ${msg?`<p style="padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px;background:var(--card2)">${msg}</p>`:""}
+    <table><tr><th>Brand</th><th>Products</th><th>List date</th><th>Source</th><th></th></tr>${rows||`<tr><td colspan="5">No price lists loaded.</td></tr>`}</table>
+    <div class="row"><button onclick="document.getElementById('plimp').click()">⤒ Import price list (.xlsx / .csv)</button><button onclick="document.getElementById('catdlg').hidden=true">Close</button></div>
+    <p class="q" style="font-size:.78rem">An imported list replaces that brand's list in this browser only. To share it with everyone, send the file to whoever maintains the app so it can be bundled.</p></div>`;
+  el.hidden=false; el.onclick=e=>{ if(e.target===el) el.hidden=true; }; }
+function loadSheetJS(){ return window.XLSX?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>bad(new Error("Couldn't load the spreadsheet reader (offline?)")); document.head.appendChild(s); }); }
+function guessBrand(name,sheets){ const t=(name+" "+JSON.stringify(sheets.map(s=>s.rows.slice(0,40)))).toLowerCase();
+  for(const b of ["Crestron","Extron","Kramer","Atlona","Biamp","Shure","QSC","Q-SYS","Vaddio","Legrand","Sennheiser","Audio-Technica","Netgear","Barco","Poly","Logitech","Yealink","Lightware","Visionary"]) if(t.includes(b.toLowerCase())) return b; return ""; }
+async function importPriceList(e){ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{ await loadSheetJS(); const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+    const sheets=wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:""})}));
+    let brand=guessBrand(f.name,sheets); brand=prompt("Which brand is this price list for?",brand||"")||""; brand=brand.trim(); if(!brand) return;
+    const r=CatalogImport.importWorkbook(sheets,brand); if(r.error){ openCatalog("⚠ "+esc(r.error)); return; }
+    if(r.products.length<5){ openCatalog(`⚠ Only ${r.products.length} usable products were found in ${esc(f.name)} — nothing was changed.`); return; }
+    const u=(()=>{ try{ return JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); }catch(x){ return {}; } })();
+    u[brand]={date:new Date().toISOString().slice(0,10),source:f.name,all:r.all,products:r.products.map(p=>({...p,b:brand}))};
+    try{ localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(x){ openCatalog("⚠ This browser's storage is full; the list couldn't be saved."); return; }
+    applyCatalog(); render(); const by={}; r.products.forEach(p=>by[p.cats[0]]=(by[p.cats[0]]||0)+1);
+    openCatalog(`✓ ${esc(brand)}: ${r.products.length} products read from ${r.total} rows (${r.skipped} accessories, cables, parts and software skipped).`); }
+  catch(x){ openCatalog("⚠ "+esc(x.message||String(x))); } }
+function removeList(b){ try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); delete u[b]; localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(e){} applyCatalog(); render(); openCatalog(`Removed the imported ${esc(b)} list${window.BUNDLED_CATALOG&&BUNDLED_CATALOG[b]?" — the bundled list is back in use":""}.`); }
 function exportCSV(){ diagram(); // refresh port numbering
   const q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
   const lines=[["Category","Role","Brand","Model","Description","Qty","Notes"].map(q).join(",")];
@@ -2101,7 +2175,7 @@ async function savePDF(btn,kind="pdf"){
 }
 function importJSON(e){ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ P=wrap(JSON.parse(t)); S=P.rooms[P.cur].state; save(); step=0; render(); }catch(err){ document.getElementById("view").insertAdjacentHTML("afterbegin",'<div class="note warn">Could not read that file.</div>'); } }); }
 function resetAll(){ if(confirm("Start a new design? Unsaved work will be cleared (export first if you want it).")){ P=wrap(null); S=P.rooms[0].state; save(); step=0; render(); } }
-render(); showResumeBar();
+applyCatalog(); render(); showResumeBar();
 </script>
 </body>
 </html>
