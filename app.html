@@ -978,7 +978,8 @@ Audio(){
   ${chk("Program audio (play source audio in the room)","audio.program",a.program)}
   ${chk("Speech reinforcement (amplify presenters)","audio.speech",a.speech)}
   ${chk("Assistive listening required","audio.assist",a.assist)}
-  <div class="grid">${sel("Speaker type","audio.speakers",[...(hasBar()||a.speakers==="Video bar speakers"?["Video bar speakers"]:[]),"Ceiling","Pendant","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers,true)}
+  <div class="grid">${sel("Speaker type","audio.speakers",[...(hasBar()||a.speakers==="Video bar speakers"?["Video bar speakers"]:[]),"Ceiling","Pendant","Wall-mount","Soundbar","Display speakers only","Line array / PA","None"],a.speakers,true)}
+  ${spkMap0[a.speakers]?sel("Amplifier","audio.amp",["Auto","None (powered speakers)"],a.amp||"Auto",true):""}
   ${sel("Speaker wiring","audio.spkWiring",["Auto","70 V","Low-Z (8 Ω)"],a.spkWiring||"Auto",true)}
   ${field("Audio zones","audio.zones",a.zones||1,"number",'data-rc="1"')}
   ${field("Speaker qty","audio.speakerCount",a.speakerCount,"number")}
@@ -1238,6 +1239,7 @@ function checks(){
       n.push(`[L|Audio] Shure kit${nk>1?"s":""} (${[...new Set(k)].join(", ")}): the mic's IntelliMix does echo cancelling and automixing, and the ANIUSB-MATRIX gives USB to the room PC/laptop — no separate DSP.`);
       if(nk>1) n.push(`[M|Audio] ${nk} kits means ${nk} separate USB audio devices — the PC can only use one. For more than one mic, use one ANIUSB-MATRIX (or a P300) with plain MXA mics instead of multiple kits.`);
       if(k.includes("MXA902W-S-USB") && ["Ceiling","Pendant","Wall-mount"].includes(a.speakers) && a._spkSet) n.push("[M|Audio] The MXA902 has a built-in loudspeaker — you may not need separate speakers; if you keep them, mute the MXA902's speaker."); } }
+    if(spkMap0[a.speakers] && a.amp==="None (powered speakers)") n.push(`[L|Audio] No amplifier: the ${a.speakers.toLowerCase()} speakers must be powered (self-amplified) — confirm the model and a line-level feed to them.`);
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1313,7 +1315,7 @@ function needsDSP(){
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
   if(hasBar() && !a.mics.length) return null;
   if(mxa902Speaker() && kitMics()) return null; // the bar's own processing; room speakers (if any) run from its audio out to the amp
-  if(a.program && (+a.speakerCount>0 || !["Display speakers only","Video bar speakers"].includes(a.speakers))) return "Small fixed DSP";
+  if(a.program && (+a.speakerCount>0 || !["Display speakers only","Video bar speakers","None"].includes(a.speakers))) return "Small fixed DSP";
   return null;
 }
 
@@ -1373,7 +1375,7 @@ function items0(){
   if(spkMap[a.speakers] && !mxa902Speaker()){
     add("spk","Audio",a.speakers+" speakers",spkMap[a.speakers],nSpk||"TBD",a.speakerCount?"":"estimated from room size");
     const amp=ampSize(nSpk), pm=pickOf({key:"amp",catKey:"amp"})[1], aw=AMPW[pm], need=ampNeedW();
-    add("amp","Audio","Amplifier","amp",aw&&nSpk?Math.max(1,Math.ceil(need/aw)):amp.qty,amp.note+(aw&&nSpk?` · ${pm} ≈ ${aw} W`:""));
+    if((a.amp||"Auto")==="Auto") add("amp","Audio","Amplifier","amp",aw&&nSpk?Math.max(1,Math.ceil(need/aw)):amp.qty,amp.note+(aw&&nSpk?` · ${pm} ≈ ${aw} W`:""));
   }
   if(a.assist) add("ald","Audio","Assistive listening","ald",1,"qty receivers per ADA occupancy table");
   // Cameras: one line per camera type (qty), each with its own model picker
