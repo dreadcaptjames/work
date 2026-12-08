@@ -1114,7 +1114,7 @@ function checks(){
         const lp = forced ? (netOk(m,pr)?pr:null) : (m===hub ? (netOk(m,pr)||[...ps].length?pr:null) : linkProto(m,hub));
         if(lp){ if(lp==="Dante" && !ps.has("Dante") && ps.has("Dante*")) n.push(`${esc(m)} (${esc(role)}) needs the Q-SYS Software-based Dante license to talk to the Dante gear — 8×8 is included on most Cores; confirm the channel count.`);
           if(!forced && m!==hub && lp!==pr) n.push(`${esc(m)} (${esc(role)}) connects over ${lp}; the DSP bridges it to ${pr}.`);
-          if(lp==="Dante" && hub && m!==hub && protos(hub).has("Dante*") && !protos(hub).has("Dante") && !n.some(x=>x.includes("Software-based Dante"))) n.push(`${esc(hub)} needs the Q-SYS Software-based Dante license to receive ${esc(m)} — 8×8 is included on most Cores; confirm the channel count.`);
+          if(lp==="Dante" && hub && m!==hub && (protos(hub)||new Set()).has("Dante*") && !(protos(hub)||new Set()).has("Dante") && !n.some(x=>x.includes("Software-based Dante"))) n.push(`${esc(hub)} needs the Q-SYS Software-based Dante license to receive ${esc(m)} — 8×8 is included on most Cores; confirm the channel count.`);
           return; }
         const fix = pr==="Dante" && ps.has("AES67") ? "it can meet the Dante gear over AES67 — enable AES67 on the Dante devices, or pick a Dante model"
           : ps.has("AVB / Milan") && !ps.has("Dante") ? "Biamp AVB gear needs a TesiraFORTÉ X or TesiraCONNECT TC-5D to bridge AVB ↔ Dante, or pick a "+pr+" model"
