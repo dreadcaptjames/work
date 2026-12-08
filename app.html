@@ -414,10 +414,11 @@ const CAT = {
     ["Q-SYS","NM-T1","Network ceiling mic","qsys","sm"],
     ["Shure","MXA920W-R+USB-V","Kit: MXA920 round ceiling array + ANIUSB-MATRIX, pre-routed — USB to the PC, no DSP needed","*","sm"],
     ["Shure","MXA902W-S-USB","Kit: MXA902 ceiling array with built-in loudspeaker + ANIUSB-MATRIX — small/medium rooms, no DSP needed","*","s"],
-    ["Logitech","Rally Mic Pod 2 + Ceiling Mount","Rally Mic Pod 2 ceiling-mounted for Rally Bar 2 / System 2 Pro","*","sm"]],
+    ["Logitech","Rally Mic Pod 2 + Ceiling Mount","Rally Mic Pod 2 ceiling-mounted for Rally Bar 2 / System 2 Pro","*","sm"],
+    ["Logitech","Rally Mic Pod + Ceiling Mount","Gen 1 Rally Mic Pod (white, plenum rated) ceiling-mounted for Rally Bar / Mini / Rally Plus","*","sm"]],
   mic_table:[
     ["Logitech","Rally Mic Pod 2","Table mic pod for Rally Bar 2 / Rally systems, ~23 ft pickup diameter","*","sm"],
-    ["Logitech","Rally Mic Pod","Table mic pod for Rally Bar / Mini / Rally Plus","*","sm"],
+    ["Logitech","Rally Mic Pod","Gen 1 table mic pod (graphite or white) for Rally Bar / Mini / Rally Plus — ~23 ft pickup diameter","*","sm"],
     ["Yealink","VCM35","Video conferencing table mic","*","sm"],
     ["Yealink","VCM36-W","Wireless table mic","*","sm"],
     ["Shure","MXA310","Table array","*","sm"],
@@ -1471,6 +1472,11 @@ function items0(){
   { const ra=(key,cat,role,model,qty,note)=>{ S.custom=S.custom||{}; if(!S.custom[key]||!S.custom[key].model) S.custom[key]={brand:"Logitech",model,desc:role}; add(key,cat,role,"custom",qty,note); };
     const pm=it=>{ try{ return (pickOf(it)||[])[1]||""; }catch(e){ return ""; } };
     const host=[...L].reverse().map(i=>/^cam_|^vc/.test(i.catKey)?pm(i):"").find(m=>/^Rally|MeetUp/.test(m))||"";
+    // Gen 1 hosts (Rally Bar, Mini, Plus) take the original 12-pin Mic Pods; Gen 2 (Bar 2, System 2 Pro) takes Mic Pod 2 over Logitech Link
+    { const gen1=/^Rally (Bar|Bar Mini|Plus)$/.test(host); S.autoPod=S.autoPod||{};
+      L.filter(i=>/^mic_(table|ceiling)$/.test(i.catKey)).forEach(i=>{ const m=pm(i);
+        if(gen1 && /^Rally Mic Pod 2/.test(m) && S.picks[i.key]===undefined){ S.picks[i.key]="Logitech "+m.replace("Mic Pod 2","Mic Pod"); S.autoPod[i.key]=1; }
+        else if(!gen1 && S.autoPod[i.key] && /^Rally (Bar 2|System 2)/.test(host)){ delete S.picks[i.key]; delete S.autoPod[i.key]; } }); }
     const pods=L.filter(i=>/^mic_(table|ceiling)$/.test(i.catKey)).map(i=>({i,m:pm(i)})).filter(x=>/^Rally Mic Pod/.test(x.m));
     const g2=pods.filter(x=>/Pod 2/.test(x.m)).reduce((n,x)=>n+(+x.i.qty||0),0), g1=pods.filter(x=>!/Pod 2/.test(x.m)).reduce((n,x)=>n+(+x.i.qty||0),0);
     const table=pods.filter(x=>x.i.catKey==="mic_table").reduce((n,x)=>n+(+x.i.qty||0),0);
