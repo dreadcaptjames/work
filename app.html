@@ -399,6 +399,8 @@ const CAT = {
 
   // ---- Microphones ----
   mic_ceiling:[
+    ["Shure","MXA920W-R+USB-V","Kit: MXA920 round ceiling array + ANIUSB-MATRIX, pre-routed — USB to the PC, no DSP needed","*","sm"],
+    ["Shure","MXA902W-S-USB","Kit: MXA902 ceiling array with built-in loudspeaker + ANIUSB-MATRIX — small/medium rooms, no DSP needed","*","s"],
     ["Shure","MXA925","Ceiling array, automatic coverage, AI AEC, dual RJ45","*","sml"],
     ["Shure","MXA920","Ceiling array, automatic coverage (previous generation)","*","ml"],
     ["Shure","MXA902","Ceiling array with integrated speaker","*","sm"],
@@ -654,7 +656,7 @@ const SPEC = {
   "P300-IMX":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:4,aout:4},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
   "Core Nano":{ain:0,aout:0},"Core 8 Flex":{ain:8,aout:8},"Core 110f":{ain:16,aout:16},"Core 24f":{ain:16,aout:16},"Core 510i":{ain:32,aout:32},
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
-  "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
+  "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"MXA920W-R+USB-V":{cov:900},"MXA902W-S-USB":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
   "Parlé TCM-X":{cov:400},"Parlé TCM-XA":{cov:400},"ATND1061":{cov:900},"NM-T1":{cov:400},
   "UC-SB-P50":{len:15},"999-50909-000":{len:20},"Rally Bar Huddle":{len:10},"Rally Bar Mini":{len:13},"Rally Bar":{len:16},"Studio X52":{len:16},"Studio X72":{len:22},
   "Neat Bar":{len:13},"Neat Bar Pro":{len:20},"MeetingBar A20":{len:10},"MeetingBar A30":{len:13},"MeetingBar A40":{len:20},
@@ -720,7 +722,7 @@ function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
 const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
 const AUDIO_NET={
-  "MXA925":"DA","MXA920":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","P300-IMX":"DA","ANIUSB-MATRIX":"DA","ANIUSB-C":"D","ULX-D":"D","Axient Digital":"D","MXW":"D",
+  "MXA925":"DA","MXA920":"DA","MXA920W-R+USB-V":"DA","MXA902W-S-USB":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","P300-IMX":"DA","ANIUSB-MATRIX":"DA","ANIUSB-C":"D","ULX-D":"D","Axient Digital":"D","MXW":"D",
   "TeamConnect Ceiling 2":"DA","TeamConnect Ceiling Medium":"DA","ATND1061":"D",
   "Parlé TCM-X":"V","Parlé TCM-XA":"V","Parlé TTM-X":"V","Tesira AMP-450BP":"V","TesiraFORTÉ X 400":"DVA","TesiraFORTÉ X 800":"DVA","TesiraFORTÉ X 1600":"DVA","TesiraSERVER-IO":"V",
   "Core Nano":"QADl","Core 8 Flex":"QADl","Core 110f":"QADl","Core 24f":"QADl","Core 510i":"QADl","NV-32-H (Core Capable)":"QDl","NM-T1":"Q","CX-Q 2K4":"Q","CX-Q 4K4":"Q","CX-Q 8K4":"Q","I/O-USB Bridge":"Q",
@@ -755,7 +757,7 @@ function noDspAudioPath(){ // where speaker audio comes from when there is no DS
   if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
 const AEC_CAP = {"ANIUSB-MATRIX":"codec","TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
-const NETPORT = {
+const NETPORT = {"MXA920W-R+USB-V":"PoE · Dante (×2: mic + ANIUSB)","MXA902W-S-USB":"PoE+ · Dante (×2: mic + ANIUSB)",
   "HD-PS622":"LAN","HD-PS402":"LAN","IN1608 xi":"LAN","IN1606":"LAN","AT-OME-PS62":"LAN","NV-32-H (Core Capable)":"Q-LAN",
   "DXP 84 HD 4K PLUS":"LAN","DXP 88 HD 4K PLUS":"LAN","DXP 168 HD 4K PLUS":"LAN","AT-UHD-PRO3-88M":"LAN",
   "AMP-X300":"LAN","CX-Q 2K4":"Q-LAN","NetPA U 1004":"PoE+ · Dante",
@@ -1231,6 +1233,10 @@ function checks(){
     if(S.conf.usbBridge && !blindC("usb") && pickOf({key:"usb",catKey:"usb_bridge"})[1]==="ANIUSB-C"){ const nm=S.audio.mics.reduce((t,m)=>t+(+m.qty||1),0);
       if(nm>1) n.push(`[H|Audio] ANIUSB-C handles one MXA/MXW mic (2 Dante channels) — ${nm} mics need the ANIUSB-MATRIX or a P300.`);
       n.push("[L|Audio] ANIUSB-C has no echo cancelling — the PC or codec's AEC is used (fine for Teams/Zoom on the room PC)."); }
+    { const k=kitMics(); if(k){ const nk=a.mics.reduce((t,m)=>t+(+m.qty||1),0);
+      n.push(`[L|Audio] Shure kit${nk>1?"s":""} (${[...new Set(k)].join(", ")}): the mic's IntelliMix does echo cancelling and automixing, and the ANIUSB-MATRIX gives USB to the room PC/laptop — no separate DSP.`);
+      if(nk>1) n.push(`[M|Audio] ${nk} kits means ${nk} separate USB audio devices — the PC can only use one. For more than one mic, use one ANIUSB-MATRIX (or a P300) with plain MXA mics instead of multiple kits.`);
+      if(k.includes("MXA902W-S-USB") && ["Ceiling","Pendant","Wall-mount"].includes(a.speakers)) n.push("[M|Audio] The MXA902 has a built-in loudspeaker — you may not need separate speakers; if you keep them, mute the MXA902's speaker."); } }
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1290,9 +1296,15 @@ function usbBridgeIsDsp(){
   if(!S.audio.mics.length || analogMics()>0) return false;
   return S.audio.mics.every((m,i)=>{ if(S.picks["mic"+i]===CUSTOM) return false; const k={"Ceiling array":"mic_ceiling","Table boundary":"mic_table"}[m.type]; return !!k && MIC_DSP.test(pickOf({key:"mic"+i,catKey:k})[1]); });
 }
+// Shure mic + ANIUSB-MATRIX kits: the mic's IntelliMix does AEC/automix, the ANIUSB gives USB to the PC — no separate DSP
+const MIC_KITS=new Set(["MXA920W-R+USB-V","MXA902W-S-USB"]);
+function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.mics.length) return null;
+  const ks=a.mics.map((m,i)=>mm[m.type]&&!blindC("mic"+i)?pickOf({key:"mic"+i,catKey:mm[m.type]})[1]:null);
+  return ks.every(k=>k&&MIC_KITS.has(k))?ks:null; }
 function needsDSP(){
   const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
   if(usbBridgeIsDsp()) return null;
+  if(a.dsp==="auto" && kitMics() && !a.speech) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
   if(hasBar() && !a.mics.length) return null; // the bar's own processing; room speakers (if any) run from its audio out to the amp
@@ -1882,6 +1894,7 @@ function diagram(){
     if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
     if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
   if(N.usb && dspId && !usbHub) edge("usb",dspId,"usb","USB audio");
+  { const k=kitMics(); if(k) S.audio.mics.forEach((m,i)=>{ if(MIC_KITS.has(k[i])) edge("mic"+i,pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null,"usb","USB (ANIUSB-MATRIX)"); }); }
   // BYOD: each laptop's USB cable to the USB bridge
   if(N.usb) S.sources.forEach((x,i)=>{ if(/Laptop/i.test(x.type)) edge("s"+i,"usb","usb","USB"); });
   // conferencing PC uses the DSP as its speaker/mic over USB (when no USB bridge does it)
