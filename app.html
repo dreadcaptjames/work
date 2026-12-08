@@ -621,7 +621,7 @@ const FAV = new Set(["HD-DA4-4KZ-E","HD-MD2X1-8K","CP4N","CEN-SWPOE-10","AMP-X75
 // Capacity specs used to right-size picks (approximate; confirm on spec sheets)
 // ain/aout = analog audio I/O · cov = ceiling-mic coverage (sq ft per unit) · len = max room depth (ft) · zoom = optical zoom · seats = max room seats
 const SPEC = {
-  "GSM4210PX":{ports:8,poe:8,budget:220},"GSM4212P":{ports:10,poe:8,budget:125},"GSM4212PX":{ports:10,poe:8,budget:240},"GSM4212UX":{ports:10,poe:8,budget:720},"GSM4230P":{ports:26,poe:24,budget:300},"GSM4230PX":{ports:26,poe:24,budget:480},"GSM4230UP":{ports:26,poe:24,budget:720},"GSM4248P":{ports:40,poe:40,budget:480},"GSM4248PX":{ports:40,poe:40,budget:960},"GSM4248UX":{ports:40,poe:40},"GSM4328":{ports:24,poe:24,budget:648},"GSM4352":{ports:48,poe:48,budget:236},"MSM4352":{ports:48,poe:48,budget:194},"XSM4328CV":{ports:24,poe:24,budget:576},"XSM4340CV":{ports:36,poe:36,budget:280},"XSM4340V":{ports:24,poe:24,budget:290},"XSM4316":{ports:8,poe:0},"XSM4324":{ports:12,poe:0},
+  "GSM4210PX":{ports:8,poe:8,budget:220},"GSM4212P":{ports:10,poe:8,budget:125},"GSM4212PX":{ports:10,poe:8,budget:240},"GSM4212UX":{ports:10,poe:8,budget:720},"GSM4230P":{ports:26,poe:24,budget:300},"GSM4230PX":{ports:26,poe:24,budget:480},"GSM4230UP":{ports:26,poe:24,budget:720},"GSM4248P":{ports:40,poe:40,budget:480},"GSM4248PX":{ports:40,poe:40,budget:960},"GSM4248UX":{ports:40,poe:40},"GSM4328":{ports:24,poe:24,budget:648},"GSM4352":{ports:48,poe:48,budget:236},"MSM4352":{speed:10,ports:48,poe:48,budget:194},"XSM4328CV":{speed:10,ports:24,poe:24,budget:576},"XSM4340CV":{speed:10,ports:36,poe:36,budget:280},"XSM4340V":{speed:10,ports:24,poe:24,budget:290},"XSM4316":{speed:10,ports:8,poe:0},"XSM4324":{speed:10,ports:12,poe:0},
   "CP4N":{com:3,ir:8,relay:8,io:8},"MC4-R":{com:1,ir:2,relay:2,io:2},"RMC4":{com:1,ir:2},
   "IPCP Pro 250 xi":{com:2,ir:1,relay:2,io:4},"IPCP Pro 350 xi":{com:3,ir:4,relay:4,io:4},"IPCP Pro 550 xi":{com:8,ir:8,relay:8,io:4},
   "NX-1200":{com:2,ir:2,relay:0,io:4},"NX-2200":{com:4,ir:4,relay:4,io:4},
@@ -667,6 +667,7 @@ function items0Amp(){ if(!["Ceiling","Pendant","Wall-mount","Line array / PA"].i
 function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!ks.length) return {known:false};
   if(!sp || !ks.some(k=>k in sp)) return {known:false,unknown:true};
   let ok=true, sl=0; ks.forEach(k=>{ if(!(k in sp)) return; const have=sp[k], need=nd[k][0]; if(have<need) ok=false; if(k!=="poe"&&k!=="budget") sl+=(have-need)/Math.max(need,1); });
+  if(sp.speed>1) sl+=3; // multi-gig / 10G switches only when nothing 1G fits — they cost far more
   return {known:true,ok,slack:sl}; }
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
 const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
