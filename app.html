@@ -224,6 +224,22 @@ const CAT = {
     ["Kramer","KDS-7 series decoder","4K AVoIP decoder","*","ml"],
     ["Visionary","D5200","PacketAV 4K60 4:4:4 decoder, PoE+","*","sml"],
     ["Visionary","DuetD-5","PacketAV Duet 4K60 4:4:4 decoder with Dante/AES67","*","ml"]],
+  mount_fixed:[
+    ["Chief","MSM1U","Fusion medium fixed wall mount, 32–65\", 125 lb","*","s"],
+    ["Chief","LSM1U","Fusion large fixed wall mount, 42–86\", 200 lb","*","sm"],
+    ["Chief","XSM1U","Fusion X-large fixed wall mount, 55–100\", 250 lb","*","ml"]],
+  mount_tilt:[
+    ["Chief","LTM1U","Fusion large tilt wall mount, 42–86\", 200 lb, +2/−12°","*","sm"],
+    ["Chief","XTM1U","Fusion X-large tilt wall mount, 55–100\", 250 lb","*","ml"]],
+  mount_ceiling:[
+    ["Chief","MCM1U","Fusion medium ceiling mount, 32–65\", 125 lb — plus CMA ceiling plate + CPA column","*","s"],
+    ["Chief","LCM1U","Fusion large ceiling mount, 42–75\", 125 lb — plus CMA ceiling plate + CPA column","*","sm"],
+    ["Chief","XCM1U","Fusion X-large ceiling mount, 55–100\", 250 lb — plus CMA ceiling plate + CPA column","*","ml"]],
+  mount_art:[
+    ["Chief","MTA1U","Fusion medium articulating wall mount","*","s"],
+    ["Chief","LTA1U","Fusion large articulating wall mount","*","sm"]],
+  mount_proj:[
+    ["Chief","RPMAU","RPA Elite universal projector mount — plus CMA ceiling plate + CPA column","*","sml"]],
   avoip_switch:[
     ["Crestron","CEN-SWPOE-10","10-port managed switch, 8× PoE+, 2× SFP+","crestron","s"],
     ["Crestron","CEN-SWPOE-ULTRA-12","12-port managed switch, 8× PoE++, 2× SFP+","crestron","sm"],
@@ -621,6 +637,9 @@ const FAV = new Set(["HD-DA4-4KZ-E","HD-MD2X1-8K","CP4N","CEN-SWPOE-10","AMP-X75
 // Capacity specs used to right-size picks (approximate; confirm on spec sheets)
 // ain/aout = analog audio I/O · cov = ceiling-mic coverage (sq ft per unit) · len = max room depth (ft) · zoom = optical zoom · seats = max room seats
 const SPEC = {
+  "MSM1U":{dmin:32,dmax:65,lbs:125},"LSM1U":{dmin:42,dmax:86,lbs:200},"XSM1U":{dmin:55,dmax:100,lbs:250},
+  "LTM1U":{dmin:42,dmax:86,lbs:200},"XTM1U":{dmin:55,dmax:100,lbs:250},
+  "MCM1U":{dmin:32,dmax:65,lbs:125},"LCM1U":{dmin:42,dmax:75,lbs:125},"XCM1U":{dmin:55,dmax:100,lbs:250},
   "GSM4210PX":{ports:8,poe:8,budget:220},"GSM4212P":{ports:10,poe:8,budget:125},"GSM4212PX":{ports:10,poe:8,budget:240},"GSM4212UX":{ports:10,poe:8,budget:720},"GSM4230P":{ports:26,poe:24,budget:300},"GSM4230PX":{ports:26,poe:24,budget:480},"GSM4230UP":{ports:26,poe:24,budget:720},"GSM4248P":{ports:40,poe:40,budget:480},"GSM4248PX":{ports:40,poe:40,budget:960},"GSM4248UX":{ports:40,poe:40},"GSM4328":{ports:24,poe:24,budget:648},"GSM4352":{ports:48,poe:48,budget:236},"MSM4352":{speed:10,ports:48,poe:48,budget:194},"XSM4328CV":{speed:10,ports:24,poe:24,budget:576},"XSM4340CV":{speed:10,ports:36,poe:36,budget:280},"XSM4340V":{speed:10,ports:24,poe:24,budget:290},"XSM4316":{speed:10,ports:8,poe:0},"XSM4324":{speed:10,ports:12,poe:0},
   "CP4N":{com:3,ir:8,relay:8,io:8},"MC4-R":{com:1,ir:2,relay:2,io:2},"RMC4":{com:1,ir:2},
   "IPCP Pro 250 xi":{com:2,ir:1,relay:2,io:4},"IPCP Pro 350 xi":{com:3,ir:4,relay:4,io:4},"IPCP Pro 550 xi":{com:8,ir:8,relay:8,io:4},
@@ -651,6 +670,7 @@ function needs(it){
   if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined"){ const pe=LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length; if(pe) r.poe=[pe,`${pe} PoE device${pe>1?"s":""}`]; }
   if(k==="av_bridge"){ const v=S.cameras.filter(c=>c.conn!=="USB").length+(S.conf.avContent?1:0); if(v) r.vin=[v,`${v} video input${v>1?"s":""}`]; }
   if(k==="wireless" && seats) r.seats=[seats,`${seats} seats`];
+  if(/^mount_(fixed|tilt|ceiling)$/.test(k)){ const d=S.displays.find(x=>"mount_"+x.id===it.key); const sz=+(d&&d.size)||65; r.dmax=[sz,`${sz}" screen`]; }
   if(k==="processor"){ const c=ctlNeeds(); [["com","RS-232 device"],["ir","IR device"],["relay","relay"],["io","contact input"]].forEach(([f,l])=>{ if(c[f]>0) r[f]=[c[f],`${c[f]} ${l}${c[f]>1?"s":""}`]; }); }
   return r;
 }
@@ -659,6 +679,16 @@ const spkMap0={"Ceiling":1,"Pendant":1,"Wall-mount":1,"Line array / PA":1};
 // What the control processor has to drive (CTL rules): typed counts + things the design implies
 // big AV-over-IP systems: split across stacked switches (≤ 40 devices each, leaving spare ports on 48-port units)
 function netswQty(){ const n=typeof LAST_PORTS!=="undefined"?LAST_PORTS.length:0; return n>40?Math.ceil(n/40):1; }
+// ---- Display mounts: type from the display and where it goes, model from the screen size ----
+const MOUNTS=["Auto","Wall — fixed","Wall — tilt","Wall — articulating","Ceiling","Projector ceiling mount","Cart / floor stand","Table / furniture","By others / existing"];
+function mountType(d){ const m=d.mount||"Auto"; if(m!=="Auto") return m;
+  if(d.type==="Projector + screen") return "Projector ceiling mount";
+  if(d.type==="LED video wall") return "By others / existing";
+  if(["Table","Lectern","Confidence monitor"].includes(d.loc)) return d.loc==="Confidence monitor"?"Cart / floor stand":"Table / furniture";
+  if(d.type==="Confidence monitor") return "Cart / floor stand";
+  if(["Overflow / lobby","Rear wall"].includes(d.loc)) return "Wall — tilt";
+  return "Wall — fixed"; }
+const MOUNT_CAT={"Wall — fixed":"mount_fixed","Wall — tilt":"mount_tilt","Wall — articulating":"mount_art","Ceiling":"mount_ceiling","Projector ceiling mount":"mount_proj"};
 // TV remote: sources go straight into the display's own HDMI inputs (CTL-001 native device control)
 const tvRemote=()=>S.control.type==="TV remote (display inputs)";
 function tvInputs(){ return +S.control.tvInputs||3; }
@@ -892,7 +922,7 @@ Project(){
 Displays(){
   const list = S.displays.map((d,i)=>`<div class="item"><button class="sm x" onclick="del('displays',${i})">✕</button>
    <div class="grid">${field("Name","displays."+i+".name",d.name)}${sel("Type","displays."+i+".type",DISPLAY_TYPES,d.type)}
-   ${field("Size (in)","displays."+i+".size",d.size,"number")}${sel("Resolution","displays."+i+".res",["1080p","4K","Native LED","Other"],d.res)}
+   ${field("Size (in)","displays."+i+".size",d.size,"number")}${sel("Mount","displays."+i+".mount",MOUNTS,d.mount||"Auto",true)}${sel("Resolution","displays."+i+".res",["1080p","4K","Native LED","Other"],d.res)}
    ${sel("Location","displays."+i+".loc",DISP_LOCS.includes(d.loc)||!d.loc?DISP_LOCS:[...DISP_LOCS,d.loc],d.loc||"Front of room",true)}${field("Cable distance from rack (ft)","displays."+i+".dist",d.dist,"number",'data-rc="1"')}
    ${sel("Transport","displays."+i+".tx",TX_OPTS,d.tx||"Auto",true)}</div>${txNote(dispT(d),d.tx,d.dist)}</div>`).join("");
   const rec = sizeHint();
@@ -1187,6 +1217,9 @@ function checks(){
       else n.push(`[H|Control] TV remote can't switch sources here: ${tvRemoteWhy()} Use auto-switching on the switcher, or add a simple keypad.`); }
     S.cameras.forEach(c=>{ if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(c.name)}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
     if(S.displays.some(d=>d.type==="Interactive display") && !S.sources.some(x=>x.type==="Room PC"||/Laptop/i.test(x.type))) n.push("[M|Video] Interactive display with no PC or laptop listed — touch needs a USB connection back to a computer.");
+    S.displays.forEach(d=>{ const mt=mountType(d); if(MOUNT_CAT[mt]&&!mt.startsWith("Projector")&&!+d.size) n.push(`[M|Mounting] ${esc(d.name)}: screen size not set — the mount is sized for a 65" display.`);
+      if(mt==="Ceiling"||mt.startsWith("Projector")) n.push(`[M|Mounting] ${esc(d.name)}: ceiling mount — confirm structure above the ceiling and the drop length for the extension column.`);
+      if(d.type==="LED video wall") n.push(`[L|Mounting] ${esc(d.name)}: LED wall mounting/structure normally comes from the LED manufacturer — confirm it's in their scope.`); });
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1269,7 +1302,10 @@ function items0(){
   // one line per display, so each can be a different brand, model or size
   S.displays.forEach(d=>{ const k=dmap[d.type]; if(!k) return; const key="disp_"+d.id;
     if(S.picks[key]===undefined && S.picks["disp_"+k]!==undefined){ S.picks[key]=S.picks["disp_"+k]; if(S.custom&&S.custom["disp_"+k]) S.custom[key]=JSON.parse(JSON.stringify(S.custom["disp_"+k])); } // carry over older per-type picks
-    add(key,"Display",`${d.name} — ${k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.loc].filter(Boolean).join(" · ")); });
+    add(key,"Display",`${d.name} — ${k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.loc].filter(Boolean).join(" · "));
+    const mt=mountType(d), mc=MOUNT_CAT[mt];
+    if(mc) add("mount_"+d.id,"Mounting",`${d.name} — ${mt.startsWith("Projector")?"projector ceiling mount":mt.toLowerCase()+" mount"}`,mc,1,(mt.startsWith("Projector")?"universal projector mount":d.size?`${d.size}" screen`:"screen size not set — sized for ~65\"")+(mt==="Ceiling"||mt.startsWith("Projector")?" · add a CMA ceiling plate and CPA extension column cut to the drop":"")+(mt.startsWith("Projector")?" · confirm the projector's mounting pattern / adapter":""));
+    else if(mt==="Cart / floor stand") add("mount_"+d.id,"Mounting",`${d.name} — cart / floor stand`,"custom",1,"choose a cart or stand rated for the display's size and weight"); });
   // Switching / transport
   if(avoip){
     add("enc","Video","AVoIP encoder","avoip_enc",routedSrc.filter(s=>s.type!=="Wireless presentation"||true).length,"1 per source (or per input location)");
@@ -1409,6 +1445,7 @@ function choices(catKey){
 // Does a catalog entry have the capacity this design needs? (true = fits, false = too small, null = unknown)
 function fits(it,p){
   const m=p[1];
+  if(/^mount_/.test(it.catKey||"") && SPEC[m] && SPEC[m].dmin){ const d=S.displays.find(x=>"mount_"+x.id===it.key); const sz=+(d&&d.size)||65; if(sz<SPEC[m].dmin) return false; }
   if(it.key==="core" && it.catKey==="av_bridge" && (m==="EasyIP Mixer"||m==="I/O-USB Bridge")) return false; // no HDMI inputs for room sources
   if(S.audio.net && !["auto","Analog only"].includes(S.audio.net) && AUDIO_NET[m] && !netOk(m,S.audio.net)) return false;
   if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
@@ -1450,7 +1487,7 @@ function pickWhy(it,p){
   if(it.key==="core" && IO[p[1]]) bits.push(`${S.sources.length} source${S.sources.length==1?"":"s"} + spare → ${IO[p[1]].join("×")}`);
   if(it.key==="amp" && AMPW[p[1]]) bits.push(`~${ampNeedW()} W load → ${AMPW[p[1]]} W`);
   if(it.key==="dsp" && aecOn() && typeof AEC_CAP[p[1]]==="number") bits.push(`${aecChannels()} AEC ch → ${AEC_CAP[p[1]]}`);
-  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{poe:" PoE",budget:" W",cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs",com:" COM",ir:" IR",relay:" relays",io:" I/O"}[k]||""}`); });
+  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{dmax:'" max',poe:" PoE",budget:" W",cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs",com:" COM",ir:" IR",relay:" relays",io:" I/O"}[k]||""}`); });
   return bits.length?(fits(it,p)===false?"⚠ Largest listed, still short: ":"Sized for: ")+bits.join(" · "):""; }
 function fitTag(it,p){ const net=S.audio.net&&!["auto","Analog only"].includes(S.audio.net)&&AUDIO_NET[p[1]]&&!netOk(p[1],S.audio.net);
   if(net) return " — no "+S.audio.net; const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
