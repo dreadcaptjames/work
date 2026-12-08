@@ -518,6 +518,7 @@ const CAT = {
     ["Vaddio","OneLINK Bridge","HDBaseT camera + room audio to USB 3.0, HDMI and IP","*","sm"],
     ["Q-SYS","I/O-USB Bridge","Q-SYS cameras + AEC audio to a laptop over USB, PoE","qsys","sml"],
     ["Shure","ANIUSB-MATRIX","Dante ↔ USB audio bridge with matrix mixer (audio only)","*","sm"],
+    ["Shure","ANIUSB-C","Dante ↔ USB-C audio interface, 2 in / 2 out, PoE — one MXA/MXW mic; uses the codec's AEC","*","s"],
     ["Crestron","AirMedia AM-3200 (USB)","Wired/wireless BYOD conferencing","crestron","sm"]],
 
   // ---- Sources ----
@@ -717,7 +718,7 @@ function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
 const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
 const AUDIO_NET={
-  "MXA925":"DA","MXA920":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","P300-IMX":"DA","ANIUSB-MATRIX":"DA","ULX-D":"D","Axient Digital":"D","MXW":"D",
+  "MXA925":"DA","MXA920":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","P300-IMX":"DA","ANIUSB-MATRIX":"DA","ANIUSB-C":"D","ULX-D":"D","Axient Digital":"D","MXW":"D",
   "TeamConnect Ceiling 2":"DA","TeamConnect Ceiling Medium":"DA","ATND1061":"D",
   "Parlé TCM-X":"V","Parlé TCM-XA":"V","Parlé TTM-X":"V","Tesira AMP-450BP":"V","TesiraFORTÉ X 400":"DVA","TesiraFORTÉ X 800":"DVA","TesiraFORTÉ X 1600":"DVA","TesiraSERVER-IO":"V",
   "Core Nano":"QADl","Core 8 Flex":"QADl","Core 110f":"QADl","Core 24f":"QADl","Core 510i":"QADl","NV-32-H (Core Capable)":"QDl","NM-T1":"Q","CX-Q 2K4":"Q","CX-Q 4K4":"Q","CX-Q 8K4":"Q","I/O-USB Bridge":"Q",
@@ -1224,6 +1225,9 @@ function checks(){
     S.displays.forEach(d=>{ const mt=mountType(d); if(MOUNT_CAT[mt]&&!mt.startsWith("Projector")&&!+d.size) n.push(`[M|Mounting] ${esc(d.name)}: screen size not set — the mount is sized for a 65" display.`);
       if(mt==="Ceiling"||mt.startsWith("Projector")) n.push(`[M|Mounting] ${esc(d.name)}: ceiling mount — confirm structure above the ceiling and the drop length for the extension column.`);
       if(d.type==="LED video wall") n.push(`[L|Mounting] ${esc(d.name)}: LED wall mounting/structure normally comes from the LED manufacturer — confirm it's in their scope.`); });
+    if(S.conf.usbBridge && !blindC("usb") && pickOf({key:"usb",catKey:"usb_bridge"})[1]==="ANIUSB-C"){ const nm=S.audio.mics.reduce((t,m)=>t+(+m.qty||1),0);
+      if(nm>1) n.push(`[H|Audio] ANIUSB-C handles one MXA/MXW mic (2 Dante channels) — ${nm} mics need the ANIUSB-MATRIX or a P300.`);
+      n.push("[L|Audio] ANIUSB-C has no echo cancelling — the PC or codec's AEC is used (fine for Teams/Zoom on the room PC)."); }
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1279,7 +1283,7 @@ function aecSummary(){
 const MIC_DSP=/^MXA(9\d\d|710|310)/;
 function usbBridgeIsDsp(){
   if(!S.conf.usbBridge || blindC("usb")) return false;
-  if(pickOf({key:"usb",catKey:"usb_bridge"})[1]!=="ANIUSB-MATRIX") return false;
+  if(!["ANIUSB-MATRIX","ANIUSB-C"].includes(pickOf({key:"usb",catKey:"usb_bridge"})[1])) return false;
   if(!S.audio.mics.length || analogMics()>0) return false;
   return S.audio.mics.every((m,i)=>{ if(S.picks["mic"+i]===CUSTOM) return false; const k={"Ceiling array":"mic_ceiling","Table boundary":"mic_table"}[m.type]; return !!k && MIC_DSP.test(pickOf({key:"mic"+i,catKey:k})[1]); });
 }
