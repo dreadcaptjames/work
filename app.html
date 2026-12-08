@@ -711,7 +711,8 @@ const CAT0=JSON.parse(JSON.stringify(CAT)), BASE_TABLES={IO:{...IO},AMPW:{...AMP
 let CATALOG_INFO={};
 const normM=m=>String(m||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 function catalogLists(){ const lists={...(window.BUNDLED_CATALOG||{})}; try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); Object.assign(lists,u); }catch(e){} return lists; }
-function applyCatalog(){
+let _catVer=0;
+function applyCatalog(){ _catVer++;
   Object.keys(CAT).forEach(k=>delete CAT[k]); Object.entries(CAT0).forEach(([k,v])=>CAT[k]=v.map(r=>r.slice()));
   [[IO,"IO"],[AMPW,"AMPW"],[SPEC,"SPEC"],[AUDIO_NET,"AUDIO_NET"],[NETPORT,"NETPORT"],[AEC_CAP,"AEC_CAP"]].forEach(([t,n])=>{ Object.keys(t).forEach(k=>delete t[k]); Object.assign(t,BASE_TABLES[n]); });
   HDBT_OUT.clear(); BASE_TABLES.HDBT_OUT.forEach(x=>HDBT_OUT.add(x)); AUDIO_OUT.clear(); BASE_TABLES.AUDIO_OUT.forEach(x=>AUDIO_OUT.add(x));
@@ -1205,7 +1206,9 @@ function needsDSP(){
 }
 
 // Build structured equipment list: {key, cat, role, catKey, qty, note}
-function items(){
+let _itSig=null,_itVal=null;
+function items(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id)])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
+function items0(){
   const L=[], add=(key,cat,role,catKey,qty,note="")=>{ if(qty>0||qty==="TBD") L.push({key,cat,role,catKey,qty,note}); };
   const core=recommendCore().name, avoip=core.startsWith("AV over IP"), direct=core.startsWith("Direct");
   const routedSrc=S.sources.filter(s=>routed().some(r=>r[0]===s.id));
@@ -1427,7 +1430,14 @@ function registerCustom(it,m){ const sp=customSpec(it); if(!sp) return; const n=
   delete NETPORT[m]; if(sp.lan) NETPORT[m]="LAN"; if(n("w")!=null) AMPW[m]=n("w"); if(n("aec")!=null) AEC_CAP[m]=n("aec");
   const so={}; ["ain","aout","cov","len","zoom","seats","vin","ports","com","ir","relay","io"].forEach(k=>{ if(typeof sp[k]!=="boolean" && n(k)!=null) so[k]=n(k); }); if(Object.keys(so).length) SPEC[m]=so;
   if(sp.net){ AUDIO_NET[m]=NETCODE[sp.net]; NETPORT[m]="PoE · "+(sp.net==="Q-LAN"?"Q-LAN":sp.net==="AVB / Milan"?"AVB":"Dante"); } else delete AUDIO_NET[m]; }
+// pickOf is pure for a given design state, so cache it per state (big catalogs made every step re-pick everything many times)
+let _pkSig=null, _pkCache=new Map();
 function pickOf(it){
+  if(it.extra||it.catKey==="custom"||S.picks[it.key]===CUSTOM) return pickOf0(it);
+  const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id)])+"|"+_catVer; if(sig!==_pkSig){ _pkSig=sig; _pkCache=new Map(); }
+  const k=it.key+"|"+it.catKey+"|"+it.qty; if(_pkCache.has(k)) return _pkCache.get(k);
+  const r=pickOf0(it); _pkCache.set(k,r); return r; }
+function pickOf0(it){
   if(it.extra) return [it.extra.brand||"",it.extra.model||"",it.extra.desc||"","*"];
   if(it.catKey==="custom" && S.picks[it.key]!==CUSTOM){ S.picks[it.key]=CUSTOM; S.custom=S.custom||{}; S.custom[it.key]=S.custom[it.key]||{brand:"",model:"",desc:""}; }
   const saved=S.picks[it.key];
@@ -2052,7 +2062,8 @@ function render(animate){
   st.innerHTML = STEPS.map((s,i)=>`<button class="${i===step?"on":""} ${i!==step&&isDone(i)?"done":""}" onclick="go(${i})">${i+1}. ${s}</button>`).join("");
   const on=st.querySelector(".on"); if(on) st.scrollLeft = on.offsetLeft - st.clientWidth/2 + on.clientWidth/2;
   const y=window.scrollY;
-  document.getElementById("view").innerHTML = `<div class="card ${animate?"view-enter":""}">${V[STEPS[step]]()}</div>`;
+  let body; try{ body=V[STEPS[step]](); }catch(e){ console.error(e); body=`<h2>Something went wrong on this step</h2><div class="note warn">${esc(String(e&&e.message||e))}<br><span class="q">${esc(String(e&&e.stack||"").split("\n").slice(1,3).join(" · "))}</span></div><p class="q">Send a screenshot of this message so it can be fixed. Your design is saved.</p>`; }
+  document.getElementById("view").innerHTML = `<div class="card ${animate?"view-enter":""}">${body}</div>`;
   if(!animate) window.scrollTo(0,y);
   document.getElementById("navbar").innerHTML =
     `<button class="back" onclick="go(${step-1})" ${step===0?"disabled":""} aria-label="Back">←</button>`+
