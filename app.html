@@ -667,6 +667,7 @@ function items0Amp(){ if(!["Ceiling","Pendant","Wall-mount","Line array / PA"].i
 function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!ks.length) return {known:false};
   if(!sp || !ks.some(k=>k in sp)) return {known:false,unknown:true};
   let ok=true, sl=0; ks.forEach(k=>{ if(!(k in sp)) return; const have=sp[k], need=nd[k][0]; if(have<need) ok=false; if(k!=="poe"&&k!=="budget") sl+=(have-need)/Math.max(need,1); });
+  if(sp.budget) sl+=sp.budget/20000; if(/UX$|UP$/.test(m)) sl+=0.2; // equal ports: the smaller PoE supply (PoE++ costs more)
   if(sp.speed>1) sl+=3; // multi-gig / 10G switches only when nothing 1G fits — they cost far more
   return {known:true,ok,slack:sl}; }
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
