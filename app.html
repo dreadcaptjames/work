@@ -328,6 +328,7 @@ const CAT = {
 
   // ---- Audio processing ----
   dsp_open:[
+    ["Shure","ANIUSB-MATRIX","Dante ↔ USB audio interface with matrix mixer, PoE — no AEC (uses the PC/codec's)","*","s"],
     ["Shure","P300-IMX","IntelliMix P300 — conferencing DSP for Shure mics, AEC, Dante + USB","*","sm"],
     ["Biamp","TesiraFORTÉ X 400","Open-arch DSP, AEC, Dante, USB","*","sm"],
     ["Biamp","TesiraFORTÉ X 800","Open-arch DSP, 8-ch AEC","*","m"],
@@ -343,6 +344,7 @@ const CAT = {
     ["Symetrix","Prism 12x12","Open-arch DSP, Dante","*","m"],
     ["Symetrix","Radius NX 12x8","Open-arch DSP, Dante, AEC options","*","m"]],
   dsp_small:[
+    ["Shure","ANIUSB-MATRIX","Dante ↔ USB audio interface with matrix mixer, PoE — no AEC (uses the PC/codec's)","*","s"],
     ["Shure","P300-IMX","IntelliMix P300 — compact AEC DSP, Dante + USB","*","s"],
     ["Symetrix","Prism 4x4","Compact open-arch DSP","*","s"],
     ["Biamp","TesiraFORTÉ X 400","Compact DSP","*","sm"],
@@ -751,7 +753,7 @@ const AUDIO_OUT=new Set(["HD-MD2X1-8K","HD-MD4X1-4KZ-E","HD-MD4X2-4KZ-E","HD-PS4
 function noDspAudioPath(){ // where speaker audio comes from when there is no DSP
   const c=items().find(i=>i.key==="core"); if(!c) return {from:"display",ok:false};
   if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
-const AEC_CAP = {"TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
+const AEC_CAP = {"ANIUSB-MATRIX":"codec","TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
 const NETPORT = {
   "HD-PS622":"LAN","HD-PS402":"LAN","IN1608 xi":"LAN","IN1606":"LAN","AT-OME-PS62":"LAN","NV-32-H (Core Capable)":"Q-LAN",
@@ -1185,7 +1187,8 @@ function checks(){
     if(dItem){ const m=pickOf(dItem)[1], cap=AEC_CAP[m], ch=aecChannels();
       if(cap===undefined) n.push(`${esc(m)}: AEC capacity not listed — confirm it supports ${ch} AEC channel(s).`);
       else if(cap!=="sw" && ch>cap) n.push(`${esc(m)} has ${cap} AEC channels but ${ch} are needed — step up a model or reduce mic channels.`);
-      else if(cap==="sw") n.push(`${esc(m)}: confirm Q-SYS AEC licensing covers ${ch} channel(s).`); }
+      else if(cap==="sw") n.push(`${esc(m)}: confirm Q-SYS AEC licensing covers ${ch} channel(s).`);
+      else if(cap==="codec") n.push(pcAec()?`[M|Audio] ${esc(m)} has no echo cancelling — the PC, laptop or codec running Teams/Zoom does the echo cancelling. If the far end hears echo, use a P300 instead.`:`[C|Audio] ${esc(m)} has no echo cancelling and there's no room PC or codec to do it — the far end will hear echo. Use a P300 or another DSP with AEC.`); }
     if(!S.audio.mics.length && !hasBar()) n.push("AEC is on but no microphones are listed.");
   }
   { const L=items(), c=L.find(i=>i.key==="core");
@@ -1463,7 +1466,7 @@ function fits(it,p){
   if(it.key==="da" && IO[m]) return IO[m][0]===1 && IO[m][1]>=daDisplays();
   if(it.key==="core") return null;
   if(it.key==="dsp"){ const c=AEC_CAP[m], sf=specFit(it,m);
-    const ae=!aecOn()?true:c==="sw"?true:typeof c==="number"?c>=aecChannels():null;
+    const ae=!aecOn()?true:c==="sw"?true:c==="codec"?pcAec():typeof c==="number"?c>=aecChannels():null;
     if(ae===false||(sf.known&&!sf.ok)) return false; return ae===null||sf.unknown?null:true; }
   if(it.key==="amp" && AMPW[m]) return AMPW[m]>=ampNeedW();
   if(it.key==="avb" && m==="EasyIP Mixer" && S.cameras.some(c=>c.conn!=="IP / NDI"&&c.conn!=="USB")) return false; // mixes EasyIP (network) cameras only
@@ -1477,7 +1480,7 @@ function slack(it,p){
   if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():S.sources.length); return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:needOuts()))*1.5; } // one spare input is ideal
   if(it.key==="da" && IO[m]) return IO[m][1]-daDisplays();
   if(it.key==="dsp"){ const sf=specFit(it,m), ae=aecOn()&&typeof AEC_CAP[m]==="number"?AEC_CAP[m]-aecChannels():null;
-    if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&AEC_CAP[m]==="sw") return null; }
+    if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&(AEC_CAP[m]==="sw"||AEC_CAP[m]==="codec")) return null; }
   if(it.key==="amp" && AMPW[m]){ const n=ampNeedW()||1; return (AMPW[m]-n)/Math.max(n,50)*4; }
   const sf=specFit(it,m); if(sf.known && it.catKey==="mic_ceiling" && sf.ok) return 0; // extra mic coverage costs nothing: keep the list order (MXA925 first)
   return sf.known?sf.slack:null;
@@ -1499,7 +1502,9 @@ function pickWhy(it,p){
   return bits.length?(fits(it,p)===false?"⚠ Largest listed, still short: ":"Sized for: ")+bits.join(" · "):""; }
 function fitTag(it,p){ const net=S.audio.net&&!["auto","Analog only"].includes(S.audio.net)&&AUDIO_NET[p[1]]&&!netOk(p[1],S.audio.net);
   if(net) return " — no "+S.audio.net; const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
-function aecCapText(model){ const c=AEC_CAP[model]; return c==="sw"?"software AEC (scales with licensing)":c?c+"-ch AEC":"no AEC listed"; }
+// a room PC or UC compute running Teams/Zoom does echo cancelling in software
+function pcAec(){ return S.sources.some(x=>x.type==="Room PC"||/Laptop/i.test(x.type)) || items().some(i=>i.catKey==="vc_compute"||i.catKey==="vc_teams"); }
+function aecCapText(model){ const c=AEC_CAP[model]; return c==="codec"?"no AEC — uses the PC/codec's":c==="sw"?"software AEC (scales with licensing)":c?c+"-ch AEC":"no AEC listed"; }
 const CUSTOM="__custom__";
 // What a custom model can do, per catalog line, so sizing, checks and the sketch treat it like catalog gear
 const NETO=["","Dante","Dante + AES67","Q-LAN","AVB / Milan"];
