@@ -1180,6 +1180,8 @@ function checks(){
     if(tvRemote()){ if(tvRemoteOK()){ n.push(`[M|Video] TV remote control: confirm the display has ${S.sources.length} free HDMI inputs${+S.control.tvInputs?"":` (${tvInputs()} assumed)`} and that each source's cable reaches it (USB-C laptops need a USB-C cable or adapter at the display).`);
         n.push("[L|Audio] Audio comes from the display's speakers, or its audio out to a soundbar/amp — volume is on the TV remote."); }
       else n.push(`[H|Control] TV remote can't switch sources here: ${tvRemoteWhy()} Use auto-switching on the switcher, or add a simple keypad.`); }
+    S.cameras.forEach(c=>{ if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(c.name)}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
+    if(S.displays.some(d=>d.type==="Interactive display") && !S.sources.some(x=>x.type==="Room PC"||/Laptop/i.test(x.type))) n.push("[M|Video] Interactive display with no PC or laptop listed — touch needs a USB connection back to a computer.");
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1812,8 +1814,9 @@ function diagram(){
     if(m.ret) edge(dspId,"mic"+i,"audio",c==="Dante"||c==="USB"?c+" return":"return audio"); });
   S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device") return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
+  const lapIdx=S.sources.findIndex(x=>/Laptop/i.test(x.type)), usbHost=N.usb?"usb":pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; // where room USB peripherals land
   S.cameras.forEach((c,i)=>{ const id="cam"+i;
-    if(c.conn==="USB") edge(id,N.usb?"usb":pcIdx>=0?"s"+pcIdx:null,"usb","USB");
+    if(c.conn==="USB") edge(id,usbHost,"usb",usbHost&&usbHost==="s"+lapIdx?"USB (BYOD)":"USB");
     else if(c.conn==="IP / NDI") edge(id,"net","net","PoE · IP/NDI");
     else if(c.conn==="HDBaseT" && N["crx"+i]){ let a=id; if(N["ctx"+i]){ edge(id,"ctx"+i,"video","HDMI"); a="ctx"+i; } edge(a,"crx"+i,"video","HDBaseT"); edge("crx"+i,N.avb?"avb":coreId,"video","HDMI"); }
     else edge(id,N.avb?"avb":coreId,"video",c.conn);
@@ -1824,6 +1827,12 @@ function diagram(){
     if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
     if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
   if(N.usb && dspId && !usbHub) edge("usb",dspId,"usb","USB audio");
+  // BYOD: each laptop's USB cable to the USB bridge
+  if(N.usb) S.sources.forEach((x,i)=>{ if(/Laptop/i.test(x.type)) edge("s"+i,"usb","usb","USB"); });
+  // conferencing PC uses the DSP as its speaker/mic over USB (when no USB bridge does it)
+  if(!N.usb && pcIdx>=0 && dspId && S.conf.farEnd) edge(dspId,"s"+pcIdx,"usb","USB audio");
+  // interactive displays send touch back over USB
+  S.displays.forEach((d,j)=>{ if(d.type==="Interactive display"){ const h=pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; edge("d"+j,h,"usb","USB touch"); } });
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
   if(!dspId && N.amp){ const pth=noDspAudioPath();
