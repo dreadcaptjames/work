@@ -990,7 +990,8 @@ Audio(){
   <div class="note">${aecSummary()}</div>
   <h3 style="font-size:1rem;margin:1rem 0 .2rem">Microphones</h3>${mics||'<div class="empty">No microphones. Add some if people in the room need to be heard (conferencing or reinforcement).</div>'}
   <div class="addrow"><button onclick="S.audio.mics.push({type:'Ceiling array',qty:1});save();render()">＋ Add microphones</button></div>
-  ${a.speakerCount==="" && spkEstimate() ? `<div class="note">Estimated ${esc(a.speakers.toLowerCase())} speakers: <b>${spkEstimate()}</b>${a.speakers==="Ceiling"?` — ${spkSpacing()} ft spacing for a ${ceilH()} ft ceiling${+S.project.height?"":" (assumed)"}`:""}.</div>`:""}`;
+  ${mxa902Speaker()?`<div class="note">The MXA902's built-in loudspeaker is the room speaker — no separate speakers or amp. Pick a speaker type above to add them anyway.</div>`:""}
+  ${a.speakerCount==="" && spkEstimate() && !mxa902Speaker() ? `<div class="note">Estimated ${esc(a.speakers.toLowerCase())} speakers: <b>${spkEstimate()}</b>${a.speakers==="Ceiling"?` — ${spkSpacing()} ft spacing for a ${ceilH()} ft ceiling${+S.project.height?"":" (assumed)"}`:""}.</div>`:""}`;
 },
 Cameras(){
   const CT=["PTZ","Fixed wide","Intelligent / auto-framing","Video bar (camera + mics + speakers)"];
@@ -1236,7 +1237,7 @@ function checks(){
     { const k=kitMics(); if(k){ const nk=a.mics.reduce((t,m)=>t+(+m.qty||1),0);
       n.push(`[L|Audio] Shure kit${nk>1?"s":""} (${[...new Set(k)].join(", ")}): the mic's IntelliMix does echo cancelling and automixing, and the ANIUSB-MATRIX gives USB to the room PC/laptop — no separate DSP.`);
       if(nk>1) n.push(`[M|Audio] ${nk} kits means ${nk} separate USB audio devices — the PC can only use one. For more than one mic, use one ANIUSB-MATRIX (or a P300) with plain MXA mics instead of multiple kits.`);
-      if(k.includes("MXA902W-S-USB") && ["Ceiling","Pendant","Wall-mount"].includes(a.speakers)) n.push("[M|Audio] The MXA902 has a built-in loudspeaker — you may not need separate speakers; if you keep them, mute the MXA902's speaker."); } }
+      if(k.includes("MXA902W-S-USB") && ["Ceiling","Pendant","Wall-mount"].includes(a.speakers) && a._spkSet) n.push("[M|Audio] The MXA902 has a built-in loudspeaker — you may not need separate speakers; if you keep them, mute the MXA902's speaker."); } }
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1301,13 +1302,17 @@ const MIC_KITS=new Set(["MXA920W-R+USB-V","MXA902W-S-USB"]);
 function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.mics.length) return null;
   const ks=a.mics.map((m,i)=>mm[m.type]&&!blindC("mic"+i)?pickOf({key:"mic"+i,catKey:mm[m.type]})[1]:null);
   return ks.every(k=>k&&MIC_KITS.has(k))?ks:null; }
+// MXA902 has its own loudspeaker (PoE+ powered): it is the room speaker unless the user picked another speaker type
+function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling array":"mic_ceiling"};
+  return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
 function needsDSP(){
   const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
   if(usbBridgeIsDsp()) return null;
   if(a.dsp==="auto" && kitMics() && !a.speech) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
-  if(hasBar() && !a.mics.length) return null; // the bar's own processing; room speakers (if any) run from its audio out to the amp
+  if(hasBar() && !a.mics.length) return null;
+  if(mxa902Speaker() && kitMics()) return null; // the bar's own processing; room speakers (if any) run from its audio out to the amp
   if(a.program && (+a.speakerCount>0 || !["Display speakers only","Video bar speakers"].includes(a.speakers))) return "Small fixed DSP";
   return null;
 }
@@ -1365,7 +1370,7 @@ function items0(){
   a.mics.forEach((m,i)=>m.type==="Custom audio device"?add("mic"+i,"Audio",(m.name||"Custom audio device")+(m.conn?" ("+m.conn+")":""),"custom",+m.qty||1,m.ret?"two-way: send + receive audio":""):add("mic"+i,"Audio","Mic — "+m.type,mmap[m.type],+m.qty||1,/^Wireless/.test(m.type)?`${+m.qty||1} channel${(+m.qty||1)>1?"s":""} — receivers: ${Math.ceil((+m.qty||1)/4)} quad or ${+m.qty||1} single, frequency coordination on site`:""));
   const spkMap={"Ceiling":"spk_ceiling","Pendant":"spk_wall","Wall-mount":"spk_wall","Line array / PA":"spk_line"};
   const nSpk=spkCount();
-  if(spkMap[a.speakers]){
+  if(spkMap[a.speakers] && !mxa902Speaker()){
     add("spk","Audio",a.speakers+" speakers",spkMap[a.speakers],nSpk||"TBD",a.speakerCount?"":"estimated from room size");
     const amp=ampSize(nSpk), pm=pickOf({key:"amp",catKey:"amp"})[1], aw=AMPW[pm], need=ampNeedW();
     add("amp","Audio","Amplifier","amp",aw&&nSpk?Math.max(1,Math.ceil(need/aw)):amp.qty,amp.note+(aw&&nSpk?` · ${pm} ≈ ${aw} W`:""));
