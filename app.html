@@ -655,6 +655,7 @@ function needs(it){
   return r;
 }
 const c2fn=()=>[S.control.presets&&"camera presets",S.control.screen&&"screen/lift",S.control.lighting&&"lighting",S.control.shades&&"shades"].filter(Boolean);
+const spkMap0={"Ceiling":1,"Pendant":1,"Wall-mount":1,"Line array / PA":1};
 // What the control processor has to drive (CTL rules): typed counts + things the design implies
 // big AV-over-IP systems: split across stacked switches (≤ 40 devices each, leaving spare ports on 48-port units)
 function netswQty(){ const n=typeof LAST_PORTS!=="undefined"?LAST_PORTS.length:0; return n>40?Math.ceil(n/40):1; }
@@ -829,8 +830,11 @@ function pickRow(path,cur,opts,labels){ return `<div class="pickrow">${opts.map(
 function setPath(path, val){
   const keys = path.split("."); let o = S;
   for(let i=0;i<keys.length-1;i++) o = (o[keys[i]] ??= {});
-  o[keys.at(-1)] = val; save();
+  o[keys.at(-1)] = val; barSpeakerDefault(); save();
 }
+// A video bar has its own speakers: when one goes in and the speakers are still on the untouched default, use the bar's
+document.addEventListener("change",e=>{ const k=e.target&&e.target.dataset&&e.target.dataset.k; if(k==="audio.speakers") S.audio._spkSet=true; },true);
+function barSpeakerDefault(){ const a=S.audio; if(hasBar() && a.speakers==="Ceiling" && a.speakerCount==="" && !a.speech && !a._spkSet) a.speakers="Video bar speakers"; }
 document.addEventListener("input", e => {
   const k = e.target.dataset.k; if(!k) return;
   const v = e.target.type==="checkbox" ? e.target.checked : (e.target.type==="number" ? +e.target.value : e.target.value);
@@ -921,7 +925,7 @@ Audio(){
   ${chk("Program audio (play source audio in the room)","audio.program",a.program)}
   ${chk("Speech reinforcement (amplify presenters)","audio.speech",a.speech)}
   ${chk("Assistive listening required","audio.assist",a.assist)}
-  <div class="grid">${sel("Speaker type","audio.speakers",["Ceiling","Pendant","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers,true)}
+  <div class="grid">${sel("Speaker type","audio.speakers",[...(hasBar()||a.speakers==="Video bar speakers"?["Video bar speakers"]:[]),"Ceiling","Pendant","Wall-mount","Soundbar","Display speakers only","Line array / PA"],a.speakers,true)}
   ${sel("Speaker wiring","audio.spkWiring",["Auto","70 V","Low-Z (8 Ω)"],a.spkWiring||"Auto",true)}
   ${field("Audio zones","audio.zones",a.zones||1,"number",'data-rc="1"')}
   ${field("Speaker qty","audio.speakerCount",a.speakerCount,"number")}
@@ -1034,7 +1038,7 @@ function behaviorUI(){ if(S.displays.length<2) return "";
 function addDisplay(n=1){ for(let i=0;i<n;i++){ const k=S.displays.length+1; S.displays.push({id:uid(),name:"Display "+k,type:"Flat panel",size:"",res:"4K",loc:"Front of room",dist:""}); } save(); render(); }
 function addSource(t="Laptop (HDMI/USB-C)"){ const k=S.sources.length+1; S.sources.push({id:uid(),name:t.split(" (")[0]+" "+k,type:t,loc:t.includes("PC")||t.includes("IPTV")||t.includes("player")?"Equipment rack":"Table",audio:true}); save(); render(); }
 function addCamera(q){ const k=S.cameras.length+1; q=q||["Camera","PTZ","Front wall","Whole room"];
-  S.cameras.push({id:uid(),name:q[0]+(q[0]==="Camera"?" "+k:""),type:q[1],mount:q[2],purpose:q[3],conn:q[1].startsWith("Video bar")||q[1]==="Fixed wide"?"USB":"IP / NDI",tracking:q[1].startsWith("Intelligent")}); save(); render(); }
+  S.cameras.push({id:uid(),name:q[0]+(q[0]==="Camera"?" "+k:""),type:q[1],mount:q[2],purpose:q[3],conn:q[1].startsWith("Video bar")||q[1]==="Fixed wide"?"USB":"IP / NDI",tracking:q[1].startsWith("Intelligent")}); barSpeakerDefault(); save(); render(); }
 function hasBar(){ return S.cameras.some(c=>c.type.startsWith("Video bar")); }
 function del(path,i){ const keys=path.split("."); let o=S; keys.forEach(k=>o=o[k]); o.splice(i,1); save(); render(); }
 function toggleRoute(s,d,v){ S.routes[s+"|"+d]=v; save(); render(); }
@@ -1131,7 +1135,7 @@ function checks(){
       if(cap===undefined) n.push(`${esc(m)}: AEC capacity not listed — confirm it supports ${ch} AEC channel(s).`);
       else if(cap!=="sw" && ch>cap) n.push(`${esc(m)} has ${cap} AEC channels but ${ch} are needed — step up a model or reduce mic channels.`);
       else if(cap==="sw") n.push(`${esc(m)}: confirm Q-SYS AEC licensing covers ${ch} channel(s).`); }
-    if(!S.audio.mics.length) n.push("AEC is on but no microphones are listed.");
+    if(!S.audio.mics.length && !hasBar()) n.push("AEC is on but no microphones are listed.");
   }
   { const L=items(), c=L.find(i=>i.key==="core");
     if(c && !blindC("core")){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${S.sources.length}×${needOuts()} — pick a larger model, or switch to AV over IP.`); }
@@ -1159,6 +1163,9 @@ function checks(){
     if(has("proc") && ctlSimple()) n.push("[L|Control] Simple room — check whether the switcher's built-in control or a MediaLink-style keypad can replace the processor.");
     { const c=it.find(i=>i.key==="core"); if(c && c.catKey==="matrix" && S.infra.eco==="crestron" && (S.sources.length>8||needOuts()>8)) n.push(`[M|Video] Crestron's current list has no matrix larger than 8×8 (the DM-MD card frames are discontinued) — for ${S.sources.length}×${needOuts()} use DM NVX (set Switching to AV over IP), or a matrix from another brand.`); }
     { const b=it.find(i=>i.catKey==="cam_bar"); if(b){ const m=pickOf(b)[1]; if(m&&!(SPEC[m]&&SPEC[m].len)) n.push(`[M|Cameras] ${m}: the manufacturer gives no rated room depth — confirm it covers a ${+S.project.length?S.project.length+" ft":"this"} room before specifying.`); } }
+    if(a.speakers==="Video bar speakers" && !hasBar()) n.push("[H|Audio] Speakers are set to the video bar's, but there's no video bar in Cameras — pick a speaker type or add the bar.");
+    if(hasBar() && spkMap0[a.speakers]) n.push(`[M|Audio] Video bar plus ${a.speakers.toLowerCase()} speakers: turn the bar's speakers off and feed the room speakers from the bar's audio out (or a DSP) so its echo canceller hears what the room hears.`);
+    if(hasBar() && a.speakers==="Video bar speakers" && +S.project.length>20) n.push(`[M|Audio] ${S.project.length} ft room on the bar's speakers alone — people at the back may struggle to hear the far end; consider ceiling speakers fed from the bar.`);
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1223,7 +1230,8 @@ function needsDSP(){
   if(usbBridgeIsDsp()) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
-  if(a.program && (+a.speakerCount>0 || a.speakers!=="Display speakers only")) return "Small fixed DSP";
+  if(hasBar() && !a.mics.length) return null; // the bar's own processing; room speakers (if any) run from its audio out to the amp
+  if(a.program && (+a.speakerCount>0 || !["Display speakers only","Video bar speakers"].includes(a.speakers))) return "Small fixed DSP";
   return null;
 }
 
