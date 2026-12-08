@@ -312,7 +312,7 @@ const CAT = {
 
   // ---- Audio processing ----
   dsp_open:[
-    ["Shure","IntelliMix P300","Conferencing DSP for Shure mics, AEC, USB","*","sm"],
+    ["Shure","P300-IMX","IntelliMix P300 — conferencing DSP for Shure mics, AEC, Dante + USB","*","sm"],
     ["Biamp","TesiraFORTÉ X 400","Open-arch DSP, AEC, Dante, USB","*","sm"],
     ["Biamp","TesiraFORTÉ X 800","Open-arch DSP, 8-ch AEC","*","m"],
     ["Biamp","TesiraFORTÉ X 1600","Open-arch DSP, high channel count","*","ml"],
@@ -327,7 +327,7 @@ const CAT = {
     ["Symetrix","Prism 12x12","Open-arch DSP, Dante","*","m"],
     ["Symetrix","Radius NX 12x8","Open-arch DSP, Dante, AEC options","*","m"]],
   dsp_small:[
-    ["Shure","IntelliMix P300","Compact AEC DSP, Dante + USB","*","s"],
+    ["Shure","P300-IMX","IntelliMix P300 — compact AEC DSP, Dante + USB","*","s"],
     ["Symetrix","Prism 4x4","Compact open-arch DSP","*","s"],
     ["Biamp","TesiraFORTÉ X 400","Compact DSP","*","sm"],
     ["Q-SYS","Core Nano","Small Q-SYS core","qsys","s"]],
@@ -625,7 +625,7 @@ const SPEC = {
   "CP4N":{com:3,ir:8,relay:8,io:8},"MC4-R":{com:1,ir:2,relay:2,io:2},"RMC4":{com:1,ir:2},
   "IPCP Pro 250 xi":{com:2,ir:1,relay:2,io:4},"IPCP Pro 350 xi":{com:3,ir:4,relay:4,io:4},"IPCP Pro 550 xi":{com:8,ir:8,relay:8,io:4},
   "NX-1200":{com:2,ir:2,relay:0,io:4},"NX-2200":{com:4,ir:4,relay:4,io:4},
-  "IntelliMix P300":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:4,aout:4},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
+  "P300-IMX":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:4,aout:4},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
   "Core Nano":{ain:0,aout:0},"Core 8 Flex":{ain:8,aout:8},"Core 110f":{ain:16,aout:16},"Core 24f":{ain:16,aout:16},"Core 510i":{ain:32,aout:32},
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
   "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
@@ -683,7 +683,7 @@ function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
 const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
 const AUDIO_NET={
-  "MXA925":"DA","MXA920":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","IntelliMix P300":"DA","ANIUSB-MATRIX":"DA","ULX-D":"D","Axient Digital":"D","MXW":"D",
+  "MXA925":"DA","MXA920":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","P300-IMX":"DA","ANIUSB-MATRIX":"DA","ULX-D":"D","Axient Digital":"D","MXW":"D",
   "TeamConnect Ceiling 2":"DA","TeamConnect Ceiling Medium":"DA","ATND1061":"D",
   "Parlé TCM-X":"V","Parlé TCM-XA":"V","Parlé TTM-X":"V","Tesira AMP-450BP":"V","TesiraFORTÉ X 400":"DVA","TesiraFORTÉ X 800":"DVA","TesiraFORTÉ X 1600":"DVA","TesiraSERVER-IO":"V",
   "Core Nano":"QADl","Core 8 Flex":"QADl","Core 110f":"QADl","Core 24f":"QADl","Core 510i":"QADl","NV-32-H (Core Capable)":"QDl","NM-T1":"Q","CX-Q 2K4":"Q","CX-Q 4K4":"Q","CX-Q 8K4":"Q","I/O-USB Bridge":"Q",
@@ -716,14 +716,14 @@ const AUDIO_OUT=new Set(["HD-MD2X1-8K","HD-MD4X1-4KZ-E","HD-MD4X2-4KZ-E","HD-PS4
 function noDspAudioPath(){ // where speaker audio comes from when there is no DSP
   const c=items().find(i=>i.key==="core"); if(!c) return {from:"display",ok:false};
   if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
-const AEC_CAP = {"TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"IntelliMix P300":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
+const AEC_CAP = {"TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
 const NETPORT = {
   "HD-PS622":"LAN","HD-PS402":"LAN","IN1608 xi":"LAN","IN1606":"LAN","AT-OME-PS62":"LAN","NV-32-H (Core Capable)":"Q-LAN",
   "DXP 84 HD 4K PLUS":"LAN","DXP 88 HD 4K PLUS":"LAN","DXP 168 HD 4K PLUS":"LAN","AT-UHD-PRO3-88M":"LAN",
   "AMP-X300":"LAN","CX-Q 2K4":"Q-LAN","NetPA U 1004":"PoE+ · Dante",
   "MXA925":"PoE+ · Dante","MXA920":"PoE · Dante","MXA310":"PoE · Dante","TeamConnect Ceiling 2":"PoE · Dante","Parlé TCM-X":"PoE · network audio","NM-T1":"PoE · Q-LAN","ULX-D":"Dante",
-  "TesiraFORTÉ X 400":"Dante · LAN","TesiraFORTÉ X 800":"Dante · LAN","IntelliMix P300":"PoE · Dante","Core Nano":"Q-LAN","Core 8 Flex":"Q-LAN",
+  "TesiraFORTÉ X 400":"Dante · LAN","TesiraFORTÉ X 800":"Dante · LAN","P300-IMX":"PoE · Dante","Core Nano":"Q-LAN","Core 8 Flex":"Q-LAN",
   "HD-PS401":"LAN","IN1604":"LAN","DTP3 CrossPoint 42":"LAN","DXP 44 HD 4K PLUS":"LAN","DXP 1616 HD 4K PLUS":"LAN","DM-MD8X8-CPU3":"LAN","DM-MD16X16-CPU3":"LAN","DM-MD32X32-CPU3":"LAN","AT-UHD-PRO3-66M":"LAN","VS-88H2":"LAN",
   "CX-Q 4K4":"Q-LAN","CX-Q 8K4":"Q-LAN","NetPA U 1002":"PoE+ · Dante","Tesira AMP-450BP":"PoE+ · AVB","Quattrocanali 4804 DSP+D":"Dante · LAN",
   "MXA902":"PoE+ · Dante","MXA710":"PoE · Dante","TeamConnect Ceiling Medium":"PoE · Dante","Parlé TCM-XA":"PoE+ · network audio","Parlé TTM-X":"PoE · network audio","ATND1061":"PoE · Dante","Axient Digital":"Dante","MXW":"Dante",
@@ -751,9 +751,14 @@ function applyCatalog(){ _catVer++;
   CATALOG_INFO={};
   Object.entries(catalogLists()).forEach(([brand,L])=>{ const prods=L.products||[]; if(!prods.length) return;
     const have=new Set(), base=s=>window.CatalogImport?CatalogImport.baseModel(s):s, names=(L.all||prods.map(p=>p.m)); names.forEach(n=>{ have.add(normM(n)); have.add(normM(base(n))); });
+    // list SKUs often extend the family name (MXA920 → MXA920W-S, ULX-D → ULXD4Q, P300 → P300-IMX): match on the normalised prefix, and on product descriptions
+    const NN=names.map(normM), DD=prods.map(p=>normM(p.d)).join("|");
+    const pre=c=>c.length>=3 && NN.some(n=>n===c||(n.startsWith(c)&&(/[A-Z]$/.test(c)||!/[0-9]/.test(n[c.length]))));
+    const onList=m=>{ const w=String(m).split(" "), cands=[normM(m),normM(base(m)),normM(w[w.length-1]),normM(w.slice(1).join(" "))].filter(c=>c.length>=3);
+      return cands.some(c=>have.has(c)||pre(c)) || fam(m) || (normM(m).length>=6 && DD.includes(normM(m))); };
     const fam=m=>{ const u=String(m).toUpperCase(); return names.some(n=>{ const N=String(n).toUpperCase(); return N.startsWith(u+" ")||N.startsWith(u+"-"); }); };
     const hidden=[], added=[]; const bl=brand.toLowerCase();
-    Object.entries(CAT).forEach(([k,rows])=>{ CAT[k]=rows.filter(r=>{ if(r[0].toLowerCase()!==bl) return true; const last=String(r[1]).split(" ").pop(); const ok=have.has(normM(r[1]))||have.has(normM(base(r[1])))||fam(r[1])||(/^[A-Z0-9-]{4,}$/.test(last)&&have.has(normM(last))); if(!ok) hidden.push(r[1]); return ok; }); });
+    Object.entries(CAT).forEach(([k,rows])=>{ CAT[k]=rows.filter(r=>{ if(r[0].toLowerCase()!==bl) return true; const ok=onList(r[1]); if(!ok) hidden.push(r[1]); return ok; }); });
     const inCat=new Set(); Object.values(CAT).forEach(rows=>rows.forEach(r=>{ if(r[0].toLowerCase()===bl){ inCat.add(normM(r[1])); inCat.add(normM(base(r[1]))); } }));
     prods.forEach(p=>{ const sp=p.spec||{};
       p.cats.forEach(k=>{ if(!CAT[k]) return; if(CAT[k].some(r=>normM(r[1])===normM(p.m)||normM(base(r[1]))===normM(p.m))) return;

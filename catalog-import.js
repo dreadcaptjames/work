@@ -66,6 +66,7 @@
     if(/^UC-SB|video ?bar|video soundbar/i.test(m+" "+d)) return ["cam_bar"];
     if(/^(CLK|CLW|CBL|CCR-|SPKA|GL|SW-|C2N|TSW-.*-?KIT|CCR |IR |PI \d|AMK)/i.test(m)||/\bIPCP (Q|A)\b|\b(MA 70|SA)$|with Lin|LinkLicense/i.test(m)) return null;
     if(kit) return null;
+    if(/\b(tote )?bag\b|\bcover\b|transporter|\bstand\b|pole\b|access point/i.test(d.split(/\s(for|with)\s/i)[0])) return null; // bags, covers, stands, poles, wireless access points
     if(/^(FOX|eLink)\b/i.test(m)||/fiber optic|wireless (transmitter|receiver) for hdmi/i.test(d)) return null; // fiber / wireless links aren't modelled by the sketch
     // network AV
     if(/(network av|av-over-ip|av over ip|streaming).*(encoder\/decoder|encoder and decoder)/i.test(d)) return ["avoip_enc","avoip_dec"];
