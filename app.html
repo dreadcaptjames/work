@@ -1078,7 +1078,7 @@ Sketch(){
     <button class="sm ${S.view.netLines?"":"pri"}" onclick="S.view.netLines=false;save();render()">Tags</button><button class="sm ${S.view.netLines?"pri":""}" onclick="S.view.netLines=true;save();render()">Lines</button></div>
   <div class="diagram">${diagram()}</div><div class="hint noprint">Swipe the diagram sideways to see all of it →</div>
   <h3 style="font-size:1rem">Equipment sketch</h3>${bom()}
-  <h3 style="font-size:1rem">Review notes</h3>${reviewHTML()}
+  <div class="noprint"><h3 style="font-size:1rem">Review notes</h3>${reviewHTML()}</div>
   <div class="noprint" style="margin-top:1rem"><button class="pri" onclick="savePDF(this)">Download PDF</button> <button onclick="savePNG(this)">Download PNG</button> <button onclick="exportDrawio()">Download .drawio</button> <button onclick="downloadSVG()">Download SVG</button></div>`;
 }};
 
@@ -2429,7 +2429,7 @@ async function buildPDFBlob(){
   });
   // Open items
   const RV=review(), ST=designStatus(RV); const flags=["Design status: "+ST.name+" — "+ST.why,...RV.map(r=>`${r.id} [${r.sev}] ${r.sub}: ${r.text.replace(/<[^>]+>/g,"")}`)].map(t=>t.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"'));
-  if(flags.length){
+  if(false && flags.length){ // review notes stay in the app, not on the PDF
     if(y+160>PH-PM){ x=newPage(); y=head(x,"REVIEW NOTES"); } else { y+=40; }
     x.fillStyle="#0f1419"; x.font=`700 34px ${FONT}`; x.fillText("Review notes",PM,y); y+=56;
     x.font=`26px ${FONT}`;
