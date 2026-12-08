@@ -707,7 +707,7 @@ const SPEC = {
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
   "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"MXA920W-R+USB-V":{cov:900},"MXA902W-S-USB":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
   "Parlé TCM-X":{cov:400},"Parlé TCM-XA":{cov:400},"ATND1061":{cov:900},"NM-T1":{cov:400},
-  "UC-SB-P50":{len:15},"999-50909-000":{len:20},"Rally Bar Huddle":{len:10},"Rally Bar Mini":{len:13},"Rally Bar":{len:16},"Rally Bar 2":{len:20},"MeetUp 2":{len:13},"MeetingBar A25":{len:12},"MeetingBar A50":{len:26},"UVC40 E2":{len:13},"UVC34":{len:12},"SmartVision 60":{len:20},"Studio X52":{len:16},"Studio X72":{len:22},
+  "UC-SB-P50":{len:15},"999-50909-000":{len:20},"Rally Bar Huddle":{len:15},"Rally Bar Mini":{len:15},"Rally Bar":{len:23},"Rally Bar 2":{len:23},"MeetUp 2":{len:13},"MeetingBar A25":{len:12},"MeetingBar A50":{len:26},"UVC40 E2":{len:13},"UVC34":{len:12},"SmartVision 60":{len:20},"Studio X52":{len:16},"Studio X72":{len:22},
   "Neat Bar":{len:13},"Neat Bar Pro":{len:20},"MeetingBar A10":{len:15},"MeetingBar A30":{len:16},"MeetingBar A40":{len:20},
   "Rally Camera":{zoom:15},"NC-12x80":{zoom:12},"NC-20x60":{zoom:20},"1 Beyond i12":{zoom:12},"1 Beyond i20":{zoom:20},"RoboSHOT 12E HDBT":{zoom:12},"RoboSHOT 30E HDBT":{zoom:30},"RoboSHOT 30E-M":{zoom:30},"PrimeSHOT 20 HDMI":{zoom:20},"EasyIP 10":{zoom:10},"EasyIP 20":{zoom:20},
   "AV Bridge Mini":{vin:1},"AV Bridge Nano":{vin:1},"AV Bridge 2x1":{vin:2},"EasyIP Mixer":{vin:4},"AV Bridge MatrixMIX":{vin:8},"I/O-USB Bridge":{vin:2},
@@ -722,7 +722,9 @@ function needs(it){
   const k=it.catKey, len=+S.project.length||0, seats=+S.project.seats||0, r={};
   if(k==="dsp_open"||k==="dsp_small"){ const am=analogMics(); r.ain=[am,`${am} analog mic input${am==1?"":"s"}`]; const ap=items0Amp(); const z=Math.max(1,+S.audio.zones||1); r.aout=[ap&&NETPORT[ap]?1:Math.max(2,z),ap&&NETPORT[ap]?"program output (network amp)":z>1?`${z} speaker zones`:"amp + program outputs"]; }
   if(k==="mic_ceiling" && roomArea()){ const q=+(S.audio.mics.find(m=>m.type==="Ceiling array")||{}).qty||1; r.cov=[Math.ceil(roomArea()/q),`${roomArea()} sq ft ÷ ${q} unit${q>1?"s":""}`]; }
-  if((k==="cam_bar"||k==="vc_teams") && len) r.len=[len,`${len} ft room depth`];
+  if((k==="cam_bar"||k==="vc_teams") && len){ // add-on table/ceiling mics cover the far end (~11.5 ft radius each), so the bar only has to reach the near part of the room
+    const ext=S.audio.mics.some(m=>/Table boundary|Ceiling array/.test(m.type)), need=ext?Math.max(0,len-11):len;
+    if(need) r.len=[need,ext?`${len} ft room depth, less ~11 ft covered by the add-on mics`:`${len} ft room depth`]; }
   if(k==="cam_ptz" && len){ const z=len<=20?0:len<=35?12:20; if(z) r.zoom=[z,`${len} ft to the far seats`]; }
   if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined" && LAST_PORTS.length){ const n=LAST_PORTS.length, q=netswQty(), per=Math.ceil(n/q), need=Math.max(per+2,Math.ceil(per*1.2)); r.ports=[need,`${n} network devices${q>1?` over ${q} switches`:""} + ~20% spare`]; }
   if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined"){ const pe=LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length; if(pe) r.poe=[pe,`${pe} PoE device${pe>1?"s":""}`]; }
