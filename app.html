@@ -1321,7 +1321,10 @@ function needsDSP(){
 
 // Build structured equipment list: {key, cat, role, catKey, qty, note}
 let _itSig=null,_itVal=null;
-function items(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
+const NONE="__none__";
+// items(): what's in the design. Lines set to "None" on the Sketch step drop out of the sketch, BOM export and checks.
+function items(){ return allItems().filter(i=>S.picks[i.key]!==NONE); }
+function allItems(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
 function items0(){
   const L=[], add=(key,cat,role,catKey,qty,note="")=>{ if(qty>0||qty==="TBD") L.push({key,cat,role,catKey,qty,note}); };
   const core=recommendCore().name, avoip=core.startsWith("AV over IP"), direct=core.startsWith("Direct");
@@ -1580,7 +1583,7 @@ function customFields(it){ const f=CFIELDS[it.catKey]||(it.key==="core"?SW_F:nul
     if(t==="b") return `<label class="xf"><input type="checkbox" data-k="${dk}" data-rc="1" ${sp[k]?"checked":""}> ${l}</label>`;
     if(t==="s") return `<label class="cf">${l}<select data-k="${dk}" data-rerender="1">${o.map(x=>`<option value="${esc(x)}" ${(sp[k]||"")===x?"selected":""}>${esc(x||"None / analog")}</option>`).join("")}</select></label>`;
     return `<label class="cf">${l}<input type="number" inputmode="numeric" min="0" data-k="${dk}" data-rc="1" value="${esc(sp[k]??"")}"></label>`; }).join("")}</div>`; }
-function setPick(k,v){ S.picks[k]=v; if(v===CUSTOM){ S.custom=S.custom||{}; S.custom[k]=S.custom[k]||{brand:"",model:"",desc:""}; } save(); render(); }
+function setPick(k,v){ if(v==="") { delete S.picks[k]; save(); render(); return; } S.picks[k]=v; if(v===CUSTOM){ S.custom=S.custom||{}; S.custom[k]=S.custom[k]||{brand:"",model:"",desc:""}; } save(); render(); }
 // What a custom item does, so it can be wired into the sketch
 const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (display / recorder)"],["audio","Audio to/from the DSP"],["ctl","Controlled by the control processor"],["net","On the network (switch port)"],["poe","Needs PoE"],["usb","USB to the room PC"]];
 // Cameras like the RoboSHOT HDBT models send HDBaseT themselves: they only need a receiver
@@ -1593,15 +1596,16 @@ function delExtra(id){ S.extras=S.extras.filter(x=>x.id!==id); save(); render();
 
 function bom(){
   const CATS=["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"];
-  const rows=items().map(it=>{
+  const rows=allItems().map(it=>{
     if(it.extra){ const x=it.extra, i=S.extras.indexOf(x), f=(k,ph,cls="")=>`<input class="${cls}" placeholder="${ph}" data-k="extras.${i}.${k}" data-rc="1" value="${esc(x[k])}">`;
       return `<tr class="xrow"><td class="cat"><select data-k="extras.${i}.cat" data-rc="1">${opts(CATS,x.cat)}</select></td>
       <td class="itm">${f("role","Item (e.g. Rack fan)","extra-role")}<div class="cust">${f("brand","Brand")}${f("model","Model")}</div>${f("desc","Description (optional)")}</td>
       <td class="c qty"><input type="number" inputmode="decimal" min="1" data-k="extras.${i}.qty" data-rc="1" value="${esc(x.qty)}" style="width:4.5rem;text-align:center"></td>
       <td class="nt">${f("note","Notes")}<button class="sm noprint" onclick="delExtra('${x.id}')" style="margin-top:.3rem">Remove</button></td></tr>
       <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</td></tr>`; }
+    if(S.picks[it.key]===NONE) return `<tr style="opacity:.55"><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br><select class="noprint-sel" onchange="setPick('${it.key}',this.value)"><option value="${NONE}" selected>None — not in this design</option><option value="">Put it back (auto pick)</option></select></td><td class="c qty">—</td><td class="nt q">Removed from the sketch and equipment list</td></tr>`;
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
-    const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option></select>`:"";
+    const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
     const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">${customFields(it)}`:"";
     return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div></td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
   }).join("");
