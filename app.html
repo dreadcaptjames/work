@@ -488,15 +488,17 @@ const CAT = {
     ["Panasonic","AW-UE40","4K PTZ","*","m"],
     ["Panasonic","AW-UE80","4K PTZ, NDI","*","ml"],
     ["Sony","SRG-X400","4K PTZ","*","ml"],
-    ["AVer","CAM520 Pro3","PTZ, PoE/USB","*","sm"],
-    ["Huddly","L1","Intelligent wide, AI framing","*","sm"]],
+    ["AVer","CAM520 Pro3","PTZ, PoE/USB","*","sm"]],
   cam_fixed:[
+    ["Huddly","L1","92° wide, 5× digital PTZ + Genius Framing, medium/large rooms (to ~33 ft) — PoE camera, USB to the PC via the included USB-to-PoE adapter (Cat cable up to 100 m)","*","ml"],
+    ["Crestron","UC-CAM-L1","Huddly L1 for Crestron Flex — 92° wide, 5× digital PTZ + Genius Framing, medium/large rooms (to ~33 ft) — PoE camera, USB to the PC via the included USB-to-PoE adapter (Cat cable up to 100 m)","crestron","ml"],
     ["Huddly","IQ","Fixed wide-angle, AI framing, USB","*","s"],
     ["Logitech","Sight","Tabletop 315° AI companion camera","*","sm"],
     ["AVer","CAM340+","4K fixed wide, USB","*","s"],
     ["Vaddio","EasyIP 30","Wide ePTZ IP camera, PoE+","*","s"]],
   cam_intel:[
-    ["Huddly","L1","Intelligent wide, AI framing, IP/PoE","*","sm"],
+    ["Huddly","L1","92° wide, 5× digital PTZ + Genius Framing, medium/large rooms (to ~33 ft) — PoE camera, USB to the PC via the included USB-to-PoE adapter (Cat cable up to 100 m)","*","ml"],
+    ["Crestron","UC-CAM-L1","Huddly L1 for Crestron Flex — 92° wide, 5× digital PTZ + Genius Framing, medium/large rooms (to ~33 ft) — PoE camera, USB to the PC via the included USB-to-PoE adapter (Cat cable up to 100 m)","crestron","ml"],
     ["Logitech","Rally Camera","PTZ with auto-framing","*","sm"],
     ["Poly","Studio E70","Dual-lens camera with speaker framing","*","m"],
     ["Crestron","1 Beyond i12","Auto-tracking PTZ","crestron","m"],
@@ -1227,7 +1229,7 @@ function checks(){
     if(tvRemote()){ if(tvRemoteOK()){ n.push(`[M|Video] TV remote control: confirm the display has ${S.sources.length} free HDMI inputs${+S.control.tvInputs?"":` (${tvInputs()} assumed)`} and that each source's cable reaches it (USB-C laptops need a USB-C cable or adapter at the display).`);
         n.push("[L|Audio] Audio comes from the display's speakers, or its audio out to a soundbar/amp — volume is on the TV remote."); }
       else n.push(`[H|Control] TV remote can't switch sources here: ${tvRemoteWhy()} Use auto-switching on the switcher, or add a simple keypad.`); }
-    S.cameras.forEach(c=>{ if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(c.name)}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
+    S.cameras.forEach((c,ci)=>{ const cm=camModel(ci); if(/(^|\b)(L1|UC-CAM-L1)$/.test(cm)) return; if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(c.name)}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
     if(S.displays.some(d=>d.type==="Interactive display") && !S.sources.some(x=>x.type==="Room PC"||/Laptop/i.test(x.type))) n.push("[M|Video] Interactive display with no PC or laptop listed — touch needs a USB connection back to a computer.");
     S.displays.forEach(d=>{ const mt=mountType(d); if(MOUNT_CAT[mt]&&!mt.startsWith("Projector")&&!+d.size) n.push(`[M|Mounting] ${esc(d.name)}: screen size not set — the mount is sized for a 65" display.`);
       if(mt==="Ceiling"||mt.startsWith("Projector")) n.push(`[M|Mounting] ${esc(d.name)}: ceiling mount — confirm structure above the ceiling and the drop length for the extension column.`);
@@ -1307,6 +1309,8 @@ function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.m
 // MXA902 has its own loudspeaker (PoE+ powered): it is the room speaker unless the user picked another speaker type
 function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling array":"mic_ceiling"};
   return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
+function camModel(i){ const c=S.cameras[i]; if(!c) return ""; const cat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
+  const it=items().find(x=>x.catKey===cat&&/^cam/.test(x.key)); return it?pickOf(it)[1]:""; }
 function needsDSP(){
   const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
   if(usbBridgeIsDsp()) return null;
