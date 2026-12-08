@@ -399,8 +399,6 @@ const CAT = {
 
   // ---- Microphones ----
   mic_ceiling:[
-    ["Shure","MXA920W-R+USB-V","Kit: MXA920 round ceiling array + ANIUSB-MATRIX, pre-routed — USB to the PC, no DSP needed","*","sm"],
-    ["Shure","MXA902W-S-USB","Kit: MXA902 ceiling array with built-in loudspeaker + ANIUSB-MATRIX — small/medium rooms, no DSP needed","*","s"],
     ["Shure","MXA925","Ceiling array, automatic coverage, AI AEC, dual RJ45","*","sml"],
     ["Shure","MXA920","Ceiling array, automatic coverage (previous generation)","*","ml"],
     ["Shure","MXA902","Ceiling array with integrated speaker","*","sm"],
@@ -409,7 +407,9 @@ const CAT = {
     ["Biamp","Parlé TCM-X","Ceiling beam-tracking mic","*","sm"],
     ["Biamp","Parlé TCM-XA","Ceiling beam-tracking mic with speaker","*","s"],
     ["Audio-Technica","ATND1061","Beamforming ceiling array","*","ml"],
-    ["Q-SYS","NM-T1","Network ceiling mic","qsys","sm"]],
+    ["Q-SYS","NM-T1","Network ceiling mic","qsys","sm"],
+    ["Shure","MXA920W-R+USB-V","Kit: MXA920 round ceiling array + ANIUSB-MATRIX, pre-routed — USB to the PC, no DSP needed","*","sm"],
+    ["Shure","MXA902W-S-USB","Kit: MXA902 ceiling array with built-in loudspeaker + ANIUSB-MATRIX — small/medium rooms, no DSP needed","*","s"]],
   mic_table:[
     ["Shure","MXA310","Table array","*","sm"],
     ["Shure","MXA710","Linear array (table or wall)","*","sm"],
@@ -1311,6 +1311,32 @@ function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling a
   return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
 function camModel(i){ const c=S.cameras[i]; if(!c) return ""; const cat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
   const it=items().find(x=>x.catKey===cat&&/^cam/.test(x.key)); return it?pickOf(it)[1]:""; }
+// ---- Mounting considerations per equipment line (shown on the Sketch step and in the CSV) ----
+function mountNote(it){ const k=it.catKey||"", ceil=S.project.ceiling||"Unknown", hard=/Open|Hard/.test(ceil);
+  if(/^mount_|^disp_/.test(it.key)||it.extra) return "";
+  if(/^cam_(ptz|fixed|intel)$/.test(k)){ const cs=S.cameras.filter(c=>({"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel"})[c.type]===k);
+    const m=[...new Set(cs.map(c=>c.mount||""))].filter(Boolean);
+    return m.map(x=>/Ceiling/i.test(x)?"ceiling mount / drop pole — confirm structure above":/Display/i.test(x)?"display-top or under-display bracket (check the display mount has room)":/Lectern/i.test(x)?"lectern or shelf mount":"wall bracket at eye height (often included — confirm), blocking in the wall").join("; ")||"wall or shelf bracket — confirm what's included"; }
+  if(k==="cam_bar") return "display mount kit (above/below the screen) or wall bracket — check it clears the display mount";
+  if(k==="mic_ceiling") return ceil==="Suspended (tile)"?"drops into a 2×2 ceiling tile — tile bridge / support per model; seismic wire where required":hard?`${ceil.toLowerCase()} ceiling — hanging (pendant) or flush-mount kit, confirm height above talkers`:"tile, hanging or flush-mount kit depending on the ceiling — ceiling type not set";
+  if(k==="mic_table"||k==="mic_goose") return "table cutout / grommet and cable path through the table";
+  if(k==="mic_wireless") return "receiver in the rack (rack kit); antennas front-mounted or remote";
+  if(k==="spk_ceiling") return ceil==="Open / exposed"?"open ceiling — switch to pendants, or add back-cans and hard lids":"tile bridges / support rails; back-can where the plenum or code needs it";
+  if(k==="spk_wall") return S.audio.speakers==="Pendant"?"pendant hang kit + cable to structure":"wall brackets, blocking in the wall";
+  if(k==="spk_line") return "rigging/flying hardware or wall brackets — structural review";
+  if(k==="touch") return "wall mount kit (back box) or table stand — pick one per location";
+  if(k==="keypad") return "back box (1/2/3-gang) — confirm depth for the model";
+  if(k==="scheduler") return "wall or glass mount kit at the door, PoE cable";
+  if(k==="wireless") return "behind the display (VESA/accessory shelf) or rack shelf";
+  if(k==="pc"||k==="vc_compute") return "behind the display (VESA / display-mount shelf) or rack shelf";
+  if(k==="usb_bridge"||k==="usb_ext"||k==="da") return "rack shelf, under-table or behind-display bracket";
+  if(it.key==="srctx") return "under-table mounting bracket at the source";
+  if(it.key==="srcrx") return "rack shelf / rack-mount kit";
+  if(it.key==="hdtx") return "rack shelf / rack-mount kit";
+  if(it.key==="hdrx"||k==="avoip_dec") return "behind the display — accessory shelf or bracket on the display mount";
+  if(k==="avoip_enc") return "at the source: under-table bracket, or rack shelf at the rack";
+  if(["av_sw","pres_sw","matrix","dsp_open","dsp_small","amp","processor","av_bridge","avoip_switch"].includes(k)) return "rack: ears included or rack shelf for half-width units — count the RU";
+  return ""; }
 function needsDSP(){
   const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
   if(usbBridgeIsDsp()) return null;
@@ -1501,7 +1527,8 @@ function fits(it,p){
   return true;
 }
 // How much spare capacity a fitting entry carries (0 = exact). null when unknown.
-function slack(it,p){
+function slack(it,p){ const r=slack0(it,p); return r!=null&&MIC_KITS.has(p[1])?r+5:r; } // kits only when chosen
+function slack0(it,p){
   const m=p[1];
   if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():S.sources.length); return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:needOuts()))*1.5; } // one spare input is ideal
   if(it.key==="da" && IO[m]) return IO[m][1]-daDisplays();
@@ -1611,7 +1638,7 @@ function bom(){
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
     const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
     const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">${customFields(it)}`:"";
-    return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div></td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
+    return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div>${mountNote(it)?`<div class="q" style="margin:.2rem 0 0;font-size:.78rem">🔩 <b>Mounting:</b> ${esc(mountNote(it))}</div>`:""}</td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
   }).join("");
   return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Ecosystem: <select style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
   <div style="overflow-x:auto"><table class="bom"><tr class="hd"><th>Category</th><th>Item / model</th><th class="c">Qty</th><th>Notes</th></tr>${rows}</table></div>
@@ -1692,8 +1719,8 @@ function downloadCatalogFile(){ const out=catalogLists();
 function removeList(b){ try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); delete u[b]; localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(e){} applyCatalog(); render(); openCatalog(`Removed the imported ${esc(b)} list${window.BUNDLED_CATALOG&&BUNDLED_CATALOG[b]?" — the bundled list is back in use":""}.`); }
 function exportCSV(){ diagram(); // refresh port numbering
   const q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
-  const lines=[["Category","Role","Brand","Model","Description","Qty","Notes"].map(q).join(",")];
-  items().forEach(it=>{const p=pickOf(it)||["","",""]; lines.push([it.cat,it.role,p[0],p[1],p[2],it.qty,it.note].map(q).join(","));});
+  const lines=[["Category","Role","Brand","Model","Description","Qty","Notes","Mounting"].map(q).join(",")];
+  items().forEach(it=>{const p=pickOf(it)||["","",""]; lines.push([it.cat,it.role,p[0],p[1],p[2],it.qty,it.note,mountNote(it)].map(q).join(","));});
   dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+"-bom.csv");
 }
 function exportCSVAll(){ const q=s=>`"${String(s??"").replace(/"/g,'""')}"`, keep=S, kc=P.cur;
