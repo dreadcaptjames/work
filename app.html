@@ -659,6 +659,15 @@ const spkMap0={"Ceiling":1,"Pendant":1,"Wall-mount":1,"Line array / PA":1};
 // What the control processor has to drive (CTL rules): typed counts + things the design implies
 // big AV-over-IP systems: split across stacked switches (≤ 40 devices each, leaving spare ports on 48-port units)
 function netswQty(){ const n=typeof LAST_PORTS!=="undefined"?LAST_PORTS.length:0; return n>40?Math.ceil(n/40):1; }
+// TV remote: sources go straight into the display's own HDMI inputs (CTL-001 native device control)
+const tvRemote=()=>S.control.type==="TV remote (display inputs)";
+function tvInputs(){ return +S.control.tvInputs||3; }
+function tvRemoteWhy(){ const nS=S.sources.length, nD=S.displays.length;
+  if(nD>1) return `${nD} displays — a TV remote only switches its own screen.`;
+  if(nS>tvInputs()) return `${nS} sources but the display has ${tvInputs()} HDMI inputs${+S.control.tvInputs?"":" (assumed)"}.`;
+  if(S.conf.avBridge) return "Capture/streaming needs the sources to pass through an AV bridge.";
+  return ""; }
+const tvRemoteOK=()=>tvRemote() && S.sources.length>=1 && !tvRemoteWhy();
 function ctlCounted(){ const c=S.control; return ["com","ir","relay","io"].some(k=>c[k]!==""&&c[k]!=null); }
 function ctlNeeds(){ const c=S.control, n=k=>+c[k]||0;
   const relay=n("relay")+(c.screen&&!(+c.relay)?2:0)+(c.shades&&!(+c.relay)?0:0);
@@ -962,8 +971,9 @@ Cameras(){
 Control(){
   const c=S.control;
   return `<h2>How will people run the room?</h2><p class="q">User interface and what it controls.</p>
-  <div class="grid">${sel("Interface","control.type",["Touch panel","Button keypad","Platform console (Teams/Zoom)","Auto-switching only","Mobile / web UI","None"],c.type)}
-  ${field("Qty","control.panels",c.panels,"number")}</div>
+  <div class="grid">${sel("Interface","control.type",["Touch panel","Button keypad","TV remote (display inputs)","Platform console (Teams/Zoom)","Auto-switching only","Mobile / web UI","None"],c.type,true)}
+  ${c.type==="TV remote (display inputs)"?`<div class="grid">${field("HDMI inputs on the display","control.tvInputs",c.tvInputs,"number",'data-rc="1" placeholder="3"')}</div><div class="note">${tvRemoteOK()?`Sources plug straight into the display's inputs — the remote's Input button picks the source. No switcher or control processor.`:`<b>The remote can't switch this room:</b> ${esc(tvRemoteWhy())} A switcher stays in, set to auto-switch.`}</div>`:""}
+  ${["Touch panel","Button keypad"].includes(c.type)?field("Qty","control.panels",c.panels,"number"):""}</div>
   ${chk("Room scheduling panel at door","control.scheduler",c.scheduler)}
   ${chk("Lighting integration","control.lighting",c.lighting)}
   ${chk("Shade integration","control.shades",c.shades)}
@@ -1066,6 +1076,7 @@ function recommendCore(){
   const ext=S.sources.some(srcNeedsExt)||S.displays.some(d=>dispT(d)==="HDBaseT");
   let name, why;
   if(S.routing.mode!=="auto"){ name=S.routing.mode; why="Selected manually."; }
+  else if(tvRemoteOK() && nS>1){ name="Direct to display inputs"; why=`Controlled with the TV remote — ${nS} sources plug into the display's HDMI inputs (${tvInputs()}${+S.control.tvInputs?"":" assumed"}) and its Input button switches them. Long runs get an extender into the display input.`; }
   else if(S.project.roomType==="Multi-room / campus" || maxDist>330 || feeds>32){ name="AV over IP"; why=(maxDist>330?`A ${maxDist} ft run is beyond HDBaseT's 330 ft — `:feeds>32?`${feeds} independent feeds exceed the largest matrix — `:"Multi-room / campus distribution — ")+"networked encoders and decoders carry it."; }
   else if(nS<=1 && feeds<=1){
     if(nD<=1){ name="Direct connection"; why="One source to one display — no switcher needed (an extender if the run is long)."; }
@@ -1166,6 +1177,9 @@ function checks(){
     if(a.speakers==="Video bar speakers" && !hasBar()) n.push("[H|Audio] Speakers are set to the video bar's, but there's no video bar in Cameras — pick a speaker type or add the bar.");
     if(hasBar() && spkMap0[a.speakers]) n.push(`[M|Audio] Video bar plus ${a.speakers.toLowerCase()} speakers: turn the bar's speakers off and feed the room speakers from the bar's audio out (or a DSP) so its echo canceller hears what the room hears.`);
     if(hasBar() && a.speakers==="Video bar speakers" && +S.project.length>20) n.push(`[M|Audio] ${S.project.length} ft room on the bar's speakers alone — people at the back may struggle to hear the far end; consider ceiling speakers fed from the bar.`);
+    if(tvRemote()){ if(tvRemoteOK()){ n.push(`[M|Video] TV remote control: confirm the display has ${S.sources.length} free HDMI inputs${+S.control.tvInputs?"":` (${tvInputs()} assumed)`} and that each source's cable reaches it (USB-C laptops need a USB-C cable or adapter at the display).`);
+        n.push("[L|Audio] Audio comes from the display's speakers, or its audio out to a soundbar/amp — volume is on the TV remote."); }
+      else n.push(`[H|Control] TV remote can't switch sources here: ${tvRemoteWhy()} Use auto-switching on the switcher, or add a simple keypad.`); }
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
@@ -1266,9 +1280,9 @@ function items0(){
     if(hb.tx) add("hdtx","Video","HDBaseT transmitter","hdbt_tx",hb.tx,hb.txNote);
     if(hb.rx) add("hdrx","Video","HDBaseT receiver","hdbt_rx",hb.rx,"at displays; HDMI to display");
     { const ux=S.sources.filter(usbNeedsExt).length; if(ux) add("usbx","Video","USB extender set (Tx + Rx)","usb_ext",ux,"USB over CAT for runs past 15 ft"); }
-    if(!direct){ const ex=S.sources.filter(srcNeedsExt), ext=ex.filter(x=>!x.link).length;
+    if(!direct||core==="Direct to display inputs"){ const ex=S.sources.filter(srcNeedsExt), ext=ex.filter(x=>!x.link).length;
       if(ext) add("srctx","Video","HDBaseT transmitter (input side)","hdbt_tx",ext,"at the source location"+(ex.some(x=>!x.link&&x.tx==="USB-C")?" — USB-C sources need a Tx with a USB-C input, or a USB-C to HDMI adapter":""));
-      if(ex.length) add("srcrx","Video","HDBaseT receiver (input side)","hdbt_rx",ex.length,ext<ex.length?"at the rack; includes feeds from other rooms (their Tx is in that room)":"at the rack; HDMI into switcher"); }
+      if(ex.length) add("srcrx","Video","HDBaseT receiver (input side)","hdbt_rx",ex.length,ext<ex.length?"at the rack; includes feeds from other rooms (their Tx is in that room)":core==="Direct to display inputs"?"at the display; HDMI into its input":"at the rack; HDMI into switcher"); }
   }
   const tableIn=S.sources.filter(s=>s.loc==="Table").length; if(tableIn) add("tbox","Video","Table input box","tableinput",1,`${tableIn} connection(s)`);
   // Sources
@@ -1731,8 +1745,8 @@ function diagram(){
     let last=node("s"+i,0,rowY(i),s.name,sub,"src");
     const r=routed().some(x=>x[0]===s.id);
     if(avoip && r){ const t=node("enc"+i,1,rowY(i),"Encoder",model("enc"),"ep"); edge(last,t,"video","HDMI"); last=t; }
-    else if(!avoip && !direct && s.link && has("srcrx") && srcNeedsExt(s)){ const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(last,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
-    else if(!avoip && !direct && has("srctx") && srcNeedsExt(s)){ const t=node("tx"+i,1,rowY(i),"HDBaseT Tx",model("srctx"),"ep",0,120,-40); edge(last,t,"video",s.tx==="USB-C"?"USB-C":"HDMI"); const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(t,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
+    else if(!avoip && (!direct||core==="Direct to display inputs") && s.link && has("srcrx") && srcNeedsExt(s)){ const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(last,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
+    else if(!avoip && (!direct||core==="Direct to display inputs") && has("srctx") && srcNeedsExt(s)){ const t=node("tx"+i,1,rowY(i),"HDBaseT Tx",model("srctx"),"ep",0,120,-40); edge(last,t,"video",s.tx==="USB-C"?"USB-C":"HDMI"); const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(t,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
     srcEnd[s.id]=last;
     if(isUsb(s) && !avoip && !(s.tx==="USB-C" && srcNeedsExt(s))){ if(usbNeedsExt(s) && has("usbx")){ const ut=node("utx"+i,1,rowY(i),"USB extender Tx",model("usbx"),"ep"); const ur=node("urx"+i,1,rowY(i),"USB extender Rx",model("usbx"),"ep"); edge(last,ut,s.tx==="USB"?"usb":"video",s.tx); edge(ut,ur,s.tx==="USB"?"usb":"video","CAT"); last=ur; srcEnd[s.id]=last; }
       if(s.tx==="USB"){ if(has("usb")) edge(last,"usb","usb","USB"); else if(coreId && r) edge(last,coreId,"usb","USB"); }
