@@ -1992,7 +1992,12 @@ function diagram(){
   S.audio.mics.forEach((m,i)=>{ if(m.type!=="Custom audio device") return; const c=m.conn||"Analog";
     edge("mic"+i,dspId,"audio",c==="RF wireless (receiver)"?"analog (RF rx)":c==="2-wire intercom"?"2-wire":c);
     if(m.ret) edge(dspId,"mic"+i,"audio",c==="Dante"||c==="USB"?c+" return":"return audio"); });
-  S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device") return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
+  const rallyMic=i=>{ const k={"Ceiling array":"mic_ceiling","Table boundary":"mic_table"}[S.audio.mics[i].type]; return !!k && !blindC("mic"+i) && /^Rally Mic Pod/.test(pickOf({key:"mic"+i,catKey:k})[1]||""); };
+  { const ri=S.cameras.findIndex(c=>{ const cc={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type]; return cc && /^Rally|^MeetUp/.test(pickOf({key:"cam_"+cc,catKey:cc})[1]||""); });
+    const pcI=S.sources.findIndex(x=>x.type==="Room PC"), lpI=S.sources.findIndex(x=>/Laptop/i.test(x.type));
+    const tgt=ri>=0?"cam"+ri:N.usb?"usb":pcI>=0?"s"+pcI:lpI>=0?"s"+lpI:null;
+    S.audio.mics.forEach((m,i)=>{ if(m.type!=="Custom audio device" && rallyMic(i)) edge("mic"+i,tgt,"usb","USB (Rally Mic Pod)"); }); }
+  S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device"||rallyMic(i)) return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
   const lapIdx=S.sources.findIndex(x=>/Laptop/i.test(x.type)), usbHost=N.usb?"usb":pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; // where room USB peripherals land
   S.cameras.forEach((c,i)=>{ const id="cam"+i;
