@@ -1327,7 +1327,7 @@ function items0(){
       if(ext) add("srctx","Video","HDBaseT transmitter (input side)","hdbt_tx",ext,"at the source location"+(ex.some(x=>!x.link&&x.tx==="USB-C")?" — USB-C sources need a Tx with a USB-C input, or a USB-C to HDMI adapter":""));
       if(ex.length) add("srcrx","Video","HDBaseT receiver (input side)","hdbt_rx",ex.length,ext<ex.length?"at the rack; includes feeds from other rooms (their Tx is in that room)":core==="Direct to display inputs"?"at the display; HDMI into its input":"at the rack; HDMI into switcher"); }
   }
-  const tableIn=S.sources.filter(s=>s.loc==="Table").length; if(tableIn) add("tbox","Video","Table input box","tableinput",1,`${tableIn} connection(s)`);
+  // table input boxes: not specified for now (removed at the user's request)
   // Sources
   const smap={"Room PC":"pc","Media player":"player","Digital signage player":"player","Cable / IPTV":"iptv","Document camera":"doccam","Wireless presentation":"wireless"};
   const sc={}; S.sources.forEach(s=>{const k=smap[s.type]; if(k) sc[k]=(sc[k]||0)+1;});
