@@ -62,6 +62,7 @@
     if(/punch ?down|lampcord|lamp cord|shelf|power module|lid tray|front panel controller|\bvga\b/i.test(t)) return null;
     if(/^UC-(BRKT|SB2-TTK)|mic(rophone)? pod|\bkit\b/i.test(m+" "+d)&&/^(UC-|CCS-)/i.test(m)) return null;
     if(/^UC-B\d|conference (system|solution)/i.test(m+" "+d)) return ["vc_teams"];
+    if(/video ?bar/i.test(d)&&/\bmount\b|bundle|in a box|conference room kit/i.test(d)) return null; // mounts and bundles aren't the bar
     if(/^UC-SB|video ?bar|video soundbar/i.test(m+" "+d)) return ["cam_bar"];
     if(/^(CLK|CLW|CBL|CCR-|SPKA|GL|SW-|C2N|TSW-.*-?KIT|CCR |IR |PI \d|AMK)/i.test(m)||/\bIPCP (Q|A)\b|\b(MA 70|SA)$|with Lin|LinkLicense/i.test(m)) return null;
     if(kit) return null;

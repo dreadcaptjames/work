@@ -613,7 +613,7 @@ const SPEC = {
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
   "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
   "Parlé TCM-X":{cov:400},"Parlé TCM-XA":{cov:400},"ATND1061":{cov:900},"NM-T1":{cov:400},
-  "Rally Bar Huddle":{len:10},"Rally Bar Mini":{len:13},"Rally Bar":{len:16},"Studio X52":{len:16},"Studio X72":{len:22},
+  "UC-SB-P50":{len:15},"999-50909-000":{len:20},"Rally Bar Huddle":{len:10},"Rally Bar Mini":{len:13},"Rally Bar":{len:16},"Studio X52":{len:16},"Studio X72":{len:22},
   "Neat Bar":{len:13},"Neat Bar Pro":{len:20},"MeetingBar A20":{len:10},"MeetingBar A30":{len:13},"MeetingBar A40":{len:20},
   "Rally Camera":{zoom:15},"NC-12x80":{zoom:12},"NC-20x60":{zoom:20},"1 Beyond i12":{zoom:12},"1 Beyond i20":{zoom:20},"RoboSHOT 12E HDBT":{zoom:12},"RoboSHOT 30E HDBT":{zoom:30},"RoboSHOT 30E-M":{zoom:30},"PrimeSHOT 20 HDMI":{zoom:20},"EasyIP 10":{zoom:10},"EasyIP 20":{zoom:20},
   "AV Bridge Mini":{vin:1},"AV Bridge Nano":{vin:1},"AV Bridge 2x1":{vin:2},"EasyIP Mixer":{vin:4},"AV Bridge MatrixMIX":{vin:8},"I/O-USB Bridge":{vin:2},
@@ -1135,6 +1135,7 @@ function checks(){
     if(dispBehavior()==="wall") n.push("[H|Video] Video wall: specify the processor for the wall's tile count, resolution and bezel compensation — it's a placeholder line until chosen.");
     if(has("proc") && ctlSimple()) n.push("[L|Control] Simple room — check whether the switcher's built-in control or a MediaLink-style keypad can replace the processor.");
     { const c=it.find(i=>i.key==="core"); if(c && c.catKey==="matrix" && S.infra.eco==="crestron" && (S.sources.length>8||needOuts()>8)) n.push(`[M|Video] Crestron's current list has no matrix larger than 8×8 (the DM-MD card frames are discontinued) — for ${S.sources.length}×${needOuts()} use DM NVX (set Switching to AV over IP), or a matrix from another brand.`); }
+    { const b=it.find(i=>i.catKey==="cam_bar"); if(b){ const m=pickOf(b)[1]; if(m&&!(SPEC[m]&&SPEC[m].len)) n.push(`[M|Cameras] ${m}: the manufacturer gives no rated room depth — confirm it covers a ${+S.project.length?S.project.length+" ft":"this"} room before specifying.`); } }
     if(ctlModes() && !has("proc")) n.push("[H|Control] Combine/separate room modes need a control processor — pick a touch panel, keypad or web UI.");
   }
   if(S.infra.network==="Unknown") n.push("Network approach not confirmed with IT.");
