@@ -227,8 +227,24 @@ const CAT = {
   avoip_switch:[
     ["Crestron","CEN-SWPOE-10","10-port managed switch, 8× PoE+, 2× SFP+","crestron","s"],
     ["Crestron","CEN-SWPOE-ULTRA-12","12-port managed switch, 8× PoE++, 2× SFP+","crestron","sm"],
-    ["Netgear","M4250 series (AV Line)","AV-profile managed PoE+ switch, 8–48 ports","*","sm"],
-    ["Netgear","M4350 series (AV Line)","AV-profile managed switch, 10G uplinks, larger systems","*","ml"],
+    ["Netgear","GSM4210PX","M4250-8G2XF-PoE+: 8× 1G PoE+ (220 W), 2× SFP+, under-table/behind-display","*","s"],
+    ["Netgear","GSM4212P","M4250-10G2F-PoE+: 8× 1G PoE+ (125 W) + 2× 1G, 2× SFP, 1U","*","s"],
+    ["Netgear","GSM4212PX","M4250-10G2XF-PoE+: 8× 1G PoE+ (240 W) + 2× 1G, 2× SFP+, 1U","*","s"],
+    ["Netgear","GSM4212UX","M4250-10G2XF-PoE++: 8× 1G PoE++ (720 W) + 2× 1G, 2× SFP+, 1U","*","s"],
+    ["Netgear","GSM4230P","M4250-26G4F-PoE+: 24× 1G PoE+ (300 W) + 2× 1G, 4× SFP, 1U","*","sm"],
+    ["Netgear","GSM4230PX","M4250-26G4XF-PoE+: 24× 1G PoE+ (480 W) + 2× 1G, 4× SFP+, 1U","*","sm"],
+    ["Netgear","GSM4230UP","M4250-26G4F-PoE++: 24× 1G PoE++ (720 W, 1,440 W with 2 PSUs), 4× SFP","*","m"],
+    ["Netgear","GSM4248P","M4250-40G8F-PoE+: 40× 1G PoE+ (480 W), 8× SFP, 1U","*","m"],
+    ["Netgear","GSM4248PX","M4250-40G8XF-PoE+: 40× 1G PoE+ (960 W), 8× SFP+, 1U","*","m"],
+    ["Netgear","GSM4248UX","M4250-40G8XF-PoE++: 40× 1G PoE++, 8× SFP+, 1U","*","ml"],
+    ["Netgear","GSM4328","M4350-24G4XF: 24× 1G PoE+ (648 W), 4× SFP+, stackable","*","m"],
+    ["Netgear","GSM4352","M4350-48G4XF: 48× 1G PoE+ (236 W base, up to 1,440 W), 4× SFP+","*","ml"],
+    ["Netgear","MSM4352","M4350-44M4X4V: 44× 2.5G + 4× 10G PoE++ (194 W base, up to 3,314 W), 4× SFP28 25G","*","l"],
+    ["Netgear","XSM4328CV","M4350-24X4V: 24× 10G/Multi-Gig PoE+ (576 W), 4× SFP28 25G — 10G AV over IP","*","ml"],
+    ["Netgear","XSM4340CV","M4350-36X4V: 36× 10G/Multi-Gig PoE++ (280 W base), 4× SFP28 25G","*","l"],
+    ["Netgear","XSM4340V","M4350-24X8F8V: 24× 10G/Multi-Gig PoE++ (290 W base), 8× SFP+, 8× SFP28","*","l"],
+    ["Netgear","XSM4316","M4350-8X8F: 8× 10G/Multi-Gig + 8× SFP+, half-width, no PoE — 10G core/aggregation","*","ml"],
+    ["Netgear","XSM4324","M4350-12X12F: 12× 10G/Multi-Gig + 12× SFP+, half-width, no PoE — 10G core/aggregation","*","l"],
     ["Cisco","Catalyst 9300 series","Enterprise stackable switch; IGMP snooping/querier required","*","ml"],
     ["Cisco","Catalyst 9200 series","Enterprise access switch","*","sm"],
     ["Luxul","AMS series","Managed PoE switch for small systems","*","s"],
@@ -605,6 +621,7 @@ const FAV = new Set(["HD-DA4-4KZ-E","HD-MD2X1-8K","CP4N","CEN-SWPOE-10","AMP-X75
 // Capacity specs used to right-size picks (approximate; confirm on spec sheets)
 // ain/aout = analog audio I/O · cov = ceiling-mic coverage (sq ft per unit) · len = max room depth (ft) · zoom = optical zoom · seats = max room seats
 const SPEC = {
+  "GSM4210PX":{ports:8,poe:8,budget:220},"GSM4212P":{ports:10,poe:8,budget:125},"GSM4212PX":{ports:10,poe:8,budget:240},"GSM4212UX":{ports:10,poe:8,budget:720},"GSM4230P":{ports:26,poe:24,budget:300},"GSM4230PX":{ports:26,poe:24,budget:480},"GSM4230UP":{ports:26,poe:24,budget:720},"GSM4248P":{ports:40,poe:40,budget:480},"GSM4248PX":{ports:40,poe:40,budget:960},"GSM4248UX":{ports:40,poe:40},"GSM4328":{ports:24,poe:24,budget:648},"GSM4352":{ports:48,poe:48,budget:236},"MSM4352":{ports:48,poe:48,budget:194},"XSM4328CV":{ports:24,poe:24,budget:576},"XSM4340CV":{ports:36,poe:36,budget:280},"XSM4340V":{ports:24,poe:24,budget:290},"XSM4316":{ports:8,poe:0},"XSM4324":{ports:12,poe:0},
   "CP4N":{com:3,ir:8,relay:8,io:8},"MC4-R":{com:1,ir:2,relay:2,io:2},"RMC4":{com:1,ir:2},
   "IPCP Pro 250 xi":{com:2,ir:1,relay:2,io:4},"IPCP Pro 350 xi":{com:3,ir:4,relay:4,io:4},"IPCP Pro 550 xi":{com:8,ir:8,relay:8,io:4},
   "NX-1200":{com:2,ir:2,relay:0,io:4},"NX-2200":{com:4,ir:4,relay:4,io:4},
@@ -630,7 +647,8 @@ function needs(it){
   if(k==="mic_ceiling" && roomArea()){ const q=+(S.audio.mics.find(m=>m.type==="Ceiling array")||{}).qty||1; r.cov=[Math.ceil(roomArea()/q),`${roomArea()} sq ft ÷ ${q} unit${q>1?"s":""}`]; }
   if((k==="cam_bar"||k==="vc_teams") && len) r.len=[len,`${len} ft room depth`];
   if(k==="cam_ptz" && len){ const z=len<=20?0:len<=35?12:20; if(z) r.zoom=[z,`${len} ft to the far seats`]; }
-  if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined" && LAST_PORTS.length) r.ports=[LAST_PORTS.length,`${LAST_PORTS.length} network devices`];
+  if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined" && LAST_PORTS.length){ const n=LAST_PORTS.length, q=netswQty(), per=Math.ceil(n/q), need=Math.max(per+2,Math.ceil(per*1.2)); r.ports=[need,`${n} network devices${q>1?` over ${q} switches`:""} + ~20% spare`]; }
+  if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined"){ const pe=LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length; if(pe) r.poe=[pe,`${pe} PoE device${pe>1?"s":""}`]; }
   if(k==="av_bridge"){ const v=S.cameras.filter(c=>c.conn!=="USB").length+(S.conf.avContent?1:0); if(v) r.vin=[v,`${v} video input${v>1?"s":""}`]; }
   if(k==="wireless" && seats) r.seats=[seats,`${seats} seats`];
   if(k==="processor"){ const c=ctlNeeds(); [["com","RS-232 device"],["ir","IR device"],["relay","relay"],["io","contact input"]].forEach(([f,l])=>{ if(c[f]>0) r[f]=[c[f],`${c[f]} ${l}${c[f]>1?"s":""}`]; }); }
@@ -638,6 +656,8 @@ function needs(it){
 }
 const c2fn=()=>[S.control.presets&&"camera presets",S.control.screen&&"screen/lift",S.control.lighting&&"lighting",S.control.shades&&"shades"].filter(Boolean);
 // What the control processor has to drive (CTL rules): typed counts + things the design implies
+// big AV-over-IP systems: split across stacked switches (≤ 40 devices each, leaving spare ports on 48-port units)
+function netswQty(){ const n=typeof LAST_PORTS!=="undefined"?LAST_PORTS.length:0; return n>40?Math.ceil(n/40):1; }
 function ctlCounted(){ const c=S.control; return ["com","ir","relay","io"].some(k=>c[k]!==""&&c[k]!=null); }
 function ctlNeeds(){ const c=S.control, n=k=>+c[k]||0;
   const relay=n("relay")+(c.screen&&!(+c.relay)?2:0)+(c.shades&&!(+c.relay)?0:0);
@@ -646,7 +666,7 @@ function ctlModes(){ return !!S.control.modes || /Divisible/.test(S.project.room
 function items0Amp(){ if(!["Ceiling","Pendant","Wall-mount","Line array / PA"].includes(S.audio.speakers)) return ""; return pickOf({key:"amp",catKey:"amp"})[1]; }
 function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!ks.length) return {known:false};
   if(!sp || !ks.some(k=>k in sp)) return {known:false,unknown:true};
-  let ok=true, sl=0; ks.forEach(k=>{ if(!(k in sp)) return; const have=sp[k], need=nd[k][0]; if(have<need) ok=false; sl+=(have-need)/Math.max(need,1); });
+  let ok=true, sl=0; ks.forEach(k=>{ if(!(k in sp)) return; const have=sp[k], need=nd[k][0]; if(have<need) ok=false; if(k!=="poe"&&k!=="budget") sl+=(have-need)/Math.max(need,1); });
   return {known:true,ok,slack:sl}; }
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
 const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
@@ -1207,7 +1227,7 @@ function needsDSP(){
 
 // Build structured equipment list: {key, cat, role, catKey, qty, note}
 let _itSig=null,_itVal=null;
-function items(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id)])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
+function items(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
 function items0(){
   const L=[], add=(key,cat,role,catKey,qty,note="")=>{ if(qty>0||qty==="TBD") L.push({key,cat,role,catKey,qty,note}); };
   const core=recommendCore().name, avoip=core.startsWith("AV over IP"), direct=core.startsWith("Direct");
@@ -1281,6 +1301,7 @@ function items0(){
   if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
     add("netsw","Network","Network switch (control / Dante / IP cameras)","avoip_switch",1,"PoE+, AV VLAN; IGMP if Dante/AES67");
   add("rack","Infrastructure",S.infra.rackLoc+" rack","rack",1,S.infra.network);
+  const nsw0=L.find(i=>i.key==="netsw"); if(nsw0 && netswQty()>1){ nsw0.qty=netswQty(); nsw0.note+=` · ${nsw0.qty} switches stacked/linked over 10G uplinks`; }
   const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note+=` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
   (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.link?"Tie line":x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.link?(x.note||"")+(x.kind==="net"?" — trunk between room switches (tag the AV VLANs; fiber needs matching SFPs)":" — tie line between rooms (cable/network only)"):x.note||"",extra:x}));
   return L;
@@ -1398,7 +1419,7 @@ function pickWhy(it,p){
   if(it.key==="core" && IO[p[1]]) bits.push(`${S.sources.length} source${S.sources.length==1?"":"s"} + spare → ${IO[p[1]].join("×")}`);
   if(it.key==="amp" && AMPW[p[1]]) bits.push(`~${ampNeedW()} W load → ${AMPW[p[1]]} W`);
   if(it.key==="dsp" && aecOn() && typeof AEC_CAP[p[1]]==="number") bits.push(`${aecChannels()} AEC ch → ${AEC_CAP[p[1]]}`);
-  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs",com:" COM",ir:" IR",relay:" relays",io:" I/O"}[k]||""}`); });
+  const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{poe:" PoE",budget:" W",cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs",com:" COM",ir:" IR",relay:" relays",io:" I/O"}[k]||""}`); });
   return bits.length?(fits(it,p)===false?"⚠ Largest listed, still short: ":"Sized for: ")+bits.join(" · "):""; }
 function fitTag(it,p){ const net=S.audio.net&&!["auto","Analog only"].includes(S.audio.net)&&AUDIO_NET[p[1]]&&!netOk(p[1],S.audio.net);
   if(net) return " — no "+S.audio.net; const f=fits(it,p); return f===false?" — too small":oversized(it,p)?" — oversized":""; }
@@ -1434,7 +1455,7 @@ function registerCustom(it,m){ const sp=customSpec(it); if(!sp) return; const n=
 let _pkSig=null, _pkCache=new Map();
 function pickOf(it){
   if(it.extra||it.catKey==="custom"||S.picks[it.key]===CUSTOM) return pickOf0(it);
-  const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id)])+"|"+_catVer; if(sig!==_pkSig){ _pkSig=sig; _pkCache=new Map(); }
+  const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig!==_pkSig){ _pkSig=sig; _pkCache=new Map(); }
   const k=it.key+"|"+it.catKey+"|"+it.qty; if(_pkCache.has(k)) return _pkCache.get(k);
   const r=pickOf0(it); _pkCache.set(k,r); return r; }
 function pickOf0(it){
