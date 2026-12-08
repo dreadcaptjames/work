@@ -1950,7 +1950,8 @@ function diagram(){
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
-    S.displays.forEach((d,j)=>link("d"+j,"LAN"));
+    // a display only needs the network when the control processor drives it over IP (power, input, volume)
+    if(N.proc) S.displays.forEach((d,j)=>link("d"+j,"LAN · IP control"));
   }
   // HDBaseT runs are drawn as boxes (Tx/Rx), so the cable between them just reads CAT
   E.forEach(e=>{ if(e.l==="HDBaseT") e.l="CAT"; });
