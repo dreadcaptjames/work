@@ -972,7 +972,7 @@ function chk(label, k, val, rr=false){
 const V = {
 Project(){
   const p=S.project;
-  return `<h2>Start with the space</h2><p class="q">What kind of room is this, and who's using it?</p>
+  return `<h2>Project</h2>
   <div class="grid">${field("Project name","project.name",p.name)}${field("Client / end user","project.client",p.client)}
   ${field("Room name","project.room",p.room||roomName(P.cur))}${sel("Room type","project.roomType",ROOM_TYPES,p.roomType)}${field("Seats / occupancy","project.seats",p.seats,"number")}
   ${field("Room length (ft)","project.length",p.length,"number")}${field("Room width (ft)","project.width",p.width,"number")}
@@ -987,7 +987,7 @@ Displays(){
    ${sel("Location","displays."+i+".loc",DISP_LOCS.includes(d.loc)||!d.loc?DISP_LOCS:[...DISP_LOCS,d.loc],d.loc||"Front of room",true)}${field("Cable distance from rack (ft)","displays."+i+".dist",d.dist,"number",'data-rc="1"')}
    ${sel("Transport","displays."+i+".tx",TX_OPTS,d.tx||"Auto",true)}</div>${txNote(dispT(d),d.tx,d.dist)}</div>`).join("");
   const rec = sizeHint();
-  return `<h2>How many displays are we trying to get to?</h2><p class="q">Add every screen in the design — main displays, confidence monitors, signage, overflow.</p>
+  return `<h2>Displays</h2>
   ${list || '<div class="empty">No displays yet — add the first screen this system needs to reach.</div>'}
   <div class="addrow"><button onclick="addDisplay()">＋ Add display</button><button onclick="addDisplay(2)">＋ Add 2</button></div>
   ${S.displays.length>1?behaviorUI():""}
@@ -998,7 +998,7 @@ Sources(){
    <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type,true)}${s.type==="Custom…"?field("What is it?","sources."+i+".custom",s.custom||"")+field("Connection","sources."+i+".conn",s.conn||"","text",'placeholder="e.g. HDMI, SDI, VGA"'):""}
    ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"')+sel("Transport","sources."+i+".tx",SRC_TX_OPTS,s.tx||"Auto",true)+(isUsb(s)?`<div class="note">${s.tx==="USB-C"?"USB-C video (DisplayPort Alt Mode) into a switcher with a USB-C input; passive cables ~6 ft, active ~15 ft.":"USB data (camera/mics for BYOM, touch, keyboard). USB 2.0 runs 16 ft, USB 3.x about 10 ft."} ${usbNeedsExt(s)?"<b>Over 15 ft: a USB extender over CAT is added.</b>":s.tx==="USB-C"&&+s.dist>15?"<b>Over 15 ft: sent over HDBaseT — use a transmitter with a USB-C input.</b>":""}</div>`:""):""}
    ${chk("Carries audio","sources."+i+".audio",s.audio)}</div></div>`).join("");
-  return `<h2>What are we trying to get to them?</h2><p class="q">List every source that needs to be seen — and where it plugs in.</p>
+  return `<h2>Sources</h2>
   ${list || '<div class="empty">No sources yet — tap a common one below to start.</div>'}
   <label>Quick add</label><div class="chips noprint">${SOURCE_TYPES.filter(t=>t!=="Feed from another room").map(t=>`<button onclick="addSource('${t}')">＋ ${t.split(" (")[0]}</button>`).join("")}</div>
   <div class="addrow"><button onclick="addSource()">＋ Add custom source</button></div>`;
@@ -1010,7 +1010,7 @@ Routing(){
     const on = S.routes[s.id+"|"+d.id];
     return `<td class="c"><input type="checkbox" ${on?"checked":""} onchange="toggleRoute('${s.id}','${d.id}',this.checked)" style="width:auto"></td>`}).join("")}</tr>`).join("");
   const core = recommendCore();
-  return `<h2>What needs to go where?</h2><p class="q">Check each source that should be viewable on each display.</p>
+  return `<h2>Routing</h2>
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
   <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
@@ -1026,7 +1026,7 @@ Audio(){
    ${field("Qty","audio.mics."+i+".qty",m.qty,"number")}
    ${m.type==="Custom audio device"?field("What is it?","audio.mics."+i+".name",m.name||"","text",'placeholder="e.g. Firecom headset station, PTT radio interface"')+sel("Connection","audio.mics."+i+".conn",["Analog","Dante","USB","RF wireless (receiver)","2-wire intercom"],m.conn||"Analog",true):""}</div>
    ${m.type==="Custom audio device"?chk("Two-way — it also needs audio back (headset, push-to-talk, intercom)","audio.mics."+i+".ret",m.ret,true):""}</div>`).join("");
-  return `<h2>What do people need to hear?</h2><p class="q">Program audio from sources, voices in the room, and the far end.</p>
+  return `<h2>Audio</h2>
   ${chk("Program audio (play source audio in the room)","audio.program",a.program)}
   ${chk("Speech reinforcement (amplify presenters)","audio.speech",a.speech)}
   ${chk("Assistive listening required","audio.assist",a.assist)}
@@ -1054,7 +1054,7 @@ Cameras(){
    ${sel("Frames","cameras."+i+".purpose",["Whole room","Presenter","Audience","Table / participants","Whiteboard / content"],c.purpose)}
    ${sel("Connection","cameras."+i+".conn",["USB","HDMI","SDI","IP / NDI","HDBaseT"],c.conn,true)}
    <div>${chk("Auto-tracking","cameras."+i+".tracking",c.tracking)}</div></div></div>`).join("");
-  return `<h2>What do the cameras need to see?</h2><p class="q">Add each camera: where it mounts, what it frames, and how it connects.</p>
+  return `<h2>Cameras</h2>
   ${list || '<div class="empty">No cameras. Add one for each view the room needs: presenter, audience, whole room.</div>'}
   <label>Quick add</label><div class="chips noprint">${[["Front of room","PTZ","Rear wall","Presenter"],["Audience","PTZ","Front wall","Audience"],["Wide room","Fixed wide","Above display","Whole room"],["Auto-framing","Intelligent / auto-framing","Below display","Table / participants"]].map(q=>`<button onclick='addCamera(${JSON.stringify(q)})'>＋ ${q[0]}</button>`).join("")}</div>
   <div class="addrow"><button onclick="addCamera()">＋ Add camera</button></div>
@@ -1068,7 +1068,7 @@ Cameras(){
 },
 Control(){
   const c=S.control;
-  return `<h2>How will people run the room?</h2><p class="q">User interface and what it controls.</p>
+  return `<h2>Control</h2>
   <div class="grid">${sel("Interface","control.type",["Touch panel","Button keypad","TV remote (display inputs)","Platform console (Teams/Zoom)","Auto-switching only","Mobile / web UI","None"],c.type,true)}
   ${c.type==="TV remote (display inputs)"?`<div class="grid">${field("HDMI inputs on the display","control.tvInputs",c.tvInputs,"number",'data-rc="1" placeholder="3"')}</div><div class="note">${tvRemoteOK()?`Sources plug straight into the display's inputs — the remote's Input button picks the source. No switcher or control processor.`:`<b>The remote can't switch this room:</b> ${esc(tvRemoteWhy())} A switcher stays in, set to auto-switch.`}</div>`:""}
   ${["Touch panel","Button keypad"].includes(c.type)?field("Qty","control.panels",c.panels,"number"):""}</div>
@@ -1086,7 +1086,7 @@ Control(){
 },
 Infrastructure(){
   const f=S.infra;
-  return `<h2>Where does it all live?</h2><p class="q">Rack, cabling and network.</p>
+  return `<h2>Infrastructure</h2>
   <div class="grid">${sel("Equipment location","infra.rackLoc",["Credenza","Behind display","Wall rack","Floor rack in room","Closet / IDF","Lectern"],f.rackLoc)}
   ${sel("Network","infra.network",["Shared enterprise / campus","Dedicated AV VLAN","Isolated AV network","Unknown"],f.network)}
 
@@ -1106,7 +1106,7 @@ Review(){
       ${pickRow(kind+"."+i+".tx",o.tx||"Auto",kind==="sources"?SRC_TX_OPTS:["Auto","HDMI","HDBaseT"])}</div></div>`; };
   const spk=q("spk"), est=spkEstimate()||"";
   const flags=review();
-  return `<h2>Before we draw it</h2><p class="q">Here's what the sketch will assume. Confirm or adjust anything that's off — each change updates the preview.</p>
+  return `<h2>Review</h2>
   <div class="rvprev" onclick="go(STEPS.length-1)" title="Open the full sketch">${prev.svg.replace(/width="\d+" height="\d+"/,'width="100%"')}</div>
   ${sec("Switching approach",`<p class="q" style="margin:.2rem 0 .5rem">Using <b>${esc(core.name)}</b>. ${esc(core.why)}</p>
      ${S.displays.length>1?`<label>How do the displays behave?</label>${pickRow("routing.behavior",S.routing.behavior||"Not set",BEHAVIORS.slice(1),["All the same","Each its own","Groups","Video wall","Switchable"])}`:""}
