@@ -1004,13 +1004,13 @@ Sources(){
   <div class="addrow"><button onclick="addSource()">＋ Add custom source</button></div>`;
 },
 Routing(){
-  if(!S.displays.length || !S.sources.length) return `<h2>Routing</h2><p class="q">Check each source that should be viewable on each display.</p><div class="note warn">Add at least one display and one source first.</div>`;
+  if(!S.displays.length || !S.sources.length) return `<h2>Routing</h2><div class="note warn">Add at least one display and one source first.</div>`;
   const head = S.displays.map(d=>`<th class="c">${esc(d.name)}</th>`).join("");
   const rows = S.sources.map(s=>`<tr><td>${esc(s.name)}</td>${S.displays.map(d=>{
     const on = S.routes[s.id+"|"+d.id];
     return `<td class="c"><input type="checkbox" ${on?"checked":""} onchange="toggleRoute('${s.id}','${d.id}',this.checked)" style="width:auto"></td>`}).join("")}</tr>`).join("");
   const core = recommendCore();
-  return `<h2>Routing</h2>
+  return `<h2>Routing</h2><p class="q">Check each source that should be viewable on each display.</p>
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
   <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
