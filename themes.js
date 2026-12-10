@@ -9,7 +9,9 @@ const THEMES = {
 };
 let THEME_KEY = (()=>{ try{ return localStorage.getItem("avsketch-theme")||"midnight"; }catch(e){ return "midnight"; } })();
 if(!THEMES[THEME_KEY]) THEME_KEY="midnight";
-function T(){ return THEMES[THEME_KEY]; }
+// Fixed look for every export (SVG, PNG, PDF, draw.io): never follows the on-screen theme
+const EXPORT_THEME={name:"Export",dark:0,bg:"transparent",panel:"#ffffff",card2:"#ffffff",field:"#ffffff",btn:"#ffffff",accbg:"#ffffff",line:"#9aa5b1",text:"#111820",mute:"#4b5663",acc:"#0a6cff",acc2:"#c96a00",ok:"#15803d",bad:"#dc2626",onacc:"#ffffff",glass:"#ffffff"};
+function T(){ return THEME_KEY==="__export"?EXPORT_THEME:THEMES[THEME_KEY]; }
 function applyTheme(k){
   if(!THEMES[k]) return; THEME_KEY=k; const t=THEMES[k], r=document.documentElement.style;
   ["bg","panel","card2","field","btn","accbg","line","text","mute","acc","acc2","ok","bad","onacc","glass"].forEach(v=>r.setProperty("--"+v,t[v]));
