@@ -1408,7 +1408,7 @@ function items(){ return allItems().filter(i=>S.picks[i.key]!==NONE); }
 function allItems(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
 function items0(){
   const L=[], add=(key,cat,role,catKey,qty,note="")=>{ if(qty>0||qty==="TBD") L.push({key,cat,role,catKey,qty,note}); };
-  const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), noCore=!avoip&&S.picks.core===NONE, core=noCore?"Direct to display inputs":core0, direct=core.startsWith("Direct");
+  const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), noCore=!avoip&&S.picks.core===NONE, core=noCore?"Direct connection":core0, direct=core.startsWith("Direct");
   const routedSrc=S.sources.filter(s=>routed().some(r=>r[0]===s.id));
   const routedDsp=S.displays.filter(d=>routed().some(r=>r[1]===d.id));
   // Displays
@@ -1538,7 +1538,7 @@ function hdbtPlan(core,L){
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
   const builtInRx=d=>{ const k="disp_"+d.id, it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
-  const noCore=S.picks.core===NONE && !String(core).startsWith("AV over IP");
+  const noCore=(S.picks.core===NONE && !String(core).startsWith("AV over IP")) || core==="Direct connection"; // per-run Tx/Rx
   const srcOf=id=>S.sources.find(x=>x.id===id), hbRuns=d=>routed().filter(r=>r[1]===d.id && runT(srcOf(r[0]),d)==="HDBaseT").length;
   const long=S.displays.filter(d=>noCore?hbRuns(d)>0:dispT(d)==="HDBaseT"); // switcher removed: every source run to a far display gets its own Tx/Rx pair
   const per=long.map(d=>({d, tx:true, rx:!d.link, n:noCore?hbRuns(d):1})); // a feed to another room: Tx here, Rx in the other room
@@ -1906,7 +1906,7 @@ function zoneLayout(N,E,o){
 function diagram(){
   const D=T(), IT=items(), has=k=>IT.find(i=>i.key===k);
   const model=k=>{ const i=has(k); if(!i) return ""; const p=pickOf(i); return p?p[0]+" "+p[1]:""; };
-  const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), core=!avoip&&S.picks.core===NONE?"Direct to display inputs":core0, direct=core.startsWith("Direct");
+  const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), core=!avoip&&S.picks.core===NONE?"Direct connection":core0, direct=core.startsWith("Direct");
   const bw=200, bh=42, gap=58, CW=120, N={}, E=[], secs=[];
   const node=(id,col,y,title,sub,kind,h,w,xo)=>{ N[id]={id,col,y,title,sub,kind,w:w||(col===2?CW:bw),h:h||bh,xo}; return id; };
   const HB=hdbtPlan(core,IT), wideTx=!avoip && HB.per.some(p=>p.tx&&p.rx);
@@ -1945,7 +1945,7 @@ function diagram(){
     const id=node("d"+j,4,rowY(j),d.name+(d.size?` · ${d.size}"`:""),m||d.type,"dsp");
     const r=routed().some(x=>x[1]===d.id); let first=id;
     if(avoip && r){ first=node("dec"+j,3,rowY(j),"Decoder",model("dec"),"ep"); edge(first,id,"video","HDMI"); }
-    else if(!avoip && S.picks.core===NONE && direct){
+    else if(!avoip && core==="Direct connection"){
       // switcher removed: each routed source gets its own isolated Tx → CAT → Rx run into this display
       routed().filter(x=>x[1]===d.id).forEach((x,k0)=>{ const src=S.sources.find(q=>q.id===x[0]); if(runT(src,d)!=="HDBaseT"){ edge(srcEnd[x[0]],id,"video","HDMI"); return; }
         const k=routed().filter(y=>y[1]===d.id).slice(0,k0).filter(y=>runT(S.sources.find(q=>q.id===y[0]),d)==="HDBaseT").length; const t=node(`htx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Tx",model("hdtx"),"ep",0,125,-62);
