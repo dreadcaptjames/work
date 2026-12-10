@@ -996,7 +996,7 @@ Displays(){
 Sources(){
   const list = S.sources.map((s,i)=>`<div class="item"><button class="sm x" onclick="del('sources',${i})">✕</button>
    <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type,true)}${s.type==="Custom…"?field("What is it?","sources."+i+".custom",s.custom||"")+field("Connection","sources."+i+".conn",s.conn||"","text",'placeholder="e.g. HDMI, SDI, VGA"'):""}
-   ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"')+sel("Transport","sources."+i+".tx",SRC_TX_OPTS,s.tx||"Auto",true)+(isUsb(s)?`<div class="note">${s.tx==="USB-C"?"USB-C video (DisplayPort Alt Mode) into a switcher with a USB-C input; passive cables ~6 ft, active ~15 ft.":"USB data (camera/mics for BYOM, touch, keyboard). USB 2.0 runs 16 ft, USB 3.x about 10 ft."} ${usbNeedsExt(s)?"<b>Over 15 ft: a USB extender over CAT is added.</b>":s.tx==="USB-C"&&+s.dist>15?"<b>Over 15 ft: sent over HDBaseT — use a transmitter with a USB-C input.</b>":""}</div>`:""):""}
+   ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${sel("Transport","sources."+i+".tx",SRC_TX_OPTS,s.tx||"Auto",true)+(s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"'):"")+(s.loc!=="Equipment rack"?(isUsb(s)?`<div class="note">${s.tx==="USB-C"?"USB-C video (DisplayPort Alt Mode) into a switcher with a USB-C input; passive cables ~6 ft, active ~15 ft.":"USB data (camera/mics for BYOM, touch, keyboard). USB 2.0 runs 16 ft, USB 3.x about 10 ft."} ${usbNeedsExt(s)?"<b>Over 15 ft: a USB extender over CAT is added.</b>":s.tx==="USB-C"&&+s.dist>15?"<b>Over 15 ft: sent over HDBaseT — use a transmitter with a USB-C input.</b>":""}</div>`:""):"")}
    ${chk("Carries audio","sources."+i+".audio",s.audio)}</div></div>`).join("");
   return `<h2>Sources</h2><p class="q">List every source that needs to be seen — and where it plugs in.</p>
   ${list || '<div class="empty">No sources yet — tap a common one below to start.</div>'}
@@ -1192,6 +1192,7 @@ const isUsb=s=>s.tx==="USB-C"||s.tx==="USB";
 // USB-C video runs ~6 ft passive / ~15 ft active; USB data 16 ft (2.0) / ~10 ft (3.x) — past that, a USB extender over CAT
 const usbNeedsExt=s=>s.tx==="USB"&&s.loc!=="Equipment rack"&&+s.dist>15; // USB-C video past 15 ft goes over HDBaseT instead (Tx with a USB-C input)
 // Effective transport for a display run: an explicit pick wins, otherwise distance decides
+function runT(src,d){ return src&&(src.tx==="HDMI"||src.tx==="HDBaseT")?src.tx:dispT(d); } // source transport wins when set (no-switcher runs)
 function dispT(d){ return d.tx==="HDMI"||d.tx==="HDBaseT" ? d.tx : transport(d.dist); }
 function txNote(eff,pick,dist){ const auto=!pick||pick==="Auto";
   const t=auto?(eff==="?"?"Auto: enter a distance, or pick HDMI / HDBaseT.":`Auto → <b>${eff}</b> from the ${dist} ft run.`):`Set to <b>${pick}</b>.`;
@@ -1532,14 +1533,15 @@ function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; i
 const isBridgeCore=()=>recommendCore().name==="AV bridge";
 const bridgeInputs=()=>S.sources.length+S.cameras.filter(c=>c.conn!=="USB"&&c.conn!=="IP / NDI").length;
 function hdbtPlan(core,L){
-  const long=S.displays.filter(d=>dispT(d)==="HDBaseT");
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
   const swTx=!!coreIt && !blindC("core") && HDBT_OUT.has(coreModel);
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
   const builtInRx=d=>{ const k="disp_"+d.id, it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
-  const noCore=S.picks.core===NONE && !String(core).startsWith("AV over IP"); // switcher removed: every source run to a far display gets its own Tx/Rx pair
-  const per=long.map(d=>({d, tx:true, rx:!d.link, n:noCore?Math.max(1,routed().filter(r=>r[1]===d.id).length):1})); // a feed to another room: Tx here, Rx in the other room
+  const noCore=S.picks.core===NONE && !String(core).startsWith("AV over IP");
+  const srcOf=id=>S.sources.find(x=>x.id===id), hbRuns=d=>routed().filter(r=>r[1]===d.id && runT(srcOf(r[0]),d)==="HDBaseT").length;
+  const long=S.displays.filter(d=>noCore?hbRuns(d)>0:dispT(d)==="HDBaseT"); // switcher removed: every source run to a far display gets its own Tx/Rx pair
+  const per=long.map(d=>({d, tx:true, rx:!d.link, n:noCore?hbRuns(d):1})); // a feed to another room: Tx here, Rx in the other room
   return {per, noCore, tx:per.filter(p=>p.tx).reduce((a,p)=>a+p.n,0), rx:per.filter(p=>p.rx).reduce((a,p)=>a+p.n,0), swTx,
     txNote: noCore?"at each source; one Tx/Rx pair per source run to a far display":"at the rack; HDMI from the switcher"};
 }
@@ -1943,9 +1945,10 @@ function diagram(){
     const id=node("d"+j,4,rowY(j),d.name+(d.size?` · ${d.size}"`:""),m||d.type,"dsp");
     const r=routed().some(x=>x[1]===d.id); let first=id;
     if(avoip && r){ first=node("dec"+j,3,rowY(j),"Decoder",model("dec"),"ep"); edge(first,id,"video","HDMI"); }
-    else if(!avoip && dispT(d)==="HDBaseT" && S.picks.core===NONE && direct){
+    else if(!avoip && S.picks.core===NONE && direct){
       // switcher removed: each routed source gets its own isolated Tx → CAT → Rx run into this display
-      routed().filter(x=>x[1]===d.id).forEach((x,k)=>{ const t=node(`htx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Tx",model("hdtx"),"ep",0,125,-62);
+      routed().filter(x=>x[1]===d.id).forEach((x,k0)=>{ const src=S.sources.find(q=>q.id===x[0]); if(runT(src,d)!=="HDBaseT"){ edge(srcEnd[x[0]],id,"video","HDMI"); return; }
+        const k=routed().filter(y=>y[1]===d.id).slice(0,k0).filter(y=>runT(S.sources.find(q=>q.id===y[0]),d)==="HDBaseT").length; const t=node(`htx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Tx",model("hdtx"),"ep",0,125,-62);
         const rx=d.link?null:node(`rx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Rx",model("hdrx"),"ep",0,125,118);
         edge(srcEnd[x[0]],t,"video","HDMI"); if(rx){ edge(t,rx,"video","HDBaseT"); edge(rx,id,"video","HDMI"); } else edge(t,id,"video","HDBaseT"); });
       first=null;
