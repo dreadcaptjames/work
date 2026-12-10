@@ -2189,6 +2189,11 @@ function diagram(){
   const clashes=()=>{ if(Date.now()-T0>250) return {n:0,rs:[]}; const sg=R.flatMap(segOf), out=new Set(); let n=0;
     for(let i=0;i<sg.length;i++) for(let j=i+1;j<sg.length;j++){ const p=sg[i],q=sg[j];
       if(p.r===q.r||p.o!==q.o||Math.abs(p.k-q.k)>1.5||Math.min(p.b,q.b)-Math.max(p.a,q.a)<=3) continue; n++; out.add(p.r); out.add(q.r); }
+    // a line drawn through a device box reads as if it passes through that device — weigh it heavily
+    const boxes=Object.values(N).filter(b=>b.x!==undefined&&b.kind!=="core");
+    sg.forEach(p=>boxes.forEach(b=>{ if(b===p.r.A||b===p.r.B) return; const h=b.h||bh;
+      const hit=p.o==="h"?(p.k>b.y+2&&p.k<b.y+h-2&&Math.min(p.b,b.x+b.w)-Math.max(p.a,b.x)>4):(p.k>b.x+2&&p.k<b.x+b.w-2&&Math.min(p.b,b.y+h)-Math.max(p.a,b.y)>4);
+      if(hit){ n+=4; out.add(p.r); } }));
     return {n,rs:[...out]}; };
   allocate();
   for(let it=0,c=clashes(); it<6 && c.n; it++){ // very busy sketches skip the clash pass (it is quadratic per try)
