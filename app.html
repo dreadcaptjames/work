@@ -1830,6 +1830,8 @@ function zoneLayout(N,E,o){
     // ---- column 0: everything that originates a signal ----
     if((m=id.match(/^s(\d+)$/))){ const l=src(+m[1]).loc; l==="Equipment rack"?L0(id,0,"rack-src","Sources located in rack"):L0(id,0,l,"Sources · "+l); }
     else if((m=id.match(/^(enc|tx|utx)(\d+)$/))){ const l=src(+m[2]).loc; l==="Equipment rack"?L0(id,1,"rack-src","Sources located in rack"):L0(id,1,l,"Sources · "+l); }
+    else if((m=id.match(/^rtx(\d+)_\d+$/))){ const l=src(+m[1]).loc; l==="Equipment rack"?L0(id,1,"rack-src","Sources located in rack"):L0(id,1,l,"Sources · "+l); }
+    else if((m=id.match(/^drx(\d+)_\d+$/))){ const l=(S.displays[+m[1]]||{}).loc||"Front of room"; put(id,5,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
     else if((m=id.match(/^mic(\d+)$/))){ const t=(S.audio.mics[+m[1]]||{}).type||"";
       if(t==="Custom audio device") L0(id,0,"custom-audio","Audio devices");
       else if(/Ceiling/.test(t)) L0(id,0,"Ceiling","Ceiling");
@@ -1948,8 +1950,8 @@ function diagram(){
     else if(!avoip && core==="Direct connection"){
       // switcher removed: each routed source gets its own isolated Tx → CAT → Rx run into this display
       routed().filter(x=>x[1]===d.id).forEach((x,k0)=>{ const src=S.sources.find(q=>q.id===x[0]); if(runT(src,d)!=="HDBaseT"){ edge(srcEnd[x[0]],id,"video","HDMI"); return; }
-        const k=routed().filter(y=>y[1]===d.id).slice(0,k0).filter(y=>runT(S.sources.find(q=>q.id===y[0]),d)==="HDBaseT").length; const t=node(`htx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Tx",model("hdtx"),"ep",0,125,-62);
-        const rx=d.link?null:node(`rx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Rx",model("hdrx"),"ep",0,125,118);
+        const k=routed().filter(y=>y[1]===d.id).slice(0,k0).filter(y=>runT(S.sources.find(q=>q.id===y[0]),d)==="HDBaseT").length; const t=node(`rtx${S.sources.indexOf(src)}_${j}`,1,rowY(j)+k*bh*1.1,"HDBaseT Tx",model("hdtx"),"ep",0,125,-62);
+        const rx=d.link?null:node(`drx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Rx",model("hdrx"),"ep",0,125,118);
         edge(srcEnd[x[0]],t,"video","HDMI"); if(rx){ edge(t,rx,"video","HDBaseT"); edge(rx,id,"video","HDMI"); } else edge(t,id,"video","HDBaseT"); });
       first=null;
     }
