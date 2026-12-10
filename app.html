@@ -1538,9 +1538,10 @@ function hdbtPlan(core,L){
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
   const builtInRx=d=>{ const k="disp_"+d.id, it=L.find(i=>i.key===k); return !!it && S.picks[k]!==CUSTOM && HDBT_IN.has(pickOf(it)[1]); };
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
-  const per=long.map(d=>({d, tx:true, rx:!d.link})); // a feed to another room: Tx here, Rx in the other room
-  return {per, tx:per.filter(p=>p.tx).length, rx:per.filter(p=>p.rx).length, swTx,
-    txNote: "at the rack; HDMI from the switcher"};
+  const noCore=S.picks.core===NONE && !String(core).startsWith("AV over IP"); // switcher removed: every source run to a far display gets its own Tx/Rx pair
+  const per=long.map(d=>({d, tx:true, rx:!d.link, n:noCore?Math.max(1,routed().filter(r=>r[1]===d.id).length):1})); // a feed to another room: Tx here, Rx in the other room
+  return {per, noCore, tx:per.filter(p=>p.tx).reduce((a,p)=>a+p.n,0), rx:per.filter(p=>p.rx).reduce((a,p)=>a+p.n,0), swTx,
+    txNote: noCore?"at each source; one Tx/Rx pair per source run to a far display":"at the rack; HDMI from the switcher"};
 }
 // Ceiling speakers: edge-to-edge spacing ≈ 2 × (ceiling height − 4 ft seated ear height), for ~90° coverage
 function ceilH(){ return +S.project.height||9; }
@@ -1942,15 +1943,23 @@ function diagram(){
     const id=node("d"+j,4,rowY(j),d.name+(d.size?` · ${d.size}"`:""),m||d.type,"dsp");
     const r=routed().some(x=>x[1]===d.id); let first=id;
     if(avoip && r){ first=node("dec"+j,3,rowY(j),"Decoder",model("dec"),"ep"); edge(first,id,"video","HDMI"); }
+    else if(!avoip && dispT(d)==="HDBaseT" && S.picks.core===NONE && direct){
+      // switcher removed: each routed source gets its own isolated Tx → CAT → Rx run into this display
+      routed().filter(x=>x[1]===d.id).forEach((x,k)=>{ const t=node(`htx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Tx",model("hdtx"),"ep",0,125,-62);
+        const rx=d.link?null:node(`rx${j}_${k}`,3,rowY(j)+k*bh*1.1,"HDBaseT Rx",model("hdrx"),"ep",0,125,118);
+        edge(srcEnd[x[0]],t,"video","HDMI"); if(rx){ edge(t,rx,"video","HDBaseT"); edge(rx,id,"video","HDMI"); } else edge(t,id,"video","HDBaseT"); });
+      first=null;
+    }
     else if(!avoip && dispT(d)==="HDBaseT"){
       const p=HB.per.find(q=>q.d===d)||{tx:false,rx:false};
       if(p.rx){ first=node("rx"+j,3,rowY(j),"HDBaseT Rx",model("hdrx"),"ep",0,125,118); edge(first,id,"video","HDMI"); }
       if(p.tx){ const tx=node("htx"+j,3,rowY(j),"HDBaseT Tx",model("hdtx"),"ep",0,125,-62); edge(tx,first,"video","HDBaseT"); first=tx; }
       else if(!p.rx) first={hdbtIn:id};
     }
-    if(first && first.hdbtIn){ if(coreId && r) edge(N.da?"da":coreId,first.hdbtIn,"video","HDBaseT"); }
+    if(!first){}
+    else if(first && first.hdbtIn){ if(coreId && r) edge(N.da?"da":coreId,first.hdbtIn,"video","HDBaseT"); }
     else if(coreId && r) edge(N.da?"da":coreId,first,"video",avoip?"1 GbE":dispT(d)!=="HDBaseT"?"HDMI":N["htx"+j]?"HDMI":"HDBaseT");
-    else if(direct) routed().filter(x=>x[1]===d.id).forEach(x=>edge(srcEnd[x[0]],first.hdbtIn||first,"video",N["htx"+j]?"HDMI":dispT(d)==="?"?"HDMI":dispT(d)));
+    else if(direct && first) routed().filter(x=>x[1]===d.id).forEach(x=>edge(srcEnd[x[0]],first.hdbtIn||first,"video",N["htx"+j]?"HDMI":dispT(d)==="?"?"HDMI":dispT(d)));
   });
   y=Math.max(rowY(rows-1)+bh, coreId?N[coreId].y+N[coreId].h:0)+70;
 
