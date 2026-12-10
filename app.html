@@ -2185,12 +2185,13 @@ function diagram(){
     if(r.mode==="h") return Math.abs(r.y1-r.y2)<1?[H(r.y1,r.x1,r.x2)]:[H(r.y1,r.x1,r.lx),V(r.lx,r.y1,r.y2),H(r.y2,r.lx,r.x2)];
     if(r.mode==="br"){ const x1=r.left?r.A.x:r.A.x+r.A.w, x2=r.left?r.B.x:r.B.x+r.B.w; return [H(r.y1,x1,r.lx),V(r.lx,r.y1,r.y2),H(r.y2,r.lx,x2)]; }
     const dn=r.A.y<r.B.y; return [V(r.lx,dn?r.A.y+r.A.h:r.A.y,dn?r.B.y:r.B.y+r.B.h)]; };
-  const clashes=()=>{ const sg=R.flatMap(segOf), out=new Set(); let n=0;
+  const T0=Date.now(); // tidy-up passes get a time budget so very busy sketches stay responsive
+  const clashes=()=>{ if(Date.now()-T0>250) return {n:0,rs:[]}; const sg=R.flatMap(segOf), out=new Set(); let n=0;
     for(let i=0;i<sg.length;i++) for(let j=i+1;j<sg.length;j++){ const p=sg[i],q=sg[j];
       if(p.r===q.r||p.o!==q.o||Math.abs(p.k-q.k)>1.5||Math.min(p.b,q.b)-Math.max(p.a,q.a)<=3) continue; n++; out.add(p.r); out.add(q.r); }
     return {n,rs:[...out]}; };
   allocate();
-  for(let it=0,c=clashes(); it<6 && c.n; it++){
+  for(let it=0,c=clashes(); it<6 && c.n; it++){ // very busy sketches skip the clash pass (it is quadratic per try)
     let improved=false;
     for(const r of c.rs){ if(r.mode!=="h"||Math.abs(r.y1-r.y2)<1||r.A.col===r.B.col) continue;
       r.legAt=r.legAt==="src"?"tgt":"src"; allocate(); const c2=clashes();
