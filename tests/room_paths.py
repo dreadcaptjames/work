@@ -141,6 +141,14 @@ def test_custom_route_controls(page):
     assert check("S.extras[0].routes.length===2 && document.querySelectorAll('.custom-route').length===2")
 
 
+def test_midspan_injectors(page):
+    check = page.evaluate
+    check("S.infra.midspanQty=0; go(8)")
+    assert check("!items().some(x=>x.key==='midspan')")
+    check("S.infra.midspanQty=2; S.infra.midspanType='PoE++'; render()")
+    assert check("items().some(x=>x.key==='midspan' && x.qty===2 && x.note.includes('PoE++'))")
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -150,4 +158,6 @@ if __name__ == "__main__":
         test_custom_routes(page)
     with app() as page:
         test_custom_route_controls(page)
+    with app() as page:
+        test_midspan_injectors(page)
     print("Room routing and export checks passed")

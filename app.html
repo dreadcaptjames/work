@@ -927,7 +927,7 @@ const blank = () => ({
   cameras:[],
   conf:{farEnd:false,usbBridge:false,avBridge:false,avContent:false},
   control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:"",com:"",ir:"",relay:"",io:"",screen:false,modes:false,presets:false},
-  infra:{maxRun:"",rackLoc:"Credenza",network:"Shared enterprise / campus",power:"",notes:"",eco:"auto"},
+  infra:{maxRun:"",rackLoc:"Credenza",network:"Shared enterprise / campus",power:"",notes:"",eco:"auto",midspanQty:0,midspanType:"PoE+"},
   picks:{}, custom:{}, extras:[], view:{netLines:false}
 });
 
@@ -938,6 +938,7 @@ function migrate(o){
   o.cameras.forEach(c=>{ c.id ||= uid(); });
   if(o.project && o.project.roomType==="Training / classroom") o.project.roomType="Classroom";
   o.routing=Object.assign({behavior:"Not set",groups:2},o.routing||{});
+  o.infra=Object.assign({midspanQty:0,midspanType:"PoE+"},o.infra||{});
   if(o.routing.independent && o.routing.behavior==="Not set") o.routing.behavior="Each shows its own content";
   if(o.infra && o.infra.network==="Shared corporate") o.infra.network="Shared enterprise / campus";
   if(o.conf && "platform" in o.conf){
@@ -1150,6 +1151,9 @@ Infrastructure(){
   return `<h2>Infrastructure</h2><p class="q">Rack, cabling and network.</p>
   <div class="grid">${sel("Equipment location","infra.rackLoc",["Credenza","Behind display","Wall rack","Floor rack in room","Closet / IDF","Lectern"],f.rackLoc)}
   ${sel("Network","infra.network",["Shared enterprise / campus","Dedicated AV VLAN","Isolated AV network","Unknown"],f.network)}
+  ${field("Midspan PoE injectors","infra.midspanQty",f.midspanQty,"number",'min="0" data-rc="1" placeholder="0"')}
+  ${sel("Injector standard","infra.midspanType",["PoE","PoE+","PoE++"],f.midspanType||"PoE+",true)}
+  <p class="q">Use midspan injectors when a nearby network switch or wall jack does not provide PoE. Quantity is one injector per powered endpoint; confirm voltage, wattage and the device's PoE class.</p>
 
   <div><label>Preferred ecosystem</label><select data-k="infra.eco">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${f.eco==k?"selected":""}>${v}</option>`).join("")}</select></div></div>
   <label>Notes (conduit, floor boxes, furniture, constraints)</label><textarea data-k="infra.notes">${esc(f.notes)}</textarea>
@@ -1683,6 +1687,7 @@ function items0(){
   if(S.control.occupancy) add("occ","Control","Occupancy sensor","occupancy",1);
   if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
     add("netsw","Network","Network switch (control / Dante / IP cameras)","avoip_switch",1,"PoE+, AV VLAN; IGMP if Dante/AES67");
+  if(+S.infra.midspanQty>0) add("midspan","Network","Midspan PoE injector(s)","custom",+S.infra.midspanQty,`${S.infra.midspanType||"PoE+"} · one per powered endpoint; data in / data + power out · verify wattage and voltage`);
   add("rack","Infrastructure",S.infra.rackLoc+" rack","rack",1,S.infra.network);
   const nsw0=L.find(i=>i.key==="netsw"); if(nsw0 && netswQty()>1){ nsw0.qty=netswQty(); nsw0.note+=` · ${nsw0.qty} switches stacked/linked over 10G uplinks`; }
   const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note+=` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
