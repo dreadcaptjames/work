@@ -129,6 +129,18 @@ def test_custom_routes(page):
     assert page.evaluate("document.querySelector('.custom-routes') !== null")
 
 
+def test_custom_route_controls(page):
+    check = page.evaluate
+    check("go(7); addExtra()")
+    assert check("S.extras.length===1 && S.extras[0].routes.length===0")
+    check("addExtraRoute(0)")
+    assert check("S.extras[0].routes.length===1 && document.querySelectorAll('.custom-route').length===1")
+    check("addExtraRoute(0); addExtraRoute(0)")
+    assert check("S.extras[0].routes.length===3")
+    check("removeExtraRoute(0,1)")
+    assert check("S.extras[0].routes.length===2 && document.querySelectorAll('.custom-route').length===2")
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -136,4 +148,6 @@ if __name__ == "__main__":
         test_other_routes(page)
     with app() as page:
         test_custom_routes(page)
+    with app() as page:
+        test_custom_route_controls(page)
     print("Room routing and export checks passed")
