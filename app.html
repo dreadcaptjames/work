@@ -78,7 +78,7 @@ header .tools button{margin:0;min-height:34px;padding:.3rem .65rem;font-size:.8r
 .stepper .meta b{color:var(--text);font-size:.95rem}
 .bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:.6rem}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
-.steps{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 -1rem;padding:0 1rem .2rem}
+.steps{flex-wrap:wrap;overflow:visible;scroll-snap-type:none;scrollbar-width:unset;margin:0 -1rem;padding:0 1rem .2rem}
 .steps::-webkit-scrollbar{display:none}
 .steps button{flex:none;scroll-snap-align:center;min-height:34px;white-space:nowrap}
 .steps button.done::after{content:" ✓"}
@@ -1141,7 +1141,7 @@ Control(){
   const list=allItems().filter(it=>it.extra);
   const rows=list.map(it=>{
     const x=it.extra, i=S.extras.indexOf(x), f=(k,label,type="text",cls="")=>`<div><label>${label}</label><input class="${cls}" type="${type}" ${type==="number"?'min="1"':''} data-k="extras.${i}.${k}" data-rc="1" value="${esc(x[k]??"")}"></div>`;
-    return `<div class="item custom-gear-item"><div class="custom-gear-main"><div><label>Category</label><select data-k="extras.${i}.cat" data-rc="1">${opts(["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"],x.cat)}</select></div>${f("role","Item name","text","extra-role")}${f("brand","Brand")}${f("model","Model")}${f("desc","Description")}${f("qty","Quantity","number")}</div><div class="custom-gear-notes">${f("note","Notes")}</div><div class="custom-gear-flags"><span class="q">Quick connection behavior</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</div><div class="custom-routes"><b>Explicit connections</b>${customRouteFields(x,i)}</div><div class="custom-gear-actions"><button class="sm" onclick="delExtra('${x.id}')">Remove gear</button></div></div>`;
+    return `<div class="item custom-gear-item"><div class="custom-gear-main"><div><label>Category</label><select data-k="extras.${i}.cat" data-rc="1">${opts(["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"],x.cat)}</select></div>${f("role","Custom gear name","text","extra-role")}${f("brand","Brand")}${f("model","Model")}${f("desc","Description")}${f("qty","Quantity","number")}</div><div class="custom-gear-notes">${f("note","Notes")}</div><div class="custom-gear-flags"><span class="q">Quick connection behavior</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</div><div class="custom-routes"><b>Explicit connections</b>${customRouteFields(x,i)}</div><div class="custom-gear-actions"><button class="sm" onclick="delExtra('${x.id}')">Remove gear</button></div></div>`;
   }).join("");
   return `<h2>Custom gear</h2><p class="q">Add project-specific equipment and route its signals to the rest of the design.</p>${rows||'<div class="empty">No custom gear added.</div>'}<div class="addrow"><button onclick="addExtra()">＋ Add custom gear</button></div>`;
 },
