@@ -1,0 +1,139 @@
+"""Run with python3 tests/room_paths.py using Playwright and Chromium."""
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+from threading import Thread
+
+from playwright.sync_api import sync_playwright
+
+
+@contextmanager
+def app():
+    handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).resolve().parents[1])
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = p.chromium.launch(executable_path=which("chromium"))
+        try:
+            page = browser.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+            page.goto(f"http://127.0.0.1:{server.server_port}/app.html")
+            yield page
+            assert not errors, errors
+        finally:
+            browser.close()
+            server.shutdown()
+
+
+def select(page, key, value):
+    page.locator(f'[data-k="{key}"]').select_option(label=value)
+    page.wait_for_function("([k,v])=>document.querySelector('[data-k=\"'+k+'\"]').value===v", arg=[key, value])
+
+
+def room(page):
+    page.evaluate("""() => {
+      addSource("Room PC"); addSource(); addDisplay(3); addCamera();
+      S.project.name="LU 5873";
+      S.audio.mics.push({type:"Ceiling array",qty:1});
+      S.displays[0].tx=S.displays[1].tx="HDBaseT";
+      S.displays[2].name="Local monitor";
+      S.control.screen=true;
+      S.conf.farEnd=true;
+      routeAll(true); go(1);
+    }""")
+    select(page, "displays.2.role", "Dedicated PC monitor")
+    select(page, "displays.1.scope", "Optional")
+    page.evaluate("go(5)")
+    select(page, "cameras.0.conn", "SDI")
+    page.evaluate("go(6)")
+    for i in range(2):
+        select(page, f"displays.{i}.controlMode", "RS-232")
+    page.evaluate("go(9)")
+    select(page, "view.paths", "Matching references")
+
+
+def test_room(page):
+    room(page)
+    check = page.evaluate
+    assert check("needOuts()===2 && daDisplays()===2 && ctlNeeds().com===2")
+    assert check("videoInputs()===2 && needOuts()===2 && roomDisplays().length===2")
+    assert check("scopeOf(items().find(it=>it.key==='hdrx'))==='1 base + 1 optional'")
+    assert check("items().some(it=>it.role==='SDI to USB capture')")
+    assert check("!pathChecks().some(x=>x.startsWith('[C'))"), check("pathChecks()")
+    assert check("LAST_LAYOUT.E.some(e=>e.a==='cap0' && e.b==='s0' && e.ref)")
+    assert check("LAST_LAYOUT.E.some(e=>e.a==='s0' && e.b==='d2')")
+    assert check("!LAST_LAYOUT.E.some(e=>e.a==='core' && e.b==='d2')")
+    assert check("!LAST_PORTS.some(p=>/^d[0-9]/.test(p.dev))")
+    assert check("LAST_LAYOUT.E.some(e=>e.b==='d1' && e.l.includes('COM 2'))")
+    assert check("LAST_LAYOUT.N.d1.optional && LAST_LAYOUT.N.rx1.optional")
+    assert check("document.querySelector('#view').textContent.includes('Connection schedule')")
+    assert check("async()=> (await buildPDFBlob()).size>10000")
+    assert check("!new DOMParser().parseFromString(exportSVG({print:true}).svg,'image/svg+xml').querySelector('parsererror')")
+    assert check("LAST_LAYOUT.E.some(e=>e.a==='htx0' && e.b==='rx0' && e.l==='CAT + RS-232')")
+    assert check("camModel(0)==='SDI camera TBD'")
+    select(page, "scope.src_pc", "OFE")
+    assert check("LAST_LAYOUT.N.s0.title.startsWith('[OFE]')")
+    with page.expect_download() as download:
+        page.evaluate("exportCSV()")
+    import csv
+    with open(download.value.path(), newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert any(row["Scope"]=="OFE" and row["Role"]=="Room PC" for row in rows)
+    assert any(row["Scope"]=="1 base + 1 optional" for row in rows)
+    page.goto(page.url + "?resume=1")
+    check("go(9)")
+    assert check("S.scope.src_pc==='OFE' && S.view.paths==='Matching references' && needOuts()===2")
+    check("S.picks['cap_'+S.cameras[0].id]=NONE")
+    assert check("review().some(x=>x.blocks && x.sub==='Cameras')")
+    check("delete S.picks['cap_'+S.cameras[0].id]")
+    select(page,"view.mode","Conceptual")
+    assert check("LAST_LAYOUT.labels.length===0")
+    check("S.conf.avBridge=true; diagram()")
+    assert check("!items().some(it=>it.key.startsWith('cap_'))")
+    assert check("!pathChecks().some(x=>x.startsWith('[C'))"), check("pathChecks()")
+    check("S.conf.avBridge=false; S.cameras[0].target=S.conf.audioHost='Both hosts'; diagram()")
+    assert check("items().some(it=>it.key==='hostswitch')")
+    assert check("!pathChecks().some(x=>x.startsWith('[C'))"), check("pathChecks()")
+    check("S.sources.pop()")
+    assert check("review().some(x=>x.blocks && x.sub==='Cameras')")
+    check("S.sources=[]")
+    assert check("pathChecks().some(x=>x.includes('dedicated room PC'))")
+
+
+def test_other_routes(page):
+    check = page.evaluate
+    check("""() => {
+        addDisplay(); addSource("Room PC"); routeAll(true);
+        for(let i=0;i<10;i++) go(i);
+    }""")
+    assert check("recommendCore().name==='Direct connection'")
+    check("addCamera(); S.cameras[0].conn='HDMI'; S.cameras[0].target='Room video'; diagram()")
+    assert check("videoInputs()===2 && LAST_LAYOUT.E.some(e=>e.a==='cam0' && e.b==='core')")
+    check("S.cameras[0].target='Guest laptop'; S.cameras[0].conn='USB'; addSource(); routeAll(true)")
+    assert check("!pathChecks().some(x=>x.startsWith('[C|Cameras'))")
+    check("S.cameras[0].conn='IP / NDI'")
+    assert check("pathChecks().some(x=>x.startsWith('[C|Cameras'))")
+    check("S.cameras[0].target='Network stream'; S.displays[0].controlMode='IR'; diagram()")
+    assert check("ctlNeeds().ir===1 && LAST_LAYOUT.E.some(e=>e.b==='d0' && e.l==='IR 1')")
+    assert check("!pathChecks().some(x=>x.startsWith('[C|Cameras'))")
+    check("S.control.type='None'")
+    assert check("pathChecks().some(x=>x.startsWith('[C|Control'))")
+
+
+def test_custom_routes(page):
+    page.evaluate("addSource('Room PC'); addDisplay(); addExtra(); S.extras[0].role='Lighting button station'; S.extras[0].routes=[{direction:'To custom item',signal:'Control',target:'proc'}]; go(9)")
+    assert page.evaluate("signalGraph().E.some(e=>e.a.startsWith('x_') && e.b==='proc' && e.k==='control')")
+    assert page.evaluate("document.querySelector('.custom-routes') !== null")
+
+
+if __name__ == "__main__":
+    with app() as page:
+        test_room(page)
+    with app() as page:
+        test_other_routes(page)
+    with app() as page:
+        test_custom_routes(page)
+    print("Room routing and export checks passed")

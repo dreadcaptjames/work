@@ -144,7 +144,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 }
 @media print{.navbar,.stepper{display:none!important}header{position:static}}
 .cspec{display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:flex-end;margin:.35rem 0}.cspec .q{width:100%;margin:0;font-size:.75rem}.cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.1rem}.cf input{width:6.5rem}.cf select{width:auto}
-.xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}
+.xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}.custom-routes{margin-top:.5rem;padding-top:.45rem;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.35rem}.custom-route{padding:.3rem;background:var(--field);border-radius:6px}.custom-route b{display:block;font-size:.75rem;margin-bottom:.2rem}.custom-route label{font-size:.7rem}
 .roombar{margin:0 0 .6rem}.rtabs{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem}.rtab{white-space:nowrap;border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
 .rtab.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--acc)}
 .rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
@@ -199,6 +199,7 @@ const ROOM_TYPES = ["Huddle room","Conference room","Boardroom","Training room",
 const CAT = {
   // ---- AV over IP ----
   avoip_enc:[
+    ["Extron", "NAV E 501", "1G NAV encoder with USB extension. Pair with a compatible NAV decoder.", "extron", "ml"],
     ["Crestron","DM-NVX-E30","DM NVX 4K60 encoder","crestron","ml"],
     ["Crestron","DM-NVX-E20","DM NVX encoder, compact","crestron","sm"],
     ["Crestron","DM-NVX-363","DM NVX 4K60 encoder/decoder (configurable), Dante","crestron","ml"],
@@ -214,6 +215,7 @@ const CAT = {
     ["Visionary","DuetE-5","PacketAV Duet 4K60 4:4:4 encoder with Dante/AES67","*","ml"],
     ["Visionary","DuetE5-WP-C","Duet wall-plate encoder, USB-C + HDMI, Dante","*","sm"]],
   avoip_dec:[
+    ["Extron", "NAV SD 501", "1G scaling NAV decoder with USB extension", "extron", "ml"],
     ["Crestron","DM-NVX-D30","DM NVX 4K60 decoder","crestron","ml"],
     ["Crestron","DM-NVX-D20","DM NVX decoder, compact","crestron","sm"],
     ["Crestron","DM-NVX-363","DM NVX 4K60 encoder/decoder (configurable), Dante","crestron","ml"],
@@ -268,6 +270,7 @@ const CAT = {
 
   // ---- HDBaseT / extension ----
   hdbt_tx:[
+    ["Extron", "DTP T UWP 4K 232 D", "Two-input wallplate transmitter. Pair with a compatible DTP receiver.", "extron", "sm"],
     ["Crestron","HD-TXC-4KZ-101","HDBaseT 4K transmitter, compact","crestron","sm"],
     ["Extron","DTP HDMI 4K 230 Tx","HDBaseT transmitter, 230 ft","extron","sm"],
     ["Extron","DTP HDMI 4K 330 Tx","HDBaseT transmitter, 330 ft","*","ml"],
@@ -279,6 +282,7 @@ const CAT = {
     ["Atlona","AT-HDR-EX-100CEA-TX","HDBaseT 4K transmitter, 100 m","atlona","ml"],
     ["Kramer","TP-583T","HDBaseT 4K transmitter","*","sm"]],
   hdbt_rx:[
+    ["Extron", "DTP R HWP 4K 231 D", "Wallplate HDMI receiver for a compatible DTP transmitter", "extron", "sm"],
     ["Crestron","HD-RXC-4KZ-101","HDBaseT 4K receiver, compact","crestron","sm"],
     ["Extron","DTP HDMI 4K 230 Rx","HDBaseT receiver, 230 ft","extron","sm"],
     ["Extron","DTP HDMI 4K 330 Rx","HDBaseT receiver, 330 ft","*","ml"],
@@ -303,6 +307,8 @@ const CAT = {
     ["Kramer","VS-211X","2×1 4K HDR auto-switcher","*","s"],
     ["Kramer","VS-411X","4×1 4K HDR auto-switcher","*","s"]],
   pres_sw:[
+    ["Extron", "DTP CrossPoint 84 4K", "8×4 scaling matrix with DTP extension", "extron", "ml"],
+    ["Extron", "DTP CrossPoint 108 4K", "10×8 scaling matrix with DTP extension", "extron", "l"],
     ["Extron","IN1604","4-input scaling presentation switcher","extron","s"],
     ["Extron","DTP3 CrossPoint 42","4×2 4K/60 scaling matrix, USB-C + HDMI in, DTP3 out","extron","sm"],
     ["Atlona","AT-UHD-SW-510W","5×2 4K switcher with wall plate, HDBaseT out","atlona","s"],
@@ -314,6 +320,9 @@ const CAT = {
     ["Atlona","AT-OME-PS62","Omega 6×2 presentation switcher","atlona","m"],
     ["Q-SYS","NV-32-H (Core Capable)","3-in HDMI switcher endpoint","qsys","sm"]],
   matrix:[
+    ["Extron", "XTP II CrossPoint 1600", "Modular frame for up to 16 inputs and 16 outputs. Specify input and output boards for each signal type.", "extron", "l"],
+    ["Extron", "XTP II CrossPoint 3200", "Modular frame for up to 32 inputs and 32 outputs. Specify input and output boards for each signal type.", "extron", "l"],
+    ["Extron", "XTP II CrossPoint 6400", "Modular frame for up to 64 inputs and 64 outputs. Specify input and output boards for each signal type.", "extron", "l"],
     ["Extron","DXP 44 HD 4K PLUS","4×4 HDMI matrix","extron","sm"],
     ["Extron","DXP 84 HD 4K PLUS","8×4 HDMI matrix","extron","m"],
     ["Extron","DXP 88 HD 4K PLUS","8×8 HDMI matrix","extron","m"],
@@ -344,14 +353,18 @@ const CAT = {
     ["Symetrix","Prism 12x12","Open-arch DSP, Dante","*","m"],
     ["Symetrix","Radius NX 12x8","Open-arch DSP, Dante, AEC options","*","m"]],
   dsp_small:[
+    ["Extron", "DMP 64 Plus C AT", "Six-input, four-output DSP with AEC and Dante", "extron", "sm"],
+    ["Extron", "DMP 128 Plus C AT", "12-input, eight-output DSP with AEC and Dante", "extron", "ml"],
     ["Shure","ANIUSB-MATRIX","Dante ↔ USB audio interface with matrix mixer, PoE — no AEC (uses the PC/codec's)","*","s"],
     ["Shure","P300-IMX","IntelliMix P300 — compact AEC DSP, Dante + USB","*","s"],
     ["Symetrix","Prism 4x4","Compact open-arch DSP","*","s"],
-    ["Biamp","TesiraFORTÉ X 400","Compact DSP","*","sm"],
+    ["Biamp","TesiraFORTÉ X 400","Compact conferencing DSP, 4 AEC channels, USB, AVB and Dante","*","sm"],
     ["Q-SYS","Core Nano","Small Q-SYS core","qsys","s"]],
 
   // ---- Amplifiers ----
   amp:[
+    ["Extron", "XPA U 1002-70V", "Two 100 W channels for 70 V speaker circuits", "extron", "ml"],
+    ["Extron", "XPA U 1004-70V", "Four 100 W channels for 70 V speaker circuits", "extron", "ml"],
     ["Crestron","AMP-X75","2-ch 75 W (2×35 W), 70/100 V","crestron","s"],
     ["Extron","MPA 601","Mono 60 W, 70/100 V mini amp","extron","s"],
     ["QSC","SPA2-60","2×60 W @ 4/8 Ω, low-Z","*","s"],
@@ -372,6 +385,8 @@ const CAT = {
 
   // ---- Loudspeakers ----
   spk_ceiling:[
+    ["Extron", "SF 26CT", "Two-way ceiling speaker with transformer taps", "extron", "sml"],
+    ["Extron", "SF 3CT LP", "Low-profile ceiling speaker for shallow plenums", "extron", "sm"],
     ["Crestron","SAROS IC4P-W","4\" ceiling speaker, white","crestron","s"],
     ["Extron","CS 26T Plus","6.5\" ceiling speaker, 70/100 V","extron","sm"],
     ["QSC","AD-C4T","4.5\" ceiling, 70/100 V","*","s"],
@@ -385,6 +400,7 @@ const CAT = {
     ["JBL","Control 64P/T","Pendant, 70/100 V (open/high ceilings)","*","ml"],
     ["QSC","AD-P6T","Pendant, 70/100 V","*","ml"]],
   spk_wall:[
+    ["Extron", "SM 26T", "Surface-mount speaker with transformer taps", "extron", "sml"],
     ["Logitech","Rally Speaker 2 Pro","Rally room speaker with Sound Shape","*","sm"],
     ["Logitech","Rally Speaker 2 Max","Rally room speaker, larger rooms","*","ml"],
     ["Logitech","Rally Speaker","Rally room speaker (Gen 1)","*","sm"],
@@ -474,6 +490,7 @@ const CAT = {
     ["Q-SYS","NC-Series + Core","Q-SYS native UC","qsys","ml"],
     ["Lenovo","ThinkSmart Core","Teams Room compute","*","ml"]],
   da:[
+    ["Extron", "DA8 HD 4K PLUS", "One HDMI source mirrored to eight displays", "extron", "ml"],
     ["Crestron","HD-DA2-4KZ-E","1:2 HDMI distribution amp, 4K60 4:4:4 HDR","crestron","sml"],
     ["Crestron","HD-DA4-4KZ-E","1:4 HDMI distribution amp, 4K60 4:4:4 HDR","crestron","sml"],
     ["Crestron","HD-DA8-4KZ-E","1:8 HDMI distribution amp, 4K60 4:4:4 HDR","crestron","ml"],
@@ -565,6 +582,7 @@ const CAT = {
 
   // ---- Sources ----
   wireless:[
+    ["Extron", "ShareLink Pro 500", "Wireless presentation gateway", "extron", "sm"],
     ["Yealink","RoomCast E2","Wireless presentation for Yealink rooms","*","sm"],
     ["Barco","ClickShare C-10","Wireless presentation, huddle","*","s"],
     ["Barco","ClickShare CX-20","Wireless conferencing, small rooms","*","s"],
@@ -592,6 +610,9 @@ const CAT = {
 
   // ---- Control ----
   touch:[
+    ["Extron", "TLP Pro 525M", "5-inch wall-mounted TouchLink Pro panel", "extron", "sml"],
+    ["Extron", "TLP Pro 725M", "7-inch wall-mounted TouchLink Pro panel", "extron", "sml"],
+    ["Extron", "TLP Pro 1025M", "10-inch wall-mounted TouchLink Pro panel", "extron", "sml"],
     ["Logitech","Tap IP 2","10.1\" network touch controller for Rally (Gen 2)","*","sml"],
     ["Logitech","Tap IP","Network touch controller for Rally","*","sml"],
     ["Logitech","Tap","USB touch controller for a room PC","*","sml"],
@@ -625,6 +646,7 @@ const CAT = {
     ["AMX","NX-1200","NetLinx NX integrated controller","*","sm"],
     ["AMX","NX-2200","NetLinx NX integrated controller","*","ml"]],
   scheduler:[
+    ["Extron", "TLS 725M", "7-inch wall-mounted room scheduling panel", "extron", "sml"],
     ["Logitech","Tap Scheduler 2","Teams/Zoom scheduling panel (Gen 2)","*","sml"],
     ["Logitech","Tap Scheduler","Teams/Zoom scheduling panel","*","sml"],
     ["Yealink","RoomPanel E2","Room scheduling panel","*","sml"],
@@ -681,6 +703,7 @@ const CAT = {
 };
 // Inputs × outputs for switchers and matrices (used to pick the smallest model that fits)
 const IO = {
+  "DTP CrossPoint 84 4K": [8, 4], "DTP CrossPoint 108 4K": [10, 8], "DA8 HD 4K PLUS": [1, 8], "XTP II CrossPoint 1600": [16, 16], "XTP II CrossPoint 3200": [32, 32], "XTP II CrossPoint 6400": [64, 64],
   "VS-211X":[2,1],"SW2 HD 4K PLUS":[2,1],"SW4 HD 4K PLUS":[4,1],"SW6 HD 4K PLUS":[6,1],"SW8 HD 4K PLUS":[8,1],"VS-411X":[4,1],"HD-MD4X4-4KZ-E":[4,4],"HD-MD8X8-4KZ-E":[8,8],"AT-UHD-SW-510W":[5,2],"HD-PS401":[4,1],"HD-MD4X1-4KZ-E":[4,1],"HD-MD4X2-4KZ-E":[4,2],"HD-MD2X1-8K":[2,1],"HD-DA2-4KZ-E":[1,2],"HD-DA4-4KZ-E":[1,4],"HD-DA8-4KZ-E":[1,8],"AV Bridge Mini":[1,1],"AV Bridge Nano":[1,1],"AV Bridge 2x1":[2,1],"EasyIP Mixer":[4,1],"AV Bridge MatrixMIX":[8,2],"I/O-USB Bridge":[0,1],"DA2 HD 4K PLUS":[1,2],"DA4 HD 4K PLUS":[1,4],"DA6 HD 4K PLUS":[1,6],"IN1604":[4,1],"DTP3 CrossPoint 42":[4,2],"HD-PS402":[4,2],"HD-PS622":[8,2],
   "IN1606":[6,1],"IN1608 xi":[8,2],"AT-OME-PS62":[6,2],"NV-32-H (Core Capable)":[3,1],
   "DXP 44 HD 4K PLUS":[4,4],"DXP 84 HD 4K PLUS":[8,4],"DXP 88 HD 4K PLUS":[8,8],"DXP 168 HD 4K PLUS":[16,8],"DXP 1616 HD 4K PLUS":[16,16],
@@ -688,6 +711,7 @@ const IO = {
 };
 // Approximate total output power (W) for amplifiers
 const AMPW = {
+  "XPA U 1002-70V": 200, "XPA U 1004-70V": 400,
   "SPA2-60":120,"SPA2-200":400,"SPA4-100":400,"MP-A40V":800,"CX-Q 2K4":2000,"CX-Q 4K4":4000,"CX-Q 8K4":8000,
   "AMP-X300":300,"AMP-X500":500,"AMP-X75":75,"MPA 601":60,"AMP-X1000":1000,"Tesira AMP-450BP":120,"XPA 2001-70V":200,"NetPA U 1002":200,"NetPA U 1004":400,"Quattrocanali 4804 DSP+D":4800
 };
@@ -698,6 +722,7 @@ const FAV = new Set(["HD-DA4-4KZ-E","HD-MD2X1-8K","CP4N","CEN-SWPOE-10","AMP-X75
 // Capacity specs used to right-size picks (approximate; confirm on spec sheets)
 // ain/aout = analog audio I/O · cov = ceiling-mic coverage (sq ft per unit) · len = max room depth (ft) · zoom = optical zoom · seats = max room seats
 const SPEC = {
+  "DMP 64 Plus C AT": {"ain": 6, "aout": 4}, "DMP 128 Plus C AT": {"ain": 12, "aout": 8},
   "MSM1U":{dmin:32,dmax:65,lbs:125},"LSM1U":{dmin:42,dmax:86,lbs:200},"XSM1U":{dmin:55,dmax:100,lbs:250},
   "LTM1U":{dmin:42,dmax:86,lbs:200},"XTM1U":{dmin:55,dmax:100,lbs:250},
   "MCM1U":{dmin:32,dmax:65,lbs:125},"LCM1U":{dmin:42,dmax:75,lbs:125},"XCM1U":{dmin:55,dmax:100,lbs:250},
@@ -705,7 +730,7 @@ const SPEC = {
   "CP4N":{com:3,ir:8,relay:8,io:8},"MC4-R":{com:1,ir:2,relay:2,io:2},"RMC4":{com:1,ir:2},
   "IPCP Pro 250 xi":{com:2,ir:1,relay:2,io:4},"IPCP Pro 350 xi":{com:3,ir:4,relay:4,io:4},"IPCP Pro 550 xi":{com:8,ir:8,relay:8,io:4},
   "NX-1200":{com:2,ir:2,relay:0,io:4},"NX-2200":{com:4,ir:4,relay:4,io:4},
-  "P300-IMX":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:4,aout:4},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
+  "P300-IMX":{ain:2,aout:2},"TesiraFORTÉ X 400":{ain:2,aout:2},"TesiraFORTÉ X 800":{ain:8,aout:8},"TesiraFORTÉ X 1600":{ain:12,aout:8},"TesiraSERVER-IO":{ain:48,aout:48},
   "Core Nano":{ain:0,aout:0},"Core 8 Flex":{ain:8,aout:8},"Core 110f":{ain:16,aout:16},"Core 24f":{ain:16,aout:16},"Core 510i":{ain:32,aout:32},
   "Prism 4x4":{ain:4,aout:4},"Prism 8x8":{ain:8,aout:8},"Prism 12x12":{ain:12,aout:12},"Radius NX 12x8":{ain:12,aout:8},
   "MXA925":{cov:900},"MXA920":{cov:900},"MXA902":{cov:400},"MXA920W-R+USB-V":{cov:900},"MXA902W-S-USB":{cov:400},"TeamConnect Ceiling 2":{cov:900},"TeamConnect Ceiling Medium":{cov:400},
@@ -745,6 +770,7 @@ function netswQty(){ const n=typeof LAST_PORTS!=="undefined"?LAST_PORTS.length:0
 // ---- Display mounts: type from the display and where it goes, model from the screen size ----
 const MOUNTS=["Auto","Wall — fixed","Wall — tilt","Wall — articulating","Ceiling","Projector ceiling mount","Cart / floor stand","Table / furniture","By others / existing"];
 function mountType(d){ const m=d.mount||"Auto"; if(m!=="Auto") return m;
+  if(localDisplay(d)) return "Table / furniture";
   if(d.type==="Projector + screen") return "Projector ceiling mount";
   if(d.type==="LED video wall") return "By others / existing";
   if(["Table","Lectern","Confidence monitor"].includes(d.loc)) return d.loc==="Confidence monitor"?"Cart / floor stand":"Table / furniture";
@@ -755,16 +781,32 @@ const MOUNT_CAT={"Wall — fixed":"mount_fixed","Wall — tilt":"mount_tilt","Wa
 // TV remote: sources go straight into the display's own HDMI inputs (CTL-001 native device control)
 const tvRemote=()=>S.control.type==="TV remote (display inputs)";
 function tvInputs(){ return +S.control.tvInputs||3; }
-function tvRemoteWhy(){ const nS=S.sources.length, nD=S.displays.length;
+function tvRemoteWhy(){ const nS=videoInputs(), nD=roomDisplays().length;
+  if(nS>S.sources.length) return "A camera is assigned to room video. Use a video switcher.";
   if(nD>1) return `${nD} displays — a TV remote only switches its own screen.`;
   if(nS>tvInputs()) return `${nS} sources but the display has ${tvInputs()} HDMI inputs${+S.control.tvInputs?"":" (assumed)"}.`;
   if(S.conf.avBridge) return "Capture/streaming needs the sources to pass through an AV bridge.";
   return ""; }
 const tvRemoteOK=()=>tvRemote() && S.sources.length>=1 && !tvRemoteWhy();
-function ctlCounted(){ const c=S.control; return ["com","ir","relay","io"].some(k=>c[k]!==""&&c[k]!=null); }
+function displayFields(d,i){
+  if(d.link) return "";
+  const k="displays."+i+".";
+  return sel("Display role",k+"role",["Main presentation","Secondary presentation","Confidence monitor","Dedicated PC monitor","Preview","Overflow"],d.role||(d.type==="Confidence monitor"?"Confidence monitor":"Main presentation"),true)
+    +(localDisplay(d)?`<div><label>Dedicated HDMI source</label><select data-k="${k}pc" data-rerender="1"><option value="">First room PC</option>${S.sources.filter(x=>x.type==="Room PC").map(x=>`<option value="${esc(x.id)}" ${d.pc===x.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`:"")
+    +sel("Scope",k+"scope",["Base","Optional","OFE"],d.scope||"Base",true);
+}
+function controls(){
+  return [
+    ...S.displays.flatMap((d,i)=>d.link?[]:[{id:"d"+i,key:"displays."+i+".controlMode",name:d.name,mode:d.controlMode||"Auto",auto:localDisplay(d)?"None":"IP"}]),
+    ...S.cameras.map((c,i)=>({id:"cam"+i,key:"cameras."+i+".controlMode",name:c.name,mode:c.controlMode||"Auto",auto:/PTZ|Intelligent/.test(c.type)?"IP":"None"})),
+    ...["core","dspx"].map((id,i)=>({id,key:"control."+id,name:i?"DSP":"Video switcher",mode:S.control[id]||"Auto",auto:"IP"}))
+  ].map(x=>({...x,method:x.mode==="Auto"?x.auto:x.mode}));
+}
+function ctlCounted(){ const c=S.control; return controls().some(x=>x.mode!=="Auto") || ["com","ir","relay","io"].some(k=>c[k]!==""&&c[k]!=null); }
 function ctlNeeds(){ const c=S.control, n=k=>+c[k]||0;
-  const relay=n("relay")+(c.screen&&!(+c.relay)?2:0)+(c.shades&&!(+c.relay)?0:0);
-  return {com:n("com"),ir:n("ir"),relay,io:n("io")+(c.occupancy&&!(+c.io)?1:0)}; }
+  const relay=Math.max(n("relay"),c.screen?2:0);
+  const count=m=>controls().filter(x=>x.method===m).length;
+  return {com:Math.max(n("com"),count("RS-232")),ir:Math.max(n("ir"),count("IR")),relay,io:n("io")+(c.occupancy&&!(+c.io)?1:0)}; }
 function ctlModes(){ return !!S.control.modes || /Divisible/.test(S.project.roomType||""); }
 function items0Amp(){ if(!["Ceiling","Pendant","Wall-mount","Line array / PA"].includes(S.audio.speakers)) return ""; return pickOf({key:"amp",catKey:"amp"})[1]; }
 function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!ks.length) return {known:false};
@@ -776,6 +818,7 @@ function specFit(it,m){ const sp=SPEC[m], nd=needs(it), ks=Object.keys(nd); if(!
 // Network-audio protocols each device speaks. D=Dante, A=AES67, Q=Q-LAN, V=AVB/Milan, Dl=Dante via Q-SYS software license
 const PROTO={D:"Dante",A:"AES67",Q:"Q-LAN",V:"AVB / Milan"};
 const AUDIO_NET={
+  "DMP 64 Plus C AT": "D", "DMP 128 Plus C AT": "D",
   "MXA925":"DA","MXA920":"DA","MXA920W-R+USB-V":"DA","MXA902W-S-USB":"DA","MXA902":"DA","MXA710":"DA","MXA310":"DA","P300-IMX":"DA","ANIUSB-MATRIX":"DA","ANIUSB-C":"D","ULX-D":"D","Axient Digital":"D","MXW":"D",
   "TeamConnect Ceiling 2":"DA","TeamConnect Ceiling Medium":"DA","ATND1061":"D",
   "Parlé TCM-X":"V","Parlé TCM-XA":"V","Parlé TTM-X":"V","Tesira AMP-450BP":"V","TesiraFORTÉ X 400":"DVA","TesiraFORTÉ X 800":"DVA","TesiraFORTÉ X 1600":"DVA","TesiraSERVER-IO":"V",
@@ -809,7 +852,8 @@ const AUDIO_OUT=new Set(["HD-MD2X1-8K","HD-MD4X1-4KZ-E","HD-MD4X2-4KZ-E","HD-PS4
 function noDspAudioPath(){ // where speaker audio comes from when there is no DSP
   const c=items().find(i=>i.key==="core"); if(!c) return {from:"display",ok:false};
   if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
-const AEC_CAP = {"ANIUSB-MATRIX":"codec","TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
+const AEC_CAP = {
+  "DMP 64 Plus C AT": 6, "DMP 128 Plus C AT": 12,"ANIUSB-MATRIX":"codec","TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
 const NETPORT = {"MXA920W-R+USB-V":"PoE · Dante (×2: mic + ANIUSB)","MXA902W-S-USB":"PoE+ · Dante (×2: mic + ANIUSB)",
   "HD-PS622":"LAN","HD-PS402":"LAN","IN1608 xi":"LAN","IN1606":"LAN","AT-OME-PS62":"LAN","NV-32-H (Core Capable)":"Q-LAN",
@@ -891,6 +935,7 @@ function uid(){ return Math.random().toString(36).slice(2,8); }
 function migrate(o){
   const b=blank(); o=Object.assign(b,o); o.view=Object.assign({netLines:false},o.view);
   if(!Array.isArray(o.cameras)){ o.cameras=[]; }
+  o.cameras.forEach(c=>{ c.id ||= uid(); });
   if(o.project && o.project.roomType==="Training / classroom") o.project.roomType="Classroom";
   o.routing=Object.assign({behavior:"Not set",groups:2},o.routing||{});
   if(o.routing.independent && o.routing.behavior==="Not set") o.routing.behavior="Each shows its own content";
@@ -987,7 +1032,7 @@ Displays(){
    <div class="grid">${field("Name","displays."+i+".name",d.name)}${sel("Type","displays."+i+".type",DISPLAY_TYPES,d.type)}
    ${field("Size (in)","displays."+i+".size",d.size,"number")}${sel("Mount","displays."+i+".mount",MOUNTS,d.mount||"Auto",true)}${sel("Resolution","displays."+i+".res",["1080p","4K","Native LED","Other"],d.res)}
    ${sel("Location","displays."+i+".loc",DISP_LOCS.includes(d.loc)||!d.loc?DISP_LOCS:[...DISP_LOCS,d.loc],d.loc||"Front of room",true)}${field("Cable distance from rack (ft)","displays."+i+".dist",d.dist,"number",'data-rc="1"')}
-   ${sel("Transport","displays."+i+".tx",TX_OPTS,d.tx||"Auto",true)}</div>${txNote(dispT(d),d.tx,d.dist)}</div>`).join("");
+   ${displayFields(d,i)}${localDisplay(d)?"":sel("Transport","displays."+i+".tx",TX_OPTS,d.tx||"Auto",true)}</div>${localDisplay(d)?'Direct HDMI from a separate PC output. Excluded from switching.':txNote(dispT(d),d.tx,d.dist)}</div>`).join("");
   const rec = sizeHint();
   return `<h2>Displays</h2><p class="q">Add every screen in the design — main displays, confidence monitors, signage, overflow.</p>
   ${list || '<div class="empty">No displays yet — add the first screen this system needs to reach.</div>'}
@@ -1009,10 +1054,11 @@ Routing(){
   if(!S.displays.length || !S.sources.length) return `<h2>Routing</h2><div class="note warn">Add at least one display and one source first.</div>`;
   const head = S.displays.map(d=>`<th class="c">${esc(d.name)}</th>`).join("");
   const rows = S.sources.map(s=>`<tr><td>${esc(s.name)}</td>${S.displays.map(d=>{
+    if(localDisplay(d)) return `<td class="c">${localSource(d)===s?"PC only":"—"}</td>`;
     const on = S.routes[s.id+"|"+d.id];
     return `<td class="c"><input type="checkbox" ${on?"checked":""} onchange="toggleRoute('${s.id}','${d.id}',this.checked)" style="width:auto"></td>`}).join("")}</tr>`).join("");
   const core = recommendCore();
-  return `<h2>Routing</h2><p class="q">Check each source that should be viewable on each display.</p>
+  return `<h2>Routing</h2><p class="q">Check each source that should be viewable on each display.</p>${S.sources.length===2 && roomDisplays().length===3?'<div class="note">For two sources and three displays, choose All show the same content for an Extron SW2 HD 4K PLUS with a DA4 HD 4K PLUS. Choose Each shows its own content for an Extron DXP 44 HD 4K PLUS matrix.</div>':""}
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
   <div style="overflow-x:auto"><table><tr><th>Source ↓ / Display →</th>${head}</tr>${rows}</table></div>
   <div class="grid">${sel("Switching approach","routing.mode",["auto","Direct connection","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP"],S.routing.mode,true)}</div>
@@ -1055,12 +1101,15 @@ Cameras(){
    ${sel("Mount","cameras."+i+".mount",["Front wall","Rear wall","Side wall","Ceiling","Above display","Below display","Tabletop","Lectern"],c.mount)}
    ${sel("Frames","cameras."+i+".purpose",["Whole room","Presenter","Audience","Table / participants","Whiteboard / content"],c.purpose)}
    ${sel("Connection","cameras."+i+".conn",["USB","HDMI","SDI","IP / NDI","HDBaseT"],c.conn,true)}
+   ${sel("Destination · auto "+cameraTarget({...c,target:"Auto"}),"cameras."+i+".target",["Auto","Room PC","Guest laptop","Both hosts","Room video","AV bridge","Network stream"],c.target||"Auto",true)}
    <div>${chk("Auto-tracking","cameras."+i+".tracking",c.tracking)}</div></div></div>`).join("");
   return `<h2>Cameras</h2><p class="q">Add each camera: where it mounts, what it frames, and how it connects.</p>
   ${list || '<div class="empty">No cameras. Add one for each view the room needs: presenter, audience, whole room.</div>'}
   <label>Quick add</label><div class="chips noprint">${[["Front of room","PTZ","Rear wall","Presenter"],["Audience","PTZ","Front wall","Audience"],["Wide room","Fixed wide","Above display","Whole room"],["Auto-framing","Intelligent / auto-framing","Below display","Table / participants"]].map(q=>`<button onclick='addCamera(${JSON.stringify(q)})'>＋ ${q[0]}</button>`).join("")}</div>
   <div class="addrow"><button onclick="addCamera()">＋ Add camera</button></div>
   ${chk("Room joins video calls (far-end audio, turns AEC on in auto)","conf.farEnd",S.conf.farEnd,true)}
+  ${S.conf.farEnd?sel("Call audio · auto "+audioTarget(),"conf.audioHost",["Auto","Room PC","Guest laptop","Both hosts"],S.conf.audioHost||"Auto",true):""}
+  <p class="q">Both hosts share peripherals through a USB selector, one host at a time. Direct USB uses the first matching source. For recording or streaming via a capture mixer, select AV bridge and enable it below.</p>
   <label>Bridges</label>
   ${chk("USB bridge (BYOM): a laptop uses the room cameras and mics for its own calls","conf.usbBridge",S.conf.usbBridge,true)}
   ${chk("AV bridge: switch cameras and mix room audio into USB / streaming for lecture capture, recording or hybrid","conf.avBridge",S.conf.avBridge,true)}
@@ -1081,7 +1130,8 @@ Control(){
   ${chk("Motorized screen or lift (2 relays)","control.screen",c.screen,true)}
   ${chk("Camera presets","control.presets",c.presets)}
   ${chk("Combine / separate room modes","control.modes",c.modes,true)}
-  <label>Devices the processor talks to directly <span class="q">(leave blank if unknown — IP control is assumed)</span></label>
+  <h3>Device control</h3><div class="grid">${controls().map(x=>sel(esc(x.name)+" · auto "+x.auto,x.key,["Auto","IP","RS-232","IR","None"],x.mode,true)).join("")}</div>
+  <p class="q">Processor allocation including options · ${ctlNeeds().com} serial, ${ctlNeeds().ir} IR, ${ctlNeeds().relay} relays. Enter minimum totals below to reserve extra capacity.</p>
   <div class="grid">${field("RS-232 devices","control.com",c.com,"number",'data-rc="1"')}${field("IR devices","control.ir",c.ir,"number",'data-rc="1"')}${field("Relays (screens, lifts)","control.relay",c.relay,"number",'data-rc="1"')}${field("Contact inputs / sensors","control.io",c.io,"number",'data-rc="1"')}</div>
   ${ctlSimple()?`<div class="note">Simple room: the switcher's built-in control or a MediaLink-style keypad may do this without a separate processor — worth checking before you spec one.</div>`:""}
   <label>Control notes (presets, one-touch modes, etc.)</label><textarea data-k="control.notes">${esc(c.notes)}</textarea>`;
@@ -1111,7 +1161,7 @@ Review(){
   return `<h2>Review</h2><p class="q">Here's what the sketch will assume. Confirm or adjust anything that's off — each change updates the preview.</p>
   <div class="rvprev" onclick="go(STEPS.length-1)" title="Open the full sketch">${prev.svg.replace(/width="\d+" height="\d+"/,'width="100%"')}</div>
   ${sec("Switching approach",`<p class="q" style="margin:.2rem 0 .5rem">Using <b>${esc(core.name)}</b>. ${esc(core.why)}</p>
-     ${S.displays.length>1?`<label>How do the displays behave?</label>${pickRow("routing.behavior",S.routing.behavior||"Not set",BEHAVIORS.slice(1),["All the same","Each its own","Groups","Video wall","Switchable"])}`:""}
+     ${roomDisplays().length>1?`<label>How do the displays behave?</label>${pickRow("routing.behavior",S.routing.behavior||"Not set",BEHAVIORS.slice(1),["All the same","Each its own","Groups","Video wall","Switchable"])}`:""}
      ${pickRow("routing.mode",S.routing.mode,["auto","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","AV switcher","AV bridge","Presentation","Matrix","AV over IP","Direct"])}`)}
   ${sec("Placement",`<label>Where does the rack live?</label>${pickRow("infra.rackLoc",S.infra.rackLoc,["Credenza","Lectern","Behind display","Wall rack","Floor rack in room","Closet / IDF"])}
      ${panel?`<label>Where does the ${S.control.type==="Touch panel"?"touch panel":"keypad"} go?</label>${pickRow("control.loc",S.control.loc||"",["","Table","Lectern","Wall plate"],[`Auto (${panelLocGuess()})`,"Table","Lectern","Wall"])}`:""}
@@ -1128,20 +1178,23 @@ Sketch(){
   const core = recommendCore();
   return `<h2>${esc(S.project.name||"Untitled design")} <span class="tag">${esc(S.project.roomType)}</span></h2>
   <p class="q">${[esc(S.project.client), S.project.seats?S.project.seats+" seats":""].filter(Boolean).join(" · ")}</p>
+  <div class="grid noprint">${sel("Drawing","view.mode",["Engineering","Conceptual"],S.view.mode||"Engineering",true)}
+  ${sel("USB and control paths","view.paths",["Lines","Matching references"],S.view.paths||"Lines",true)}</div>
   <div class="noprint" style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--mute);margin-bottom:.4rem">Network:
     <button class="sm ${S.view.netLines?"":"pri"}" onclick="S.view.netLines=false;save();render()">Tags</button><button class="sm ${S.view.netLines?"pri":""}" onclick="S.view.netLines=true;save();render()">Lines</button></div>
   <div class="diagram">${diagram()}</div><div class="hint noprint">Swipe the diagram sideways to see all of it →</div>
-  <h3 style="font-size:1rem">Equipment sketch</h3>${bom()}
+  ${S.view.mode!=="Conceptual"?connectionSchedule():""}
+  <h3 style="font-size:1rem">Equipment sketch</h3><p class="q">Sizing includes options. Dashed display paths are optional. OFE means owner-furnished equipment.</p>${bom()}
   <div class="noprint"><h3 style="font-size:1rem">Review notes</h3>${reviewHTML()}</div>
   <div class="noprint" style="margin-top:1rem"><button class="pri" onclick="savePDF(this)">Download PDF</button> <button onclick="savePNG(this)">Download PNG</button> <button onclick="exportDrawio()">Download .drawio</button> <button onclick="downloadSVG()">Download SVG</button></div>`;
 }};
 
-function ctlSimple(){ const c=ctlNeeds(); return S.displays.length<=1 && S.sources.length<=4 && !ctlModes() && !S.cameras.length && c.com<=1 && c.ir<=1 && c.relay<=2 && ["Touch panel","Button keypad"].includes(S.control.type); }
+function ctlSimple(){ const c=ctlNeeds(); return roomDisplays().length<=1 && S.sources.length<=4 && !ctlModes() && !S.cameras.length && c.com<=1 && c.ir<=1 && c.relay<=2 && ["Touch panel","Button keypad"].includes(S.control.type); }
 // RM rules: normalized room profile (area, volume, density) shown on the Room step
 function roomProfile(){ const p=S.project, L=+p.length, W=+p.width, H=+p.height, seats=+p.seats; if(!(L&&W)) return `<div class="note">Add length and width to size speakers, ceiling mics and camera zoom.</div>`;
   const area=L*W, bits=[`${area} sq ft`]; if(H) bits.push(`${Math.round(area*H).toLocaleString()} cu ft`); if(seats) bits.push(`${Math.round(area/seats)} sq ft per seat`);
   return `<div class="note">Room profile: ${bits.join(" · ")}${H?"":" · ceiling height unknown (9 ft assumed)"}.</div>`; }
-function behaviorUI(){ if(S.displays.length<2) return "";
+function behaviorUI(){ if(roomDisplays().length<2) return "";
   return `<div class="grid">${sel("How do the displays behave?","routing.behavior",BEHAVIORS,S.routing.behavior||"Not set",true)}${dispBehavior()==="groups"?field("How many groups?","routing.groups",S.routing.groups,"number",'data-rc="1"'):""}</div>
   ${behaviorAssumed()?`<div class="note warn">Not set yet — the design assumes every display shows the same content. Pick one: it decides between a distribution amp, a switcher or a matrix.</div>`:""}`; }
 // ---------- Logic ----------
@@ -1152,8 +1205,14 @@ function addCamera(q){ const k=S.cameras.length+1; q=q||["Camera","PTZ","Front w
 function hasBar(){ return S.cameras.some(c=>c.type.startsWith("Video bar")); }
 function del(path,i){ const keys=path.split("."); let o=S; keys.forEach(k=>o=o[k]); o.splice(i,1); save(); render(); }
 function toggleRoute(s,d,v){ S.routes[s+"|"+d]=v; save(); render(); }
-function routeAll(v){ S.sources.forEach(s=>S.displays.forEach(d=>S.routes[s.id+"|"+d.id]=v)); save(); render(); }
-const routed = () => Object.entries(S.routes).filter(([k,v])=>v).map(([k])=>k.split("|"));
+function routeAll(v){ S.sources.forEach(s=>roomDisplays().forEach(d=>S.routes[s.id+"|"+d.id]=v)); save(); render(); }
+function localDisplay(d){ return !d.link && d.role==="Dedicated PC monitor"; }
+function roomDisplays(){ return S.displays.filter(d=>!localDisplay(d)); }
+function localSource(d){ return S.sources.find(x=>x.type==="Room PC" && (!d.pc || x.id===d.pc)); }
+function switchedSource(s){ return roomDisplays().some(d=>S.routes[s.id+"|"+d.id]); }
+function routed(){
+  return S.displays.flatMap(d=>S.sources.filter(s=>localDisplay(d)?localSource(d)===s:S.routes[s.id+"|"+d.id]).map(s=>[s.id,d.id]));
+};
 
 function sizeHint(){
   const L=+S.project.length; if(!L) return "";
@@ -1163,18 +1222,22 @@ function sizeHint(){
 }
 // ---- How the displays behave (content behaviour drives routing, not the display count) ----
 const BEHAVIORS=["Not set","All show the same content","Each shows its own content","Groups — same within a group","One combined image (video wall)","Switch between mirrored and independent"];
-function dispBehavior(){ const nD=S.displays.length; if(nD<=1) return "single"; const b=S.routing.behavior||"Not set";
+function dispBehavior(){ const nD=roomDisplays().length; if(nD<=1) return "single"; const b=S.routing.behavior||"Not set";
   return {"All show the same content":"same","Each shows its own content":"indep","Groups — same within a group":"groups","One combined image (video wall)":"wall","Switch between mirrored and independent":"switch"}[b]||"same"; }
-const behaviorAssumed=()=>S.displays.length>1&&(S.routing.behavior||"Not set")==="Not set";
-const dispGroups=()=>Math.max(1,Math.min(S.displays.length,+S.routing.groups||2));
+const behaviorAssumed=()=>roomDisplays().length>1&&(S.routing.behavior||"Not set")==="Not set";
+const dispGroups=()=>Math.max(1,Math.min(roomDisplays().length,+S.routing.groups||2));
 // switcher outputs the design really needs: one per independent feed
-function needOuts(){ const b=dispBehavior(), nD=S.displays.length; return b==="indep"||b==="switch"?nD:b==="groups"?dispGroups():b==="wall"?1:nD; }
-function indepFeeds(){ const b=dispBehavior(); return b==="indep"||b==="switch"?S.displays.length:b==="groups"?dispGroups():1; }
+function needOuts(){ const b=dispBehavior(), nD=roomDisplays().length; return b==="indep"||b==="switch"?nD:b==="groups"?dispGroups():b==="wall"?1:nD; }
+function indepFeeds(){ const b=dispBehavior(); return b==="indep"||b==="switch"?roomDisplays().length:b==="groups"?dispGroups():1; }
+function videoInputs(){
+  return S.sources.length+S.cameras.filter(c=>cameraTarget(c)==="Room video" && ["HDMI","SDI"].includes(captureInput(c))).length;
+}
 function recommendCore(){
-  const nS=S.sources.length, nD=S.displays.length, maxDist=Math.max(0,...S.displays.map(d=>+d.dist||0), ...S.sources.map(x=>+x.dist||0));
+  const nS=videoInputs(), nD=roomDisplays().length, maxDist=Math.max(0,...roomDisplays().map(d=>+d.dist||0), ...S.sources.map(x=>+x.dist||0));
   const feeds=indepFeeds(), beh=dispBehavior(), asm=behaviorAssumed()?" (display behaviour not set — assumed all show the same content)":"";
-  const ext=S.sources.some(srcNeedsExt)||S.displays.some(d=>dispT(d)==="HDBaseT");
+  const ext=S.sources.some(srcNeedsExt)||roomDisplays().some(d=>dispT(d)==="HDBaseT");
   let name, why;
+  if(!nD && S.displays.length) return {name:"Direct connection",why:"Dedicated monitors use their own PC outputs."};
   if(S.routing.mode!=="auto"){ name=S.routing.mode; why="Selected manually."; }
   else if(tvRemoteOK() && nS>1){ name="Direct to display inputs"; why=`Controlled with the TV remote — ${nS} sources plug into the display's HDMI inputs (${tvInputs()}${+S.control.tvInputs?"":" assumed"}) and its Input button switches them. Long runs get an extender into the display input.`; }
   else if(S.project.roomType==="Multi-room / campus" || maxDist>330 || feeds>32){ name="AV over IP"; why=(maxDist>330?`A ${maxDist} ft run is beyond HDBaseT's 330 ft — `:feeds>32?`${feeds} independent feeds exceed the largest matrix — `:"Multi-room / campus distribution — ")+"networked encoders and decoders carry it."; }
@@ -1229,7 +1292,7 @@ function checks(){
     } }
   if(!S.displays.length) n.push("No displays defined.");
   if(!S.sources.length) n.push("No sources defined.");
-  S.displays.forEach(d=>{ if(!routed().some(r=>r[1]===d.id)) n.push(`${esc(d.name)} has no sources routed to it.`); if(!d.dist && (!d.tx||d.tx==="Auto")) n.push(`${esc(d.name)}: cable distance unknown — enter it or set Transport to HDMI / HDBaseT.`);
+  S.displays.forEach(d=>{ if(!routed().some(r=>r[1]===d.id)) n.push(`${esc(d.name)} has no sources routed to it.`); if(localDisplay(d)) return; if(!d.dist && (!d.tx||d.tx==="Auto")) n.push(`${esc(d.name)}: cable distance unknown — enter it or set Transport to HDMI / HDBaseT.`);
     if(d.tx==="HDMI" && +d.dist>25) n.push(`${esc(d.name)}: HDMI set on a ${d.dist} ft run — passive HDMI is unreliable past ~25 ft; use HDBaseT or an active cable.`);
     if(d.tx==="HDBaseT" && +d.dist>330) n.push(`${esc(d.name)}: HDBaseT set on a ${d.dist} ft run — HDBaseT is rated to 330 ft (100 m); use fiber or AV over IP.`); });
   S.sources.forEach(x=>{ if(x.tx==="HDMI" && +x.dist>25) n.push(`${esc(x.name)}: HDMI set on a ${x.dist} ft run — use HDBaseT or an active cable.`);
@@ -1251,7 +1314,7 @@ function checks(){
     if(!S.audio.mics.length && !hasBar()) n.push("AEC is on but no microphones are listed.");
   }
   { const L=items(), c=L.find(i=>i.key==="core");
-    if(c && !blindC("core")){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${S.sources.length}×${needOuts()} — pick a larger model, or switch to AV over IP.`); }
+    if(c && !blindC("core")){ const p=pickOf(c); if(fits(c,p)===false) n.push(`${esc(p[1])} is ${IO[p[1]].join("×")} but the design needs ${c.catKey==="av_bridge"?bridgeInputs():videoInputs()}×${needOuts()} — pick a larger model, or switch to AV over IP.`); }
   }
   items().forEach(it=>{ if(it.extra||blindC(it.key)||it.key==="core") return; const p=pickOf(it); if(p&&fits(it,p)===false){
       const nd=needs(it), sp=SPEC[p[1]]||{}, why=Object.entries(nd).filter(([k,[v]])=>k in sp&&sp[k]<v).map(([k,[v,l]])=>l).join(", ");
@@ -1323,7 +1386,106 @@ function classify(t){ const m=t.match(/^\[(C|H|M|L)\|([^\]]+)\] /); if(m) return
     :/confirm|license|feedback|needs|should|add /i.test(t)?"MEDIUM":"LOW";
   const sub=/speaker|amp\b|amplif|DSP|AEC|mic|audio|Dante|AES67|AVB|Q-LAN|echo/i.test(t)?"Audio":/camera/i.test(t)?"Cameras":(/network|PoE|VLAN/i.test(t)||/\bIT\b/.test(t))?"Network":/processor|touch|keypad|control|RS-232|relay|IR\b/i.test(t)?"Control":"Video";
   return {sev,sub,text:t}; }
-function review(){ const out=checks().map(classify);
+function cameraTarget(c){
+  if(c.target && c.target!=="Auto") return c.target;
+  if(c.conn==="IP / NDI") return "Network stream";
+  if(c.conn!=="USB" && S.conf.avBridge) return "AV bridge";
+  if(S.conf.usbBridge) return "Guest laptop";
+  if(S.conf.farEnd || c.conn==="USB") return S.sources.some(s=>s.type==="Room PC")?"Room PC":"Guest laptop";
+  return "Room video";
+}
+function captureInput(c){ return c.conn==="HDBaseT"?"HDMI":c.conn; }
+function needsCapture(c){ return ["Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c)) && ["SDI","HDMI"].includes(captureInput(c)); }
+function audioTarget(){
+  if(S.conf.audioHost && S.conf.audioHost!=="Auto") return S.conf.audioHost;
+  if(S.conf.usbBridge) return "Guest laptop";
+  return S.sources.some(s=>s.type==="Room PC") || !S.sources.some(s=>/Laptop/.test(s.type))?"Room PC":"Guest laptop";
+}
+function needsSelector(){ return S.cameras.some(c=>cameraTarget(c)==="Both hosts") || (S.conf.farEnd && audioTarget()==="Both hosts"); }
+function pathChecks(){
+  const {N,E,host,pc,laptop,coreId,dspId,assigned,avoip,HB,has}=signalGraph();
+  const warnings=[];
+  const issue=(sub,text,sev="C")=>warnings.push("["+sev+"|"+sub+"] "+text);
+  // Keep paths within their signal family. A USB audio return is not video capture.
+  function reaches(start,end,allow){
+    if(!N[start] || !N[end]) return false;
+    const seen=new Set([start]);
+    for(const id of seen){
+      if(id===end) return true;
+      for(const e of E) if(e.a===id && N[e.b] && allow(e)) seen.add(e.b);
+    }
+    return false;
+  }
+  const video=e=>e.k==="video";
+  const usbVideo=e=>e.k==="usb" && !/audio|touch/i.test(e.l);
+  const hostList=t=>t==="Both hosts"?[pc,laptop]:[t==="Room PC"?pc:laptop];
+  S.displays.forEach((d,j)=>{
+    const name=esc(d.name);
+    if(localDisplay(d)){
+      if(!localSource(d)) issue("Video",name+" needs a dedicated room PC. Select one under Displays.");
+      else issue("Video",name+" uses a separate HDMI output. Verify PC output count and cable reach.","M");
+    }
+    routed().filter(r=>r[1]===d.id).forEach(([id])=>{
+      const i=S.sources.findIndex(x=>x.id===id);
+      if(!reaches("s"+i,"d"+j,e=>video(e)||e.k==="usb"&&e.b==="usb"))
+        issue("Video",esc(S.sources[i].name)+" has no video path to "+name+".");
+    });
+    if(!d.link && !has("disp_"+d.id)) issue("Video",name+" is drawn but excluded from equipment. Use OFE for an existing display.");
+  });
+  S.cameras.forEach((c,i)=>{
+    const id="cam"+i,t=cameraTarget(c),name=esc(c.name), input=esc(captureInput(c));
+    const bridge=N.avb?"avb":isBridgeCore()?coreId:null;
+    const toVideo=e=>video(e) && e.a!==coreId;
+    const capture=e=>toVideo(e)||usbVideo(e);
+    let ok;
+    if(t==="Room video" && coreId && avoip)
+      issue("Cameras",name+" requires a camera encoder for AV over IP. Specify it before ordering.");
+    if(t==="Network stream") ok=c.conn==="IP / NDI" && N.net && E.some(e=>e.a===id && e.b==="net");
+    else if(t==="Room video") ok=reaches(id,coreId,toVideo);
+    else if(t==="AV bridge") ok=reaches(id,bridge,toVideo) && (!S.conf.farEnd || reaches(bridge,pc,usbVideo));
+    else ok=hostList(t).every(h=>reaches(id,h,capture) ||
+      (h===laptop && reaches(id,"usb",capture) && E.some(e=>e.a===h && e.b==="usb" && e.k==="usb")));
+    if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(t)+". Check host, connection, bridge and capture equipment.");
+    if(!has("cam_"+cameraCategory(c))) issue("Cameras",name+" is excluded from equipment. Set the camera to OFE if provided by the owner.");
+    if(c.conn==="SDI" && !needsCapture(c)) issue("Cameras",name+" · confirm an SDI camera model and matching input format.","H");
+    if(ok && needsCapture(c)) issue("Cameras",name+" requires "+input+" output and USB capture. Confirm camera format, converter, cable reach and available host USB ports.","H");
+    if(ok && ["Room video","AV bridge"].includes(t)) issue("Cameras",name+" needs a compatible spare "+input+" input. Verify the selected device or add conversion.","H");
+    if(c.conn==="HDBaseT" && (!has("camrx") || (!camNativeHdbt(c)&&!has("camtx")))) issue("Cameras",name+" is missing required camera extension equipment.");
+    if(t==="Network stream" && S.conf.farEnd) issue("Cameras",name+" is on the network only. Confirm a conferencing decoder or virtual camera.","H");
+  });
+  if(S.conf.farEnd){
+    const t=audioTarget();
+    if(hostList(t).some(h=>!h)) issue("Audio","Missing call audio host for "+esc(t)+".");
+    if(!S.cameras.some(c=>["AV bridge","Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c)))) issue("Cameras","No camera assigned to a conferencing host. Confirm audio-only use.","H");
+    const audio=e=>e.k==="audio" || e.k==="usb" && /audio|Mic Pod|ANIUSB/.test(e.l);
+    S.audio.mics.forEach((m,i)=>{
+      if(m.type==="Custom audio device") return;
+      if(!reaches("mic"+i,dspId,audio) && !E.some(e=>e.a==="mic"+i && e.k==="usb" && N[e.b]))
+        issue("Audio",esc(m.type)+" has no path to a mixer or USB interface.");
+    });
+    if(N.spk && dspId && !reaches(dspId,"spk",audio)) issue("Audio","There is no path from the call audio processor to the speakers.");
+    if(!dspId && !hasBar()) issue("Audio","No DSP USB return shown. Verify microphone and speaker paths to the call host.","H");
+    if(S.cameras.some(c=>["Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c)) && cameraTarget(c)!==t)) issue("Audio","Camera and call audio hosts differ. Confirm which computer runs each call.","H");
+    if(dspId && host(t)!==dspId && !E.some(e=>e.l==="USB audio" && (e.a===host(t)||e.b===host(t)))) issue("Audio","Missing USB audio connection to "+esc(t)+".");
+  }
+  if(S.audio.program && N.spk && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a)) && N[e.b]))
+    issue("Audio","No presentation audio feed is shown to the room sound system. Confirm de-embedding or a separate audio return.","H");
+  if(needsSelector() && !N.hosts) issue("Cameras","Two hosts require a USB selector. Restore it or assign peripherals to a single host.");
+  if(S.conf.usbBridge && !laptop) issue("Cameras","USB bridge has no guest laptop. Add a laptop or disable BYOM.");
+  if(avoip && ((!has("enc") && S.sources.some(switchedSource)) || (!has("dec") && roomDisplays().length))) issue("Video","A required AV over IP encoder or decoder is missing.");
+  if(!avoip && ((HB.tx&&!has("hdtx")) || (HB.rx&&!has("hdrx"))))
+    issue("Video","A required display extension endpoint was excluded. Restore it or choose another transport.");
+  if(S.control.screen && (!N.screen || !N.proc || ctlNeeds().relay<2)) issue("Control","Screen or lift needs a processor with two relay outputs.");
+  for(const x of controls()){
+    if(x.mode!=="Auto" && x.method!=="None" && (!N.proc || !assigned.some(y=>y.id===x.id))) issue("Control",esc(x.name)+" needs a processor and an active device for "+esc(x.method)+" control.");
+    if(x.method==="RS-232" && E.some(e=>e.b===x.id && e.k==="control" && e.a!=="proc"))
+      issue("Control",esc(x.name)+" uses serial pass-through. Confirm both extender endpoints support RS-232.","H");
+    if(N.proc && x.method==="IP" && N[x.id] && !N.net) issue("Control",esc(x.name)+" needs a network for IP control.");
+  }
+  if(roomDisplays().some(d=>d.scope==="Optional")) issue("Video","Sizing includes optional displays. Confirm shared switcher, processor and cabling costs for the base scope.","M");
+  return warnings;
+}
+function review(){ const paths=pathChecks(), out=[...checks(),...paths].map(classify);
   assumptions().forEach(a=>out.push({sev:/behaviour|length\/width|Devices to control/.test(a.text)?"HIGH":"MEDIUM",sub:a.sub,text:`Assumed: ${esc(a.text)}. Affects: ${esc(a.impact)}.`,confirm:true}));
   out.sort((a,b)=>SEV_ORDER[a.sev]-SEV_ORDER[b.sev]);
   out.forEach((r,i)=>{ r.id="R-"+String(i+1).padStart(2,"0"); r.blocks=r.sev==="CRITICAL"; });
@@ -1362,7 +1524,10 @@ function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.m
 // MXA902 has its own loudspeaker (PoE+ powered): it is the room speaker unless the user picked another speaker type
 function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling array":"mic_ceiling"};
   return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
-function camModel(i){ const c=S.cameras[i]; if(!c) return ""; const cat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
+function cameraCategory(c){
+  return {"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
+}
+function camModel(i){ const c=S.cameras[i]; if(!c) return ""; const cat=cameraCategory(c);
   const it=items().find(x=>x.catKey===cat&&/^cam/.test(x.key)); return it?pickOf(it)[1]:""; }
 // ---- Mounting considerations per equipment line (shown on the Sketch step and in the CSV) ----
 function mountNote(it){ const k=it.catKey||"", ceil=S.project.ceiling||"Unknown", hard=/Open|Hard/.test(ceil);
@@ -1407,18 +1572,18 @@ let _itSig=null,_itVal=null;
 const NONE="__none__";
 // items(): what's in the design. Lines set to "None" on the Sketch step drop out of the sketch, BOM export and checks.
 function items(){ return allItems().filter(i=>S.picks[i.key]!==NONE); }
-function allItems(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
+function allItems(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),LAST_PORTS])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
 function items0(){
   const L=[], add=(key,cat,role,catKey,qty,note="")=>{ if(qty>0||qty==="TBD") L.push({key,cat,role,catKey,qty,note}); };
   const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), noCore=!avoip&&S.picks.core===NONE, core=noCore?"Direct connection":core0, direct=core.startsWith("Direct");
-  const routedSrc=S.sources.filter(s=>routed().some(r=>r[0]===s.id));
-  const routedDsp=S.displays.filter(d=>routed().some(r=>r[1]===d.id));
+  const routedSrc=S.sources.filter(switchedSource);
+  const routedDsp=roomDisplays().filter(d=>routed().some(r=>r[1]===d.id));
   // Displays
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
   // one line per display, so each can be a different brand, model or size
   S.displays.forEach(d=>{ const k=dmap[d.type]; if(!k) return; const key="disp_"+d.id;
     if(S.picks[key]===undefined && S.picks["disp_"+k]!==undefined){ S.picks[key]=S.picks["disp_"+k]; if(S.custom&&S.custom["disp_"+k]) S.custom[key]=JSON.parse(JSON.stringify(S.custom["disp_"+k])); } // carry over older per-type picks
-    add(key,"Display",`${d.name} — ${k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.loc].filter(Boolean).join(" · "));
+    add(key,"Display",`${d.name} — ${k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.role,d.loc].filter(Boolean).join(" · "));
     const mt=mountType(d), mc=MOUNT_CAT[mt];
     if(mc) add("mount_"+d.id,"Mounting",`${d.name} — ${mt.startsWith("Projector")?"projector ceiling mount":mt.toLowerCase()+" mount"}`,mc,1,(mt.startsWith("Projector")?"universal projector mount":d.size?`${d.size}" screen`:"screen size not set — sized for ~65\"")+(mt==="Ceiling"||mt.startsWith("Projector")?" · add a CMA ceiling plate and CPA extension column cut to the drop":"")+(mt.startsWith("Projector")?" · confirm the projector's mounting pattern / adapter":""));
     else if(mt==="Cart / floor stand") add("mount_"+d.id,"Mounting",`${d.name} — cart / floor stand`,"custom",1,"choose a cart or stand rated for the display's size and weight"); });
@@ -1429,10 +1594,10 @@ function items0(){
     add("netsw","Network","AV network switch","avoip_switch",1,`1 GbE, IGMP snooping + querier, ${routedSrc.length+routedDsp.length+4}+ PoE ports`);
   } else {
     if(noCore) add("core","Video",{"AV switcher":"AV switcher","Presentation":"Presentation switcher","Matrix":"Matrix switcher","Distribution":"Distribution amplifier","AV bridge":"AV bridge (switching + capture)"}[Object.keys({"AV switcher":1,"Presentation":1,"Matrix":1,"Distribution":1,"AV bridge":1}).find(k=>core0.startsWith(k))]||"Switcher",{"AV switcher":"av_sw","Presentation":"pres_sw","Matrix":"matrix","Distribution":"da","AV bridge":"av_bridge"}[Object.keys({"AV switcher":1,"Presentation":1,"Matrix":1,"Distribution":1,"AV bridge":1}).find(k=>core0.startsWith(k))]||"pres_sw",1,"removed — sources run straight to the displays");
-    if(core.startsWith("AV switcher")) add("core","Video","AV switcher","av_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
-    if(core.startsWith("AV bridge")) add("core","Video","AV bridge (switching + capture)","av_bridge",1,`${bridgeInputs()} in (sources + cameras) / ${S.displays.length} out + USB / stream`);
-    if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${S.sources.length} in / ${S.displays.length} out`);
-    if(core.startsWith("Distribution")) add("core","Video","Distribution amplifier","da",1,`1 in / ${S.displays.length} out — every display shows the same picture`);
+    if(core.startsWith("AV switcher")) add("core","Video","AV switcher","av_sw",1,`${videoInputs()} in / ${roomDisplays().length} out`);
+    if(core.startsWith("AV bridge")) add("core","Video","AV bridge (switching + capture)","av_bridge",1,`${bridgeInputs()} in (sources + cameras) / ${roomDisplays().length} out + USB / stream`);
+    if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${videoInputs()} in / ${roomDisplays().length} out`);
+    if(core.startsWith("Distribution")) add("core","Video","Distribution amplifier","da",1,`1 in / ${roomDisplays().length} out — every display shows the same picture`);
     if(core.startsWith("Matrix")) add("core","Video","Matrix switcher","matrix",1,core.replace("Matrix switcher ",""));
     if(L.some(i=>i.key==="core"&&i.catKey!=="da") && daActive()) add("da","Video","Distribution amplifier","da",dispBehavior()==="groups"?dispGroups():1,dispBehavior()==="groups"?`one per display group, each feeding ~${daDisplays()} displays`:`switcher out → ${daDisplays()} displays (all show the same image)`);
     if(dispBehavior()==="wall") add("vwp","Video","Video wall processor","custom",1,"one image across the displays — size to the wall's tile count and resolution");
@@ -1466,12 +1631,15 @@ function items0(){
   }
   if(a.assist) add("ald","Audio","Assistive listening","ald",1,"qty receivers per ADA occupancy table");
   // Cameras: one line per camera type (qty), each with its own model picker
-  const camCat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"};
   const camGroups={}; S.cameras.forEach(c=>{ (camGroups[c.type]=camGroups[c.type]||[]).push(c); });
-  Object.entries(camGroups).forEach(([t,cs])=>add("cam_"+camCat[t],"Cameras",t.split(" (")[0]+(cs.some(c=>c.tracking)?" (tracking)":""),camCat[t],cs.length,cs.map(c=>`${c.name}: ${c.mount}, ${c.conn}`).join("; ")));
+  Object.entries(camGroups).forEach(([t,cs])=>add("cam_"+cameraCategory(cs[0]),"Cameras",t.split(" (")[0]+(cs.some(c=>c.tracking)?" (tracking)":""),cameraCategory(cs[0]),cs.length,cs.map(c=>`${c.name}: ${c.mount}, ${c.conn} → ${cameraTarget(c)}`).join("; ")));
   { const hc=S.cameras.filter(c=>c.conn==="HDBaseT"), nat=hc.filter(camNativeHdbt);
     if(hc.length-nat.length) add("camtx","Cameras","HDBaseT transmitter (camera)","hdbt_tx",hc.length-nat.length,"at the camera; HDMI from camera");
     if(hc.length) add("camrx","Cameras","HDBaseT receiver (camera)","hdbt_rx",hc.length,nat.length?"at the rack; camera has built-in HDBaseT out":"at the rack; HDMI into switcher"); }
+  S.cameras.forEach(c=>{
+    if(needsCapture(c)) add("cap_"+c.id,"Cameras",captureInput(c)+" to USB capture","custom",1,c.name+" → "+cameraTarget(c)+" · verify format and UVC support");
+  });
+  if(needsSelector()) add("hostswitch","Cameras","Two-host USB selector","custom",1,"Room PC / guest laptop · confirm peripheral count and bandwidth");
   // Logitech Rally accessories: hubs, pod mounts and cabling, based on the picked mics and host
   { const ra=(key,cat,role,model,qty,note)=>{ S.custom=S.custom||{}; if(!S.custom[key]||!S.custom[key].model) S.custom[key]={brand:"Logitech",model,desc:role}; add(key,cat,role,"custom",qty,note); };
     const pm=it=>{ try{ return (pickOf(it)||[])[1]||""; }catch(e){ return ""; } };
@@ -1501,6 +1669,7 @@ function items0(){
   if(t==="Button keypad") add("kp","Control","Keypad","keypad",+S.control.panels||1);
   if(["Touch panel","Button keypad","Mobile / web UI"].includes(t)||ctlModes()&&t!=="None"&&t!=="Auto-switching only"){ const cn=ctlNeeds(), parts=[cn.com&&cn.com+" RS-232",cn.ir&&cn.ir+" IR",cn.relay&&cn.relay+" relay",cn.io&&cn.io+" I/O"].filter(Boolean);
     add("proc","Control","Control processor","processor",1,(parts.length?"drives "+parts.join(", "):"IP control of AV gear")+(ctlModes()?" · combine/separate room modes":"")+(c2fn().length?" · "+c2fn().join(", "):"")); }
+  if(S.control.screen) add("screen","Control","Motorized screen / lift interface","custom",1,"Two relay contacts · confirm whether supplied with the screen");
   if(S.control.scheduler) add("sched","Control","Scheduling panel","scheduler",1);
   if(S.control.occupancy) add("occ","Control","Occupancy sensor","occupancy",1);
   if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
@@ -1521,19 +1690,30 @@ function srcNeedsExt(s){
   return !(near[r]||[]).includes(s.loc);
 }
 // Distribution amp after the switcher: forced on, or automatic when the chosen switcher has fewer outputs than displays
-function daDisplays(){ const n=S.displays.filter(d=>routed().some(x=>x[1]===d.id)).length; return dispBehavior()==="groups"?Math.ceil(n/dispGroups()):n; }
-function daActive(){ const m=S.routing.da||"auto"; if(m==="off") return false; if(m==="on") return true;
-  const b=dispBehavior(); if(b==="indep"||b==="switch"||b==="wall") return false; if(b==="groups") return S.displays.length>dispGroups();
+function daDisplays(){ const n=roomDisplays().filter(d=>routed().some(x=>x[1]===d.id)).length; return dispBehavior()==="groups"?Math.ceil(n/dispGroups()):n; }
+function daActive(){ const m=S.routing.da||"auto"; if(m==="off" || S.picks.da===NONE) return false; if(m==="on") return true;
+  const b=dispBehavior(); if(b==="indep"||b==="switch"||b==="wall") return false; if(b==="groups") return roomDisplays().length>dispGroups();
   if(blindC("core")) return false; const p=S.picks.core===CUSTOM?pickOf({key:"core",catKey:"pres_sw",role:"Switcher"})[1]:S.picks.core?S.picks.core:null;
   if(!p){ const rc=recommendCore().name; if(rc.startsWith("Distribution")) return false;
     if((b==="same"||b==="single") && daDisplays()>2 && !rc.startsWith("Matrix") && !rc.startsWith("AV over")) return true; // mirrored to 3+ displays: small switcher + DA, not a big matrix
     const ck=rc.startsWith("AV switcher")?"av_sw":rc.startsWith("AV bridge")?"av_bridge":rc.startsWith("Presentation")?"pres_sw":rc.startsWith("Matrix")?"matrix":null; if(!ck) return false;
-    const nS=S.sources.length, nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
+    const nS=videoInputs(), nD=daDisplays(); const sized=CAT[ck].filter(q=>IO[q[1]]);
     return sized.length>0 && !sized.some(q=>IO[q[1]][0]>=nS && IO[q[1]][1]>=nD) && sized.some(q=>IO[q[1]][0]>=nS); }
   const mdl=IO[p]?p:Object.keys(IO).find(k=>p.endsWith(" "+k)); return !!mdl && IO[mdl][1]<daDisplays(); }
+// A distribution amplifier duplicates a feed. It cannot create independent feeds.
+function switcherOutputsNeeded(model){
+  const behavior=dispBehavior();
+  if(behavior==="indep" || behavior==="switch") return needOuts();
+  const feeds=behavior==="groups"?dispGroups():1;
+  if(S.routing.da==="off" || S.picks.da===NONE) return needOuts();
+  if(S.routing.da==="on" || behavior==="groups") return feeds;
+  // Evaluate each candidate with the DA that selecting it would require.
+  if(S.routing.da!=="off" && IO[model] && IO[model][1]<needOuts()) return feeds;
+  return needOuts();
+}
 // AV bridge as the room's switcher: sources and cameras both land on it
 const isBridgeCore=()=>recommendCore().name==="AV bridge";
-const bridgeInputs=()=>S.sources.length+S.cameras.filter(c=>c.conn!=="USB"&&c.conn!=="IP / NDI").length;
+const bridgeInputs=()=>S.sources.length+S.cameras.filter(c=>["AV bridge","Room video"].includes(cameraTarget(c)) && c.conn!=="USB"&&c.conn!=="IP / NDI").length;
 function hdbtPlan(core,L){
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
   const swTx=!!coreIt && !blindC("core") && HDBT_OUT.has(coreModel);
@@ -1542,7 +1722,7 @@ function hdbtPlan(core,L){
   // Every HDBaseT line is drawn and specified as a discrete Tx + Rx pair
   const noCore=(S.picks.core===NONE && !String(core).startsWith("AV over IP")) || core==="Direct connection"; // per-run Tx/Rx
   const srcOf=id=>S.sources.find(x=>x.id===id), hbRuns=d=>routed().filter(r=>r[1]===d.id && runT(srcOf(r[0]),d)==="HDBaseT").length;
-  const long=S.displays.filter(d=>noCore?hbRuns(d)>0:dispT(d)==="HDBaseT"); // switcher removed: every source run to a far display gets its own Tx/Rx pair
+  const long=roomDisplays().filter(d=>noCore?hbRuns(d)>0:dispT(d)==="HDBaseT"); // switcher removed: every source run to a far display gets its own Tx/Rx pair
   const per=long.map(d=>({d, tx:true, rx:!d.link, n:noCore?hbRuns(d):1})); // a feed to another room: Tx here, Rx in the other room
   return {per, noCore, tx:per.filter(p=>p.tx).reduce((a,p)=>a+p.n,0), rx:per.filter(p=>p.rx).reduce((a,p)=>a+p.n,0), swTx,
     txNote: noCore?"at each source; one Tx/Rx pair per source run to a far display":"at the rack; HDMI from the switcher"};
@@ -1570,7 +1750,7 @@ function ampSize(n){
 }
 // Room scale: s = huddle/small, m = conference/classroom, l = auditorium/campus/large
 function roomScale(){
-  const nS=S.sources.length, nD=S.displays.length, rt=S.project.roomType||"", seats=+S.project.seats||0;
+  const nS=S.sources.length, nD=roomDisplays().length, rt=S.project.roomType||"", seats=+S.project.seats||0;
   if(/Auditorium|Multi-room|Divisible/.test(rt) || nD>4 || nS>8 || seats>60) return "l";
   if(rt==="Huddle room" || (nD<=1 && nS<=2 && (!seats || seats<=6))) return "s";
   return "m";
@@ -1591,7 +1771,7 @@ function fits(it,p){
   if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
     if(h && h!==m && protos(h)){ const a=protos(m), b=protos(h), sh=n=>(a.has(n)||(n==="Dante"&&a.has("Dante*")))&&(b.has(n)||(n==="Dante"&&b.has("Dante*")));
       if(!["Dante","Q-LAN","AES67","AVB / Milan"].some(sh)) return false; } } // can't talk to this room's DSP
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m], nIn=it.catKey==="av_bridge"?bridgeInputs():S.sources.length; return i>=nIn && o>=(S.routing.da==="on"?1:needOuts()) || (i>=nIn && daActive()); }
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m], nIn=it.catKey==="av_bridge"?bridgeInputs():videoInputs(); return i>=nIn && o>=switcherOutputsNeeded(m); }
   if(it.key==="da" && IO[m]) return IO[m][0]===1 && IO[m][1]>=daDisplays();
   if(it.key==="core") return null;
   if(it.key==="dsp"){ const c=AEC_CAP[m], sf=specFit(it,m);
@@ -1607,7 +1787,7 @@ function fits(it,p){
 function slack(it,p){ const r=slack0(it,p); return r!=null&&MIC_KITS.has(p[1])?r+5:r; } // kits only when chosen
 function slack0(it,p){
   const m=p[1];
-  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():S.sources.length); return (sp<1?2:sp-1)+(o-(S.routing.da==="on"?1:needOuts()))*1.5; } // one spare input is ideal
+  if(it.key==="core" && IO[m]){ const [i,o]=IO[m]; const sp=i-(it.catKey==="av_bridge"?bridgeInputs():videoInputs()); return (sp<1?2:sp-1)+(o-switcherOutputsNeeded(m))*1.5; } // one spare input is ideal
   if(it.key==="da" && IO[m]) return IO[m][1]-daDisplays();
   if(it.key==="dsp"){ const sf=specFit(it,m), ae=aecOn()&&typeof AEC_CAP[m]==="number"?AEC_CAP[m]-aecChannels():null;
     if(sf.known||ae!=null) return (sf.known?sf.slack:0)+(ae!=null?ae/4:0); if(aecOn()&&(AEC_CAP[m]==="sw"||AEC_CAP[m]==="codec")) return null; }
@@ -1625,7 +1805,7 @@ function oversized(it,p){ const x=slack(it,p); if(x==null||fits(it,p)!==true) re
 function pickWhy(it,p){
   if(S.picks[it.key]) return fits(it,p)===false?"⚠ too small for this design":"";
   const nd=needs(it), bits=[];
-  if(it.key==="core" && IO[p[1]]) bits.push(`${S.sources.length} source${S.sources.length==1?"":"s"} + spare → ${IO[p[1]].join("×")}`);
+  if(it.key==="core" && IO[p[1]]) bits.push(`${it.catKey==="av_bridge"?bridgeInputs():videoInputs()} inputs + spare → ${IO[p[1]].join("×")}`);
   if(it.key==="amp" && AMPW[p[1]]) bits.push(`~${ampNeedW()} W load → ${AMPW[p[1]]} W`);
   if(it.key==="dsp" && aecOn() && typeof AEC_CAP[p[1]]==="number") bits.push(`${aecChannels()} AEC ch → ${AEC_CAP[p[1]]}`);
   const sp=SPEC[p[1]]||{}; Object.entries(nd).forEach(([k,[v,lab]])=>{ if(k in sp && v>0) bits.push(`${lab} → ${sp[k]}${{dmax:'" max',poe:" PoE",budget:" W",cov:" sq ft",len:" ft",zoom:"×",seats:" seats",ports:" ports",vin:" inputs",com:" COM",ir:" IR",relay:" relays",io:" I/O"}[k]||""}`); });
@@ -1674,7 +1854,12 @@ function pickOf0(it){
   if(it.catKey==="custom" && S.picks[it.key]!==CUSTOM){ S.picks[it.key]=CUSTOM; S.custom=S.custom||{}; S.custom[it.key]=S.custom[it.key]||{brand:"",model:"",desc:""}; }
   const saved=S.picks[it.key];
   if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; const m=c.model||("Custom "+(it.role||it.key)); registerCustom(it,m); return [c.brand||"Custom",m,[c.desc,specSummary(it)].filter(Boolean).join(" · "),"*"]; }
-  const ch=choices(it.catKey), hit=ch.find(p=>p[0]+" "+p[1]===saved); if(hit) return hit;
+  let ch=choices(it.catKey); const hit=ch.find(p=>p[0]+" "+p[1]===saved); if(hit) return hit;
+  // Never infer an SDI connector from zoom, camera type or brand preference.
+  if(/^cam_/.test(it.catKey) && S.cameras.some(c=>cameraCategory(c)===it.catKey && c.conn==="SDI")){
+    ch=ch.filter(p=>/\bSDI\b/i.test(p[1]+" "+p[2]));
+    if(!ch.length) return ["","SDI camera TBD","Confirm SDI output and video format before ordering.","*"];
+  }
   const eco=S.infra.eco||"auto", ecoPen=p=>eco==="auto"?(p[3]==="qsys"?1:0):p[3]!==eco&&p[3]!=="*"?2:p[3]==="*"?1:0; // Q-SYS gear needs a Q-SYS Core, so only default to it when Q-SYS is chosen
   const ok=ch.filter(p=>fits(it,p)===true);
   if(ok.some(p=>slack(it,p)!=null)){ // capacity is known: smallest unit that does the job, preferred brand first
@@ -1698,24 +1883,67 @@ const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (displ
 function camNativeHdbt(c){ const k={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
   if(!k) return false; const key="cam_"+k; if(blindC(key)) return false; const p=pickOf({key,catKey:k}); if(S.picks[key]===CUSTOM) return !!(customSpec({key,catKey:k})||{}).hdbt; return !!p && /HDBT|HDBaseT/.test(p[1]+" "+p[2]); }
 function xFn(x,k){ return !!(x.fn&&x.fn[k]); }
-function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:""}); save(); render();
+function routeTargets(self){
+  const out=[['','Choose a connection']];
+  S.sources.forEach((x,i)=>out.push([`s${i}`,`Source · ${x.name}`]));
+  S.displays.forEach((x,i)=>out.push([`d${i}`,`Display · ${x.name}`]));
+  if(items().some(x=>x.key==='core')) out.push(['core','Video switcher']);
+  if(items().some(x=>x.key==='dsp')) out.push(['dspx','DSP']);
+  if(items().some(x=>x.key==='proc')) out.push(['proc','Control processor']);
+  S.extras.filter(x=>x!==self).forEach(x=>out.push([`x_${x.id}`,`Custom · ${x.role||'item'}`]));
+  return out;
+}
+function customRouteFields(x,i){
+  const routes=x.routes||[];
+  return [0,1,2].map(n=>{ const r=routes[n]||{}; return `<div class="custom-route"><b>Connection ${n+1}</b>${sel('Direction',`extras.${i}.routes.${n}.direction`,['To custom item','From custom item'],r.direction||'To custom item',true)}${sel('Signal',`extras.${i}.routes.${n}.signal`,['Control','Audio','USB','Video','Network'],r.signal||'Control',true)}${sel('Endpoint',`extras.${i}.routes.${n}.target`,routeTargets(x),r.target||'',true)}</div>`; }).join('');
+}
+function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:"",routes:[]}); save(); render();
   setTimeout(()=>{ const el=document.querySelectorAll(".extra-role"); el.length&&el[el.length-1].focus(); },50); }
 function delExtra(id){ S.extras=S.extras.filter(x=>x.id!==id); save(); render(); }
 
+function scopePath(it){
+  const j=S.displays.findIndex(d=>it.key==="disp_"+d.id);
+  return j>=0?"displays."+j+".scope":"scope."+it.key;
+}
+function scopeOf(it){
+  const d=S.displays.find(d=>it.key==="disp_"+d.id || it.key==="mount_"+d.id);
+  if(d && it.key==="disp_"+d.id) return d.scope||"Base";
+  if(S.scope?.[it.key]) return S.scope[it.key];
+  if(it.key.startsWith("cap_")){
+    const c=S.cameras.find(x=>"cap_"+x.id===it.key);
+    if(c && S.scope?.["cam_"+cameraCategory(c)]==="Optional") return "Optional";
+  }
+  if(d?.scope==="Optional") return "Optional";
+  if(["hdtx","hdrx"].includes(it.key)){
+    const plan=hdbtPlan(recommendCore().name,items());
+    const opt=plan.per.filter(p=>p.d.scope==="Optional" && (it.key==="hdtx"?p.tx:p.rx)).reduce((n,p)=>n+p.n,0);
+    if(opt) return opt===it.qty?"Optional":(it.qty-opt)+" base + "+opt+" optional";
+  }
+  if(it.key==="dec"){
+    const opt=roomDisplays().filter(d=>d.scope==="Optional" && routed().some(r=>r[1]===d.id)).length;
+    if(opt) return opt===it.qty?"Optional":(it.qty-opt)+" base + "+opt+" optional";
+  }
+  return "Base";
+}
+function scopePicker(it){
+  const v=scopeOf(it);
+  if(["hdtx","hdrx","dec"].includes(it.key)) return esc(v);
+  return `<select aria-label="Scope for ${esc(it.role)}" data-k="${esc(scopePath(it))}" data-rerender="1">${opts(["Base","Optional","OFE"],v)}</select>`;
+}
 function bom(){
   const CATS=["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"];
   const rows=allItems().map(it=>{
     if(it.extra){ const x=it.extra, i=S.extras.indexOf(x), f=(k,ph,cls="")=>`<input class="${cls}" placeholder="${ph}" data-k="extras.${i}.${k}" data-rc="1" value="${esc(x[k])}">`;
-      return `<tr class="xrow"><td class="cat"><select data-k="extras.${i}.cat" data-rc="1">${opts(CATS,x.cat)}</select></td>
+      return `<tr class="xrow"><td class="cat"><select data-k="extras.${i}.cat" data-rc="1">${opts(CATS,x.cat)}</select>${scopePicker(it)}</td>
       <td class="itm">${f("role","Item (e.g. Rack fan)","extra-role")}<div class="cust">${f("brand","Brand")}${f("model","Model")}</div>${f("desc","Description (optional)")}</td>
       <td class="c qty"><input type="number" inputmode="decimal" min="1" data-k="extras.${i}.qty" data-rc="1" value="${esc(x.qty)}" style="width:4.5rem;text-align:center"></td>
       <td class="nt">${f("note","Notes")}<button class="sm noprint" onclick="delExtra('${x.id}')" style="margin-top:.3rem">Remove</button></td></tr>
-      <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</td></tr>`; }
+      <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}<div class="custom-routes"><b>Explicit connections</b>${customRouteFields(x,i)}</div></td></tr>`; }
     if(S.picks[it.key]===NONE) return `<tr style="opacity:.55"><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br><select class="noprint-sel" onchange="setPick('${it.key}',this.value)"><option value="${NONE}" selected>None — not in this design</option><option value="">Put it back (auto pick)</option></select></td><td class="c qty">—</td><td class="nt q">Removed from the sketch and equipment list</td></tr>`;
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
-    const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
+    const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${p?.[1]==="SDI camera TBD"?'<option value="" selected>SDI camera TBD</option>':""}${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
     const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">${customFields(it)}`:"";
-    return `<tr><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div>${mountNote(it)?`<div class="q" style="margin:.2rem 0 0;font-size:.78rem">🔩 <b>Mounting:</b> ${esc(mountNote(it))}</div>`:""}</td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
+    return `<tr><td class="cat">${it.cat}${scopePicker(it)}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div>${mountNote(it)?`<div class="q" style="margin:.2rem 0 0;font-size:.78rem">🔩 <b>Mounting:</b> ${esc(mountNote(it))}</div>`:""}</td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
   }).join("");
   return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Ecosystem: <select style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
   <div style="overflow-x:auto"><table class="bom"><tr class="hd"><th>Category</th><th>Item / model</th><th class="c">Qty</th><th>Notes</th></tr>${rows}</table></div>
@@ -1796,13 +2024,13 @@ function downloadCatalogFile(){ const out=catalogLists();
 function removeList(b){ try{ const u=JSON.parse(localStorage.getItem("avsketch-catalog")||"{}"); delete u[b]; localStorage.setItem("avsketch-catalog",JSON.stringify(u)); }catch(e){} applyCatalog(); render(); openCatalog(`Removed the imported ${esc(b)} list${window.BUNDLED_CATALOG&&BUNDLED_CATALOG[b]?" — the bundled list is back in use":""}.`); }
 function exportCSV(){ diagram(); // refresh port numbering
   const q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
-  const lines=[["Category","Role","Brand","Model","Description","Qty","Notes","Mounting"].map(q).join(",")];
-  items().forEach(it=>{const p=pickOf(it)||["","",""]; lines.push([it.cat,it.role,p[0],p[1],p[2],it.qty,it.note,mountNote(it)].map(q).join(","));});
+  const lines=[["Category","Role","Brand","Model","Description","Qty","Notes","Mounting","Scope"].map(q).join(",")];
+  items().forEach(it=>{const p=pickOf(it)||["","",""]; lines.push([it.cat,it.role,p[0],p[1],p[2],it.qty,it.note,mountNote(it),scopeOf(it)].map(q).join(","));});
   dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+"-bom.csv");
 }
 function exportCSVAll(){ const q=s=>`"${String(s??"").replace(/"/g,'""')}"`, keep=S, kc=P.cur;
-  const lines=[["Room","Category","Role","Brand","Model","Description","Qty","Notes"].map(q).join(",")];
-  P.rooms.forEach((r,i)=>{ S=r.state; P.cur=i; diagram(); items().forEach(it=>{ const p=pickOf(it)||["","",""]; lines.push([roomName(i),it.cat,it.role,p[0],p[1],p[2],it.qty,it.note].map(q).join(",")); }); });
+  const lines=[["Room","Category","Role","Brand","Model","Description","Qty","Notes","Scope"].map(q).join(",")];
+  P.rooms.forEach((r,i)=>{ S=r.state; P.cur=i; diagram(); items().forEach(it=>{ const p=pickOf(it)||["","",""]; lines.push([roomName(i),it.cat,it.role,p[0],p[1],p[2],it.qty,it.note,scopeOf(it)].map(q).join(",")); }); });
   S=keep; P.cur=kc; dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+"-all-rooms-bom.csv"); }
 
 let LAST_PORTS=[];
@@ -1842,6 +2070,7 @@ function zoneLayout(N,E,o){
     else if((m=id.match(/^cam(\d+)$/))){ const mt=(S.cameras[+m[1]]||{}).mount||"Wall";
       if(mt==="Ceiling") L0(id,0,"Ceiling","Ceiling"); else if(mt==="Tabletop") L0(id,0,"Table","Sources · Table"); else if(mt==="Lectern") L0(id,0,"Lectern","Sources · Lectern"); else L0(id,0,"cam:"+mt,"Cameras · "+mt.toLowerCase()); }
     else if((m=id.match(/^ctx(\d+)$/))){ const mt=(S.cameras[+m[1]]||{}).mount||"Wall"; L0(id,1,mt==="Ceiling"?"Ceiling":mt==="Tabletop"?"Table":mt==="Lectern"?"Lectern":"cam:"+mt,mt==="Ceiling"?"Ceiling":mt==="Tabletop"?"Sources · Table":mt==="Lectern"?"Sources · Lectern":"Cameras · "+mt.toLowerCase()); }
+    else if(id==="hosts" || /^cap[0-9]+$/.test(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^crx\d+$/.test(id)) put(id,2,"rack",rackLabel,"C");
     else if(id==="tp"||id==="kp") L0(id,0,userLoc,"Sources · "+userLoc);
     else if(id==="occ") L0(id,0,"Ceiling","Ceiling");
@@ -1854,8 +2083,13 @@ function zoneLayout(N,E,o){
     else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
     else if(/^(rx|dec)\d+$/.test(id)) put(id,5,"R:disp","Displays · front of room","R");
+    else if(/^d\d+$/.test(id) && localDisplay(S.displays[+id.slice(1)])){
+      const pc=localSource(S.displays[+id.slice(1)]);
+      L0(id,1,"local-"+(pc?.id||id),"Dedicated monitors · "+(pc?.name||"PC needed"));
+    }
     else if(/^d\d+$/.test(id)){ const l=(S.displays[+id.slice(1)]||{}).loc||"Front of room"; put(id,6,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
     else if(id==="spk") put(id,6,"R:spk",S.audio.speakers==="Ceiling"?"Speakers · ceiling":"Speakers · room","R");
+    else if(id==="screen") put(id,6,"R:screen","Screen / lift","R");
     else if(id==="ald") put(id,6,"R:ald","Assistive listening","R");
     else put(id,4,"rack",rackLabel,"C");
   });
@@ -1907,13 +2141,18 @@ function zoneLayout(N,E,o){
   LCOLS={cx,CWD};
   return {W,H,zones};
 }
-function diagram(){
-  const D=T(), IT=items(), has=k=>IT.find(i=>i.key===k);
+function connectionSchedule(){
+  const {E,N}=LAST_LAYOUT;
+  const rows=E.filter(e=>N[e.a]&&N[e.b]).map(e=>`<tr><td>${esc(e.ref||"")}</td><td>${esc(N[e.a].title)}</td><td>${esc(e.l||e.k)}</td><td>${esc(N[e.b].title)}${e.port?" · P"+e.port:""}</td></tr>`).join("");
+  return `<details><summary>Connection schedule</summary><div style="overflow:auto"><table><thead><tr><th>Ref</th><th>Endpoint A</th><th>Signal</th><th>Endpoint B</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+function signalGraph(){
+  const IT=items(), has=k=>IT.find(i=>i.key===k);
   const model=k=>{ const i=has(k); if(!i) return ""; const p=pickOf(i); return p?p[0]+" "+p[1]:""; };
   const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), core=!avoip&&S.picks.core===NONE?"Direct connection":core0, direct=core.startsWith("Direct");
   const bw=200, bh=42, gap=58, CW=120, N={}, E=[], secs=[];
   const node=(id,col,y,title,sub,kind,h,w,xo)=>{ N[id]={id,col,y,title,sub,kind,w:w||(col===2?CW:bw),h:h||bh,xo}; return id; };
-  const HB=hdbtPlan(core,IT), wideTx=!avoip && HB.per.some(p=>p.tx&&p.rx);
+  const HB=hdbtPlan(core,IT);
   const edge=(a,b,k,l)=>{ if(a&&b) E.push({a,b,k,l}); };
   const smap={"Room PC":"pc","Media player":"player","Digital signage player":"player","Cable / IPTV":"iptv","Document camera":"doccam","Wireless presentation":"wireless"};
   const dmap={"Flat panel":"panel","Confidence monitor":"panel","Projector + screen":"projector","LED video wall":"led","Interactive display":"interactive"};
@@ -1933,7 +2172,7 @@ function diagram(){
     const k=smap[s.type], m=k?model("src_"+k):"";
     let sub=s.type==="Custom…"?[s.custom||"Custom",s.conn].filter(Boolean).join(" · "):m||s.type.split(" (")[0]; if(s.loc==="Table" && has("tbox")) sub+=" · via "+pickOf(has("tbox"))[1];
     let last=node("s"+i,0,rowY(i),s.name,sub,"src");
-    const r=routed().some(x=>x[0]===s.id);
+    const r=switchedSource(s);
     if(avoip && r){ const t=node("enc"+i,1,rowY(i),"Encoder",model("enc"),"ep"); edge(last,t,"video","HDMI"); last=t; }
     else if(!avoip && (!direct||core==="Direct to display inputs") && s.link && has("srcrx") && srcNeedsExt(s)){ const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(last,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
     else if(!avoip && (!direct||core==="Direct to display inputs") && has("srctx") && srcNeedsExt(s)){ const t=node("tx"+i,1,rowY(i),"HDBaseT Tx",model("srctx"),"ep",0,120,-40); edge(last,t,"video",s.tx==="USB-C"?"USB-C":"HDMI"); const rx=node("srx"+i,1,rowY(i),"HDBaseT Rx",model("srcrx"),"ep",0,120,120); edge(t,rx,"video","HDBaseT"); last=rx; HB.inExt=true; }
@@ -1947,6 +2186,11 @@ function diagram(){
   S.displays.forEach((d,j)=>{
     const m=model("disp_"+d.id);
     const id=node("d"+j,4,rowY(j),d.name+(d.size?` · ${d.size}"`:""),m||d.type,"dsp");
+    if(localDisplay(d)){
+      const pc=S.sources.indexOf(localSource(d));
+      if(pc>=0) edge("s"+pc,id,"video","HDMI · dedicated");
+      return;
+    }
     const r=routed().some(x=>x[1]===d.id); let first=id;
     if(avoip && r){ first=node("dec"+j,3,rowY(j),"Decoder",model("dec"),"ep"); edge(first,id,"video","HDMI"); }
     else if(!avoip && core==="Direct connection"){
@@ -1987,8 +2231,7 @@ function diagram(){
   // ---- AUDIO & CONFERENCING ----
   const A=[[],[],[],[],[]];
   S.audio.mics.forEach((m,i)=>A[0].push({id:"mic"+i,title:m.type==="Custom audio device"?`${m.name||"Custom audio device"} ×${m.qty||1}`:`Mic ×${m.qty||1} · ${m.type}`,sub:m.type==="Custom audio device"?[model("mic"+i),m.conn].filter(Boolean).join(" · "):model("mic"+i),kind:"aud"}));
-  const camCat={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"};
-  S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+camCat[c.type])+" · "+c.mount,kind:"conf"}));
+  S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+cameraCategory(c))+" · "+c.mount,kind:"conf"}));
   S.cameras.forEach((c,i)=>{ if(c.conn!=="HDBaseT") return;
     if(!camNativeHdbt(c) && has("camtx")) A[1].push({id:"ctx"+i,title:"HDBaseT Tx",sub:model("camtx"),kind:"ep"});
     if(has("camrx")) A[1].push({id:"crx"+i,title:"HDBaseT Rx",sub:model("camrx"),kind:"ep"}); });
@@ -1999,6 +2242,8 @@ function diagram(){
   if(has("spk")){ const q=has("spk").qty, n=Number.isFinite(+q)&&+q>0?+q:0, per=7, rowsS=Math.max(1,Math.ceil(n/per));
     A[4].push({id:"spk",title:`Speakers ×${n||"TBD"}`,sub:model("spk"),kind:"spk",h:34+rowsS*26,count:n,per}); }
   if(has("ald")) A[4].push({id:"ald",title:"Assistive listening",sub:model("ald"),kind:"aud"});
+  S.cameras.forEach((c,i)=>{ if(has("cap_"+c.id)) A[1].push({id:"cap"+i,title:captureInput(c)+" → USB capture",sub:cameraTarget(c),kind:"conf"}); });
+  if(has("hostswitch")) A[2].push({id:"hosts",title:"USB selector",sub:"One active host",kind:"conf"});
   band("AUDIO & CAMERAS",A);
   const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
   const dspId=N.dspx?"dspx":usbHub?"usb":null;
@@ -2016,31 +2261,42 @@ function diagram(){
     S.audio.mics.forEach((m,i)=>{ if(m.type!=="Custom audio device" && rallyMic(i)) edge("mic"+i,tgt,"usb","USB (Rally Mic Pod)"); }); }
   S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device"||rallyMic(i)) return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
-  const lapIdx=S.sources.findIndex(x=>/Laptop/i.test(x.type)), usbHost=N.usb?"usb":pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; // where room USB peripherals land
-  S.cameras.forEach((c,i)=>{ const id="cam"+i;
-    if(c.conn==="USB") edge(id,usbHost,"usb",usbHost&&usbHost==="s"+lapIdx?"USB (BYOD)":"USB");
-    else if(c.conn==="IP / NDI") edge(id,"net","net","PoE · IP/NDI");
-    else if(c.conn==="HDBaseT" && N["crx"+i]){ let a=id; if(N["ctx"+i]){ edge(id,"ctx"+i,"video","HDMI"); a="ctx"+i; } edge(a,"crx"+i,"video","HDBaseT"); edge("crx"+i,N.avb?"avb":coreId,"video","HDMI"); }
-    else edge(id,N.avb?"avb":coreId,"video",c.conn);
+  const lapIdx=S.sources.findIndex(x=>/Laptop/i.test(x.type));
+  const pc=pcIdx>=0?"s"+pcIdx:null, laptop=lapIdx>=0?"s"+lapIdx:null;
+  const host=t=>t==="Room PC"?pc:t==="Both hosts"?(N.hosts?"hosts":null):t==="Guest laptop"?(N.usb?"usb":laptop):null;
+  if(N.hosts){ edge("hosts",pc,"usb","USB 1"); edge("hosts",laptop,"usb","USB 2"); }
+  S.cameras.forEach((c,i)=>{ const id="cam"+i, dest=cameraTarget(c);
+    let from=id;
+    if(c.conn==="HDBaseT"){
+      if(N["ctx"+i]){ edge(id,"ctx"+i,"video","HDMI"); from="ctx"+i; }
+      edge(from,"crx"+i,"video","HDBaseT"); from="crx"+i;
+    }
+    if(c.conn==="IP / NDI") edge(id,"net","net","PoE · IP/NDI");
+    else if(c.conn==="USB") edge(id,host(dest),"usb","USB");
+    else if(needsCapture(c)){
+      if(N["cap"+i]){ edge(from,"cap"+i,"video",captureInput(c)); edge("cap"+i,host(dest),"usb","USB capture"); }
+    } else if(dest==="Room video" || dest==="AV bridge"){
+      edge(from,dest==="Room video"?coreId:N.avb?"avb":isBridgeCore()?coreId:null,"video",captureInput(c));
+    }
     if(c.type.startsWith("Video bar") && dspId) edge(id,dspId,"audio","USB/Dante");
   });
   if(isBridgeCore() && coreId){ const pc=S.sources.findIndex(x=>x.type==="Room PC"); if(pc>=0) edge(coreId,"s"+pc,"usb","USB capture"); }
   if(N.avb){ if(coreId) edge("avb",coreId,"video","program out"); if(dspId) edge(dspId,"avb","audio","room mix");
     if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
     if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
-  if(N.usb && dspId && !usbHub) edge("usb",dspId,"usb","USB audio");
+  if(N.usb && dspId && !usbHub && (!S.conf.farEnd || audioTarget()==="Guest laptop")) edge("usb",dspId,"usb","USB audio");
   { const k=kitMics(); if(k) S.audio.mics.forEach((m,i)=>{ if(MIC_KITS.has(k[i])) edge("mic"+i,pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null,"usb","USB (ANIUSB-MATRIX)"); }); }
   // BYOD: each laptop's USB cable to the USB bridge
   if(N.usb) S.sources.forEach((x,i)=>{ if(/Laptop/i.test(x.type)) edge("s"+i,"usb","usb","USB"); });
   // conferencing PC uses the DSP as its speaker/mic over USB (when no USB bridge does it)
-  if(!N.usb && pcIdx>=0 && dspId && S.conf.farEnd) edge(dspId,"s"+pcIdx,"usb","USB audio");
+  if(dspId && S.conf.farEnd && host(audioTarget())!==dspId && host(audioTarget())!=="usb") edge(dspId,host(audioTarget()),"usb","USB audio");
   // interactive displays send touch back over USB
   S.displays.forEach((d,j)=>{ if(d.type==="Interactive display"){ const h=pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; edge("d"+j,h,"usb","USB touch"); } });
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
   if(!dspId && N.amp){ const pth=noDspAudioPath();
     if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)":"audio · needs de-embedder ⚠");
-    else { const d=S.displays.findIndex(x=>routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
+    else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
   if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
@@ -2051,6 +2307,7 @@ function diagram(){
   if(has("kp")) C[0].push({id:"kp",title:`Keypad ×${has("kp").qty}`,sub:model("kp"),kind:"ctl"});
   if(has("sched")) C[0].push({id:"sched",title:"Scheduling panel",sub:model("sched"),kind:"ctl"});
   if(has("occ")) C[1].push({id:"occ",title:"Occupancy sensor",sub:model("occ"),kind:"ctl"});
+  if(has("screen")) C[4].push({id:"screen",title:"Screen / lift",sub:"Motor relay interface",kind:"ctl"});
   if(has("proc")) C[2].push({id:"proc",title:"Control processor",sub:model("proc"),kind:"ctl"});
   if(has("netsw")) C[2].push({id:"net",title:"Network switch",sub:model("netsw"),kind:"net"});
   C[4].push({id:"rack",title:S.infra.rackLoc+" rack",sub:model("rack")+(S.infra.network?" · "+S.infra.network:""),kind:"ctl"});
@@ -2065,7 +2322,35 @@ function diagram(){
     if(xFn(x,"vsrc")) edge(id,coreId,"video","HDMI"); if(xFn(x,"vdst")) edge(coreId,id,"video","HDMI");
     if(xFn(x,"audio")) edge(id,dspId,"audio","audio"); if(xFn(x,"ctl")) edge(N.proc?"proc":null,id,"control","");
     if(xFn(x,"usb") && pc>=0) edge(id,"s"+pc,"usb","USB"); });
-  if(N.proc){ if(coreId) edge("proc",coreId,"control","IP/RS-232"); if(dspId) edge("proc",dspId,"control","IP"); S.cameras.forEach((c,i)=>{ if(c.type==="PTZ"||c.type.startsWith("Intelligent")) edge("proc","cam"+i,"control","PTZ ctrl"); }); }
+  (S.extras||[]).forEach(x=>{
+    const from="x_"+x.id;
+    (x.routes||[]).forEach(r=>{
+      if(!r.target || !N[r.target]) return;
+      const kind={Control:"control",Audio:"audio",USB:"usb",Video:"video",Network:"net"}[r.signal]||"control";
+      if(r.direction==="From custom item") edge(r.target,from,kind,r.signal||kind);
+      else edge(from,r.target,kind,r.signal||kind);
+    });
+  });
+  const assigned=controls().filter(x=>N[x.id] && !(avoip && x.id==="core"));
+  if(N.proc){
+    let com=0,ir=0;
+    assigned.forEach(x=>{
+      if(x.method==="RS-232"){
+        const port="COM "+(++com);
+        const rx=E.find(e=>e.b===x.id && e.k==="video" && /^(d?rx)\d/.test(e.a))?.a;
+        const tx=rx && E.find(e=>e.b===rx && /^(htx|rtx)/.test(e.a))?.a;
+        if(tx){
+          edge("proc",tx,"control",port+" · RS-232");
+          const run=E.find(e=>e.a===tx && e.b===rx);
+          run.l="CAT + RS-232";
+          edge(rx,x.id,"control",port+" · RS-232");
+        } else edge("proc",x.id,"control",port+" · RS-232");
+      }
+      if(x.method==="IR") edge("proc",x.id,"control","IR "+(++ir));
+      if(x.method==="IP") edge("proc",x.id,"control","IP");
+    });
+    if(N.screen) edge("proc","screen","control","Relays 1–2");
+  }
   if(netId){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
@@ -2074,8 +2359,9 @@ function diagram(){
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
-    // a display only needs the network when the control processor drives it over IP (power, input, volume)
-    if(N.proc) S.displays.forEach((d,j)=>link("d"+j,"LAN · IP control"));
+    if(N.proc) assigned.filter(x=>x.method==="IP").forEach(x=>{
+      if(!E.some(e=>e.a===x.id && e.b===netId && e.k==="net")) link(x.id,"LAN · IP control");
+    });
   }
   // HDBaseT runs are drawn as boxes (Tx/Rx), so the cable between them just reads CAT
   E.forEach(e=>{ if(e.l==="HDBaseT") e.l="CAT"; });
@@ -2091,6 +2377,7 @@ function diagram(){
       const o=other(x.link,out); if(!o) return; const id="x_"+x.id, gear=x.kind==="net"?"network switch":"DSP";
       E.forEach(e=>{ if((e.a===id||e.b===id) && (x.kind==="net") === (e.k==="net")) e.l=`${x.kind==="net"?(/Fiber/.test(l.via)?"fiber":"uplink"):/Dante/.test(l.via)?"Dante":"analog"} ${out?"→":"←"} ${o.name} ${gear}`; }); });
   }
+
   // switch naming + port count (AVoIP: video + control VLAN are one physical switch)
   const swEdges=E.filter(e=>(e.b===netId&&e.k==="net") || (avoip&&e.k==="video"&&(e.a===coreId||e.b===coreId)&&e.l==="1 GbE"));
 
@@ -2110,6 +2397,10 @@ function diagram(){
     for(let u=0;u<q;u++) LAST_PORTS.push({p:first+u,dev,name:q>1?`${base} ${u+1}`:base,type:e.k==="video"?"1 GbE":(e.l||"LAN")}); });
   const ports=LAST_PORTS.length, poe=LAST_PORTS.filter(p=>/PoE/.test(p.type)||/^(enc|dec)/.test(p.dev)).length;
   if(swNode && ports) swNode.sub=`${ports} ports${poe?` (${poe} PoE)`:""} · `+swNode.sub.replace(/^same switch: /,"");
+  return {N,E,host,pc,laptop,coreId,dspId,assigned,avoip,bw,bh,gap,smap,has,HB};
+}
+function diagram(){
+  const D=T(), {N,E,coreId,avoip,bw,bh,gap,smap,has}=signalGraph();
   // AV over IP: one physical switch, one box — fold the control/Dante side into the AV switch block
   if(avoip && coreId && N.net){ E.forEach(e=>{ if(e.a==="net") e.a=coreId; if(e.b==="net") e.b=coreId; });
     for(let i=E.length-1;i>=0;i--) if(E[i].a===E[i].b) E.splice(i,1); delete N.net; }
@@ -2130,11 +2421,35 @@ function diagram(){
   // legend
   const LG=[["Video","video"],["Audio","audio"],["Control","control"],["Network","net"],["USB","usb"]];
   LG.forEach(([t,k],i)=>{ const lx=W-20-(LG.length-i)*88, [c,da]=ST[k]; g+=`<line x1="${lx}" y1="16" x2="${lx+22}" y2="16" stroke="${c}" stroke-width="2" ${da?`stroke-dasharray="${da}"`:""}/><text x="${lx+27}" y="20" fill="${D.mute}" font-size="10">${t}</text>`; });
+  const concept=S.view.mode==="Conceptual";
+  const keyById={dspx:"dsp",core:avoip?"netsw":"core",net:"netsw",hosts:"hostswitch"};
+  S.cameras.forEach((c,i)=>{
+    keyById["cam"+i]="cam_"+cameraCategory(c);
+    keyById["cap"+i]="cap_"+c.id;
+    keyById["ctx"+i]="camtx";
+    keyById["crx"+i]="camrx";
+  });
+  S.sources.forEach((x,i)=>{keyById["s"+i]="src_"+smap[x.type];});
+  Object.values(N).forEach(n=>{
+    const m=n.id.match(/^(?:d|rx|htx|dec|drx|rtx[0-9]+_)([0-9]+)/),d=m&&S.displays[+m[1]];
+    const it=has(keyById[n.id]||n.id);
+    let scope=it?scopeOf(it):"Base";
+    if(d && (/^d[0-9]+$/.test(n.id) || d.scope==="Optional")) scope=d.scope;
+    n.optional=scope==="Optional";
+    if(scope==="Optional" || scope==="OFE") n.title=(n.optional?"[OPT] ":"[OFE] ")+n.title;
+    if(concept) n.sub=/^d[0-9]+$/.test(n.id)?d?.role||"":"";
+  });
+  let refNo=0;
   const tags={}, netTags=!(S.view&&S.view.netLines);
   // ---- router: unique connection points per box side + lane-allocated vertical legs (lines may cross, never share space)
   const R=[];
   E.forEach(e=>{
     const A=N[e.a], B=N[e.b]; if(!A||!B) return;
+    if(S.view.paths==="Matching references" && (e.k==="usb"||e.k==="control")){
+      e.ref=(e.k==="usb"?"U":"C")+(++refNo);
+      for(const id of [e.a,e.b]) (tags[id]??=[]).push(e.ref);
+      return;
+    }
     if(netTags && e.k==="net" && e.b===SWID){ (tags[e.a]=tags[e.a]||[]).push((e.l||"LAN")+" → NSW-1"+(e.port?" P"+e.port:"")); return; }
     let mode="h";
     if(A.col===B.col && A.xo===B.xo){ const lo=Math.min(A.y,B.y), hi=Math.max(A.y,B.y);
@@ -2244,9 +2559,10 @@ function diagram(){
     } else if(r.mode==="br"){ const sd=r.left, x1=sd?r.A.x:r.A.x+r.A.w, x2=sd?r.B.x:r.B.x+r.B.w;
       p=`M${x1} ${r.y1} H${r.lx} V${r.y2} H${x2}`; lx=r.lx; ly=(r.y1+r.y2)/2; r.pts=[[x1,r.y1],[r.lx,r.y1],[r.lx,r.y2],[x2,r.y2]];
     } else { const dn=r.A.y<r.B.y, y1=dn?r.A.y+r.A.h:r.A.y, y2=dn?r.B.y:r.B.y+r.B.h; p=`M${r.lx} ${y1} V${y2}`; lx=r.lx; ly=(y1+y2)/2; r.pts=[[r.lx,y1],[r.lx,y2]]; }
-    g+=`<path d="${p}" data-e="${e.a}>${e.b}:${r.mode}" fill="none" stroke="${c}" stroke-width="${w}" ${da?`stroke-dasharray="${da}"`:""} opacity=".9"/>`;
+    const dash=r.A.optional||r.B.optional?"8 5":da;
+    g+=`<path d="${p}" data-e="${e.a}>${e.b}:${r.mode}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:""} opacity=".9"/>`;
     const lt=e.k==="net"&&e.port?`P${e.port} · ${e.l||"LAN"}`:e.l;
-    if(lt) LBL.push({t:lt,c,segs:segOf(r)});
+    if(lt && !concept) LBL.push({t:lt,c,segs:segOf(r)});
   });
   Object.values(N).forEach(n=>{
     if(n.kind!=="spk"){ g+=box(n.x,n.y,n.w,n.h,n.title,n.sub,n.col===3?D.accbg:D.panel,KS[n.kind]||D.line,n.col===3); return; }
@@ -2259,7 +2575,7 @@ function diagram(){
   const TAGS=[];
   Object.entries(tags).forEach(([id,ts])=>{ const n=N[id]; const t=[...new Set(ts)].join(", "), tw=Math.min(Math.max(n.w-8,190),t.length*5.4+12);
     TAGS.push({x:n.x+n.w-tw,y:n.y+n.h+2,w:tw,h:13,t,id});
-    g+=`<rect x="${n.x+n.w-tw}" y="${n.y+n.h+2}" width="${tw}" height="13" rx="6.5" fill="${D.field}" stroke="${D.acc2}" stroke-width="1"/><text x="${n.x+n.w-tw/2}" y="${n.y+n.h+11.5}" text-anchor="middle" fill="${D.acc2}" font-size="9">${esc(t)}</text>`; });
+    g+=`<rect x="${n.x+n.w-tw}" y="${n.y+n.h+2}" width="${tw}" height="13" rx="6.5" fill="${D.field}" stroke="${D.acc2}" stroke-width="1"/><text x="${n.x+n.w-tw/2}" y="${n.y+n.h+11.5}" text-anchor="middle" fill="${D.acc2}" font-size="9" ${t.length*5.4>tw-8?`textLength="${tw-8}" lengthAdjust="spacingAndGlyphs"`:""}>${esc(t)}</text>`; });
   // ---- label placement: along the label's own line, clear of boxes, tags, zone titles and other labels
   const OB=[]; const ob=(x,y,w,h)=>OB.push({x,y,w,h});
   Object.values(N).forEach(n=>{ if(n.circles){ const xs=n.circles.map(c=>c.x), ys=n.circles.map(c=>c.y); ob(n.x-2,n.y-2,Math.max(150,Math.max(...xs)-n.x+12),Math.max(...ys)-n.y+12); } else ob(n.x-2,n.y-2,n.w+4,n.h+4); });
@@ -2487,7 +2803,7 @@ function exportDrawio(){
   const rel=(nd,px,py)=>{ if(nd.kind==="spk") return [0,0.5]; return [Math.max(0,Math.min(1,(px-nd.x)/nd.w)),Math.max(0,Math.min(1,(py-nd.y)/nd.h))]; };
   (L.routes||[]).forEach(rt=>{
     const A=L.N[rt.a], B=L.N[rt.b]; if(!A||!B||!vid[rt.a]||!vid[rt.b]) return;
-    const [c,da,w]=ES[rt.k]||ES.video, P=rt.pts, [ex,ey]=rel(A,P[0][0],P[0][1]), [nx,ny]=rel(B,P[P.length-1][0],P[P.length-1][1]);
+    const [c,baseDash,w]=ES[rt.k]||ES.video, da=A.optional||B.optional?"8 5":baseDash, P=rt.pts, [ex,ey]=rel(A,P[0][0],P[0][1]), [nx,ny]=rel(B,P[P.length-1][0],P[P.length-1][1]);
     const way=P.slice(1,-1).map(([px,py])=>`<mxPoint x="${r1(px)}" y="${r1(py)}"/>`).join("");
     const st=`edgeStyle=none;rounded=1;arcSize=10;html=1;endArrow=none;strokeColor=${c};strokeWidth=${w};${da?`dashed=1;dashPattern=${da};`:""}exitX=${r1(ex*1000)/1000};exitY=${r1(ey*1000)/1000};exitDx=0;exitDy=0;exitPerimeter=0;entryX=${r1(nx*1000)/1000};entryY=${r1(ny*1000)/1000};entryDx=0;entryDy=0;entryPerimeter=0;`;
     cells.push(`<mxCell id="${nid("e")}" value="" style="${st}" edge="1" parent="1" source="${vid[rt.a]}" target="${vid[rt.b]}"><mxGeometry relative="1" as="geometry">${way?`<Array as="points">${way}</Array>`:""}</mxGeometry></mxCell>`);
@@ -2538,6 +2854,19 @@ async function buildPDFBlob(){
   const bw=PW-2*PM, bh=PH-y-PM-40, sc=Math.min(bw/ex.W, bh/ex.H);
   const iw=ex.W*sc, ih=ex.H*sc;
   x.drawImage(img,PM+(bw-iw)/2,y,iw,ih);
+  if(S.view.mode!=="Conceptual" && S.view.paths==="Matching references"){
+    const {E,N}=LAST_LAYOUT;
+    const refs=E.filter(e=>e.ref && N[e.a] && N[e.b]);
+    refs.forEach((e,i)=>{
+      if(i===0 || y>PH-PM-86){ x=newPage(); y=head(x,"CONNECTION REFERENCES"); }
+      x.font=`600 27px ${FONT}`; x.fillStyle="#155989"; x.fillText(e.ref,PM,y);
+      x.font=`26px ${FONT}`; x.fillStyle="#122c43";
+      x.fillText(N[e.a].title,PM+150,y,620);
+      x.fillText(e.l||e.k,PM+810,y,410);
+      x.fillText(N[e.b].title,PM+1260,y,700);
+      y+=50;
+    });
+  }
   // Equipment list
   x=newPage(); y=head(x,"EQUIPMENT LIST");
   const cols=[["Category",.13],["Item",.20],["Brand / model",.27],["Qty",.07],["Notes",.33]];
@@ -2548,7 +2877,7 @@ async function buildPDFBlob(){
   items().forEach((it,n)=>{
     const p=pickOf(it)||["","",""];
     x.font=`26px ${FONT}`;
-    const cells=[it.cat,it.role,(p[0]+" "+p[1]).trim()+(p[2]?"\n"+p[2]:""),String(it.qty),it.note];
+    const cells=[it.cat,(scopeOf(it)==="Base"?"":"["+scopeOf(it)+"] ")+it.role,(p[0]+" "+p[1]).trim()+(p[2]?"\n"+p[2]:""),String(it.qty),it.note];
     const lines=cells.map((c,i)=>wrapText(x,c,colW[i]));
     const rh=Math.max(...lines.map(l=>l.length))*34+20;
     if(y+rh>PH-PM-40){ x=newPage(); y=head(x,"EQUIPMENT LIST (cont.)"); header(); x.font=`26px ${FONT}`; }
