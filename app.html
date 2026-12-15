@@ -974,6 +974,7 @@ function syncProject(){ if(typeof P==="undefined") return; P.rooms.forEach(r=>{ 
 function save(){ try{ syncProject(); localStorage.setItem("avsketch", JSON.stringify(P)); const el=document.getElementById("saved"); if(el){ el.classList.add("show"); clearTimeout(savedT); savedT=setTimeout(()=>el.classList.remove("show"),1200);} }catch(e){} }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const opts = (arr, v) => arr.map(o => `<option ${o==v?"selected":""}>${esc(o)}</option>`).join("");
+const optsPairs = (arr, v) => arr.map(([value,label]) => `<option value="${esc(value)}" ${value===v?"selected":""}>${esc(label)}</option>`).join("");
 
 // Bind helper: data-k="path.to.value"
 function panelLocGuess(){ return S.sources.find(x=>x.loc==="Lectern")?"Lectern":S.sources.find(x=>x.loc==="Table")?"Table":"Lectern"; }
@@ -1903,7 +1904,7 @@ function routeTargets(self){
 }
 function customRouteFields(x,i){
   const routes=x.routes||[];
-  return [0,1,2].map(n=>{ const r=routes[n]||{}; return `<div class="custom-route"><b>Connection ${n+1}</b>${sel('Direction',`extras.${i}.routes.${n}.direction`,['To custom item','From custom item'],r.direction||'To custom item',true)}${sel('Signal',`extras.${i}.routes.${n}.signal`,['Control','Audio','USB','Video','Network'],r.signal||'Control',true)}${sel('Endpoint',`extras.${i}.routes.${n}.target`,routeTargets(x),r.target||'',true)}</div>`; }).join('');
+  return [0,1,2].map(n=>{ const r=routes[n]||{}; return `<div class="custom-route"><b>Connection ${n+1}</b>${sel('Direction',`extras.${i}.routes.${n}.direction`,['To custom item','From custom item'],r.direction||'To custom item',true)}${sel('Signal',`extras.${i}.routes.${n}.signal`,['Control','Audio','USB','Video','Network'],r.signal||'Control',true)}<div><label>Endpoint</label><select data-k="extras.${i}.routes.${n}.target" data-rerender="1"><option value="">Choose a connection</option>${optsPairs(routeTargets(x).slice(1),r.target||'')}</select></div></div>`; }).join('');
 }
 function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:"",routes:[]}); save(); render();
   setTimeout(()=>{ const el=document.querySelectorAll(".extra-role"); el.length&&el[el.length-1].focus(); },50); }
