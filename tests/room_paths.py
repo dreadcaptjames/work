@@ -51,7 +51,7 @@ def room(page):
     page.evaluate("go(6)")
     for i in range(2):
         select(page, f"displays.{i}.controlMode", "RS-232")
-    page.evaluate("go(9)")
+    page.evaluate("go(10)")
     select(page, "view.paths", "Matching references")
 
 
@@ -84,7 +84,7 @@ def test_room(page):
     assert any(row["Scope"]=="OFE" and row["Role"]=="Room PC" for row in rows)
     assert any(row["Scope"]=="1 base + 1 optional" for row in rows)
     page.goto(page.url + "?resume=1")
-    check("go(9)")
+    check("go(10)")
     assert check("S.scope.src_pc==='OFE' && S.view.paths==='Matching references' && needOuts()===2")
     check("S.picks['cap_'+S.cameras[0].id]=NONE")
     assert check("review().some(x=>x.blocks && x.sub==='Cameras')")
@@ -124,7 +124,7 @@ def test_other_routes(page):
 
 
 def test_custom_routes(page):
-    page.evaluate("addSource('Room PC'); addDisplay(); addExtra(); S.extras[0].role='Lighting button station'; S.extras[0].routes=[{direction:'To custom item',signal:'Control',target:'proc'}]; go(9)")
+    page.evaluate("addSource('Room PC'); addDisplay(); addExtra(); S.extras[0].role='Lighting button station'; S.extras[0].routes=[{direction:'To custom item',signal:'Control',target:'proc'}]; go(10)")
     assert page.evaluate("signalGraph().E.some(e=>e.a.startsWith('x_') && e.b==='proc' && e.k==='control')")
     assert page.evaluate("document.querySelector('.custom-routes') !== null")
 
