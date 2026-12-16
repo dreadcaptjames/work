@@ -161,6 +161,7 @@ def test_integrated_mic_speaker_sketch(page):
     check("S.audio.mics=[{type:'Ceiling array',qty:1}]; S.audio._spkSet=false; S.picks.mic0='Shure MXA902'; diagram()")
     assert check("mxa902Speaker() && signalGraph().N.mic0.title.includes('mic + speaker')")
     assert check("!items().some(x=>x.key==='spk') && !items().some(x=>x.key==='amp')")
+    assert check("fits(items().find(x=>x.key==='mic0'), pickOf(items().find(x=>x.key==='mic0')))===true")
 
 
 def test_early_mic_model_selection(page):

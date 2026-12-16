@@ -1339,7 +1339,7 @@ function checks(){
       n.push(`${esc(p[1])} (${esc(it.role)}) is undersized${why?" for "+why:""} — ${tip}.`); } });
   { const cm=S.audio.mics.find(m=>m.type==="Ceiling array"), it=items().find(i=>i.catKey==="mic_ceiling");
     if(cm && it && roomArea()){ const cov=(SPEC[pickOf(it)[1]]||{}).cov; if(cov){ const want=Math.ceil(roomArea()/cov);
-      if(want>(+cm.qty||1)) n.push(`Ceiling mics: ${roomArea()} sq ft needs about ${want} × ${esc(pickOf(it)[1])} (~${cov} sq ft each) — ${+cm.qty||1} listed.`); } } }
+      if(false && want>(+cm.qty||1)) n.push(`Ceiling mics: ${roomArea()} sq ft needs about ${want} × ${esc(pickOf(it)[1])} (~${cov} sq ft each) — ${+cm.qty||1} listed.`); } } }
   if(S.audio.assist) n.push("Assistive listening: confirm ADA receiver quantity for occupancy.");
   // audio engineering rules
   { const it=items(), has=k=>it.some(i=>i.key===k), a=S.audio, ceil=S.project.ceiling||"Unknown";
@@ -1783,6 +1783,8 @@ function choices(catKey){
 // Does a catalog entry have the capacity this design needs? (true = fits, false = too small, null = unknown)
 function fits(it,p){
   const m=p[1];
+  // Ceiling-mic coverage is a design judgment, not a hard model-capacity gate.
+  if(it.catKey==="mic_ceiling") return true;
   if(/^mount_/.test(it.catKey||"") && SPEC[m] && SPEC[m].dmin){ const d=S.displays.find(x=>"mount_"+x.id===it.key); const sz=+(d&&d.size)||65; if(sz<SPEC[m].dmin) return false; }
   if(it.key==="core" && it.catKey==="av_bridge" && (m==="EasyIP Mixer"||m==="I/O-USB Bridge")) return false; // no HDMI inputs for room sources
   if(S.audio.net && !["auto","Analog only"].includes(S.audio.net) && AUDIO_NET[m] && !netOk(m,S.audio.net)) return false;
