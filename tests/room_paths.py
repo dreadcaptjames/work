@@ -163,6 +163,14 @@ def test_integrated_mic_speaker_sketch(page):
     assert check("!items().some(x=>x.key==='spk') && !items().some(x=>x.key==='amp')")
 
 
+def test_early_mic_model_selection(page):
+    check = page.evaluate
+    check("S.audio.mics=[{type:'Ceiling array',qty:1}]; go(4)")
+    assert check("document.querySelector('select[onchange=\"setPick(\\'mic0\\',this.value)\"]') !== null")
+    check("setPick('mic0','Shure MXA902')")
+    assert check("mxa902Speaker()")
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -178,4 +186,6 @@ if __name__ == "__main__":
         test_multiple_panel_locations(page)
     with app() as page:
         test_integrated_mic_speaker_sketch(page)
+    with app() as page:
+        test_early_mic_model_selection(page)
     print("Room routing and export checks passed")
