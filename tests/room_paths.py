@@ -149,6 +149,13 @@ def test_midspan_injectors(page):
     assert check("items().some(x=>x.key==='midspan' && x.qty===2 && x.note.includes('PoE++'))")
 
 
+def test_multiple_panel_locations(page):
+    check = page.evaluate
+    check("S.control.type='Touch panel'; S.control.panels=2; S.control.panelLocs=['Front of room','Back of room']; S.control.loc='Front of room'; diagram()")
+    assert check("signalGraph().N.tp_0 && signalGraph().N.tp_1")
+    assert check("signalGraph().N.tp_0.title==='Touch panel 1' && signalGraph().N.tp_1.title==='Touch panel 2'")
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -160,4 +167,6 @@ if __name__ == "__main__":
         test_custom_route_controls(page)
     with app() as page:
         test_midspan_injectors(page)
+    with app() as page:
+        test_multiple_panel_locations(page)
     print("Room routing and export checks passed")

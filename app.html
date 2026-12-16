@@ -926,7 +926,7 @@ const blank = () => ({
   audio:{program:true,speech:false,mics:[],speakers:"Ceiling",speakerCount:"",dsp:"auto",aec:"auto",assist:false,net:"auto",spkWiring:"Auto",zones:1},
   cameras:[],
   conf:{farEnd:false,usbBridge:false,avBridge:false,avContent:false},
-  control:{type:"Touch panel",panels:1,scheduler:false,lighting:false,shades:false,occupancy:false,notes:"",com:"",ir:"",relay:"",io:"",screen:false,modes:false,presets:false},
+  control:{type:"Touch panel",panels:1,panelLocs:[],scheduler:false,lighting:false,shades:false,occupancy:false,notes:"",com:"",ir:"",relay:"",io:"",screen:false,modes:false,presets:false},
   infra:{maxRun:"",rackLoc:"Credenza",network:"Shared enterprise / campus",power:"",notes:"",eco:"auto",midspanQty:0,midspanType:"PoE+"},
   picks:{}, custom:{}, extras:[], view:{netLines:false}
 });
@@ -938,6 +938,7 @@ function migrate(o){
   o.cameras.forEach(c=>{ c.id ||= uid(); });
   if(o.project && o.project.roomType==="Training / classroom") o.project.roomType="Classroom";
   o.routing=Object.assign({behavior:"Not set",groups:2},o.routing||{});
+  o.control=Object.assign({panelLocs:[]},o.control||{});
   o.infra=Object.assign({midspanQty:0,midspanType:"PoE+"},o.infra||{});
   if(o.routing.independent && o.routing.behavior==="Not set") o.routing.behavior="Each shows its own content";
   if(o.infra && o.infra.network==="Shared corporate") o.infra.network="Shared enterprise / campus";
@@ -979,6 +980,7 @@ const optsPairs = (arr, v) => arr.map(([value,label]) => `<option value="${esc(v
 
 // Bind helper: data-k="path.to.value"
 function panelLocGuess(){ return S.sources.find(x=>x.loc==="Lectern")?"Lectern":S.sources.find(x=>x.loc==="Table")?"Table":"Lectern"; }
+function panelLocs(){ const q=Math.max(1,+S.control.panels||1), a=Array.isArray(S.control.panelLocs)?S.control.panelLocs:[]; return Array.from({length:q},(_,i)=>a[i]||S.control.loc||panelLocGuess()); }
 // one-tap choice row used on the Review step
 function pickRow(path,cur,opts,labels){ return `<div class="pickrow">${opts.map((o,i)=>`<button class="sm ${String(cur)===String(o)?"pri":""}" onclick='setPath(${JSON.stringify(path)},${JSON.stringify(o)});renderKeepFocus()'>${esc(labels?labels[i]:o)}</button>`).join("")}</div>`; }
 function setPath(path, val){
@@ -1124,7 +1126,7 @@ Control(){
   return `<h2>Control</h2><p class="q">User interface and what it controls.</p>
   <div class="grid">${sel("Interface","control.type",["Touch panel","Button keypad","TV remote (display inputs)","Platform console (Teams/Zoom)","Auto-switching only","Mobile / web UI","None"],c.type,true)}
   ${c.type==="TV remote (display inputs)"?`<div class="grid">${field("HDMI inputs on the display","control.tvInputs",c.tvInputs,"number",'data-rc="1" placeholder="3"')}</div><div class="note">${tvRemoteOK()?`Sources plug straight into the display's inputs — the remote's Input button picks the source. No switcher or control processor.`:`<b>The remote can't switch this room:</b> ${esc(tvRemoteWhy())} A switcher stays in, set to auto-switch.`}</div>`:""}
-  ${["Touch panel","Button keypad"].includes(c.type)?field("Qty","control.panels",c.panels,"number"):""}</div>
+  ${["Touch panel","Button keypad"].includes(c.type)?field("Qty","control.panels",c.panels,"number")+(+c.panels>1?`<div class="panel-locations" style="grid-column:1/-1"><label>Panel locations</label>${panelLocs().map((loc,i)=>sel(`${c.type} ${i+1}`,`control.panelLocs.${i}`,["Table","Lectern","Wall plate","Front of room","Back of room","Side wall"],loc,true)).join("")}</div>`:""):""}</div>
   ${chk("Room scheduling panel at door","control.scheduler",c.scheduler)}
   ${chk("Lighting integration","control.lighting",c.lighting)}
   ${chk("Shade integration","control.shades",c.shades)}
@@ -1177,7 +1179,7 @@ Review(){
      ${roomDisplays().length>1?`<label>How do the displays behave?</label>${pickRow("routing.behavior",S.routing.behavior||"Not set",BEHAVIORS.slice(1),["All the same","Each its own","Groups","Video wall","Switchable"])}`:""}
      ${pickRow("routing.mode",S.routing.mode,["auto","AV switcher","AV bridge","Presentation switcher","Matrix switcher","AV over IP","Direct connection"],["Auto","AV switcher","AV bridge","Presentation","Matrix","AV over IP","Direct"])}`)}
   ${sec("Placement",`<label>Where does the rack live?</label>${pickRow("infra.rackLoc",S.infra.rackLoc,["Credenza","Lectern","Behind display","Wall rack","Floor rack in room","Closet / IDF"])}
-     ${panel?`<label>Where does the ${S.control.type==="Touch panel"?"touch panel":"keypad"} go?</label>${pickRow("control.loc",S.control.loc||"",["","Table","Lectern","Wall plate"],[`Auto (${panelLocGuess()})`,"Table","Lectern","Wall"])}`:""}
+     ${panel?(+S.control.panels>1?`<label>${S.control.type==="Touch panel"?"Touch panel":"Keypad"} locations</label>${panelLocs().map((loc,i)=>`<div class="rvrow"><b>${S.control.type==="Touch panel"?"Touch panel":"Keypad"} ${i+1}</b>${pickRow(`control.panelLocs.${i}`,loc,["Table","Lectern","Wall plate","Front of room","Back of room","Side wall"],["Table","Lectern","Wall","Front","Back","Side wall"])}</div>`).join("")}`:`<label>Where does the ${S.control.type==="Touch panel"?"touch panel":"keypad"} go?</label>${pickRow("control.loc",S.control.loc||"",["","Table","Lectern","Wall plate"],[`Auto (${panelLocGuess()})`,"Table","Lectern","Wall"])}`):""}
      <label>Display runs — distance from rack and how they connect</label>${S.displays.map((d,i)=>runRow("displays",d,i)).join("")||'<p class="q">No displays.</p>'}
      ${offRack.length?`<label>Sources away from the rack</label>${offRack.map(([x,i])=>runRow("sources",x,i)).join("")}`:""}`)}
   ${sec("Audio",`${spk?`<label>Speaker count ${S.audio.speakerCount===""&&est?`<span class="q">(estimated ${est} from room size)</span>`:""}</label>
@@ -2089,7 +2091,7 @@ function zoneLayout(N,E,o){
     else if((m=id.match(/^ctx(\d+)$/))){ const mt=(S.cameras[+m[1]]||{}).mount||"Wall"; L0(id,1,mt==="Ceiling"?"Ceiling":mt==="Tabletop"?"Table":mt==="Lectern"?"Lectern":"cam:"+mt,mt==="Ceiling"?"Ceiling":mt==="Tabletop"?"Sources · Table":mt==="Lectern"?"Sources · Lectern":"Cameras · "+mt.toLowerCase()); }
     else if(id==="hosts" || /^cap[0-9]+$/.test(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^crx\d+$/.test(id)) put(id,2,"rack",rackLabel,"C");
-    else if(id==="tp"||id==="kp") L0(id,0,userLoc,"Sources · "+userLoc);
+    else if(/^(tp|kp)(?:_\d+)?$/.test(id)){ const m=id.match(/^(?:tp|kp)(?:_(\d+))?$/), loc=panelLocs()[m&&m[1]!=null?+m[1]:0]||userLoc; L0(id,0,loc,"Control · "+loc); }
     else if(id==="occ") L0(id,0,"Ceiling","Ceiling");
     else if(id==="sched") L0(id,0,"door","Door · corridor");
     // ---- rack ----
@@ -2320,8 +2322,8 @@ function signalGraph(){
 
   // ---- CONTROL & NETWORK ----
   const C=[[],[],[],[],[]];
-  if(has("tp")) C[0].push({id:"tp",title:`Touch panel ×${has("tp").qty}`,sub:model("tp"),kind:"ctl"});
-  if(has("kp")) C[0].push({id:"kp",title:`Keypad ×${has("kp").qty}`,sub:model("kp"),kind:"ctl"});
+  if(has("tp")){ const q=Math.max(1,+has("tp").qty||1); for(let i=0;i<q;i++) C[0].push({id:q===1?"tp":`tp_${i}`,title:q===1?"Touch panel":`Touch panel ${i+1}`,sub:[panelLocs()[i],model("tp")].filter(Boolean).join(" · "),kind:"ctl"}); }
+  if(has("kp")){ const q=Math.max(1,+has("kp").qty||1); for(let i=0;i<q;i++) C[0].push({id:q===1?"kp":`kp_${i}`,title:q===1?"Keypad":`Keypad ${i+1}`,sub:[panelLocs()[i],model("kp")].filter(Boolean).join(" · "),kind:"ctl"}); }
   if(has("sched")) C[0].push({id:"sched",title:"Scheduling panel",sub:model("sched"),kind:"ctl"});
   if(has("occ")) C[1].push({id:"occ",title:"Occupancy sensor",sub:model("occ"),kind:"ctl"});
   if(has("screen")) C[4].push({id:"screen",title:"Screen / lift",sub:"Motor relay interface",kind:"ctl"});
@@ -2333,7 +2335,7 @@ function signalGraph(){
   (S.extras||[]).forEach((x,i)=>X[i%5].push({id:"x_"+x.id,title:(x.role||"Custom item")+((+x.qty||1)>1?" ×"+x.qty:""),sub:[x.brand,x.model].filter(Boolean).join(" "),kind:"ctl"}));
   band("OTHER EQUIPMENT",X);
   const netId=N.net?"net":null;
-  ["tp","kp"].forEach(k=>edge(k,N.proc?"proc":null,"control",""));
+  ["tp","kp"].forEach(k=>{ const q=Math.max(1,+((has(k)||{}).qty)||1); for(let i=0;i<q;i++) edge(q===1?k:`${k}_${i}`,N.proc?"proc":null,"control",""); });
   edge("occ",N.proc?"proc":null,"control","contact");
   (S.extras||[]).forEach(x=>{ const id="x_"+x.id, pc=S.sources.findIndex(z=>z.type==="Room PC");
     if(xFn(x,"vsrc")) edge(id,coreId,"video","HDMI"); if(xFn(x,"vdst")) edge(coreId,id,"video","HDMI");
