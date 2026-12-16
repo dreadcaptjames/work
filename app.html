@@ -1539,6 +1539,7 @@ function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.m
 // MXA902 has its own loudspeaker (PoE+ powered): it is the room speaker unless the user picked another speaker type
 function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling array":"mic_ceiling"};
   return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
+function mxa902MicIndex(){ const mm={"Ceiling array":"mic_ceiling"}; return S.audio.mics.findIndex((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
 function cameraCategory(c){
   return {"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
 }
@@ -2249,7 +2250,7 @@ function signalGraph(){
 
   // ---- AUDIO & CONFERENCING ----
   const A=[[],[],[],[],[]];
-  S.audio.mics.forEach((m,i)=>A[0].push({id:"mic"+i,title:m.type==="Custom audio device"?`${m.name||"Custom audio device"} ×${m.qty||1}`:`Mic ×${m.qty||1} · ${m.type}`,sub:m.type==="Custom audio device"?[model("mic"+i),m.conn].filter(Boolean).join(" · "):model("mic"+i),kind:"aud"}));
+  S.audio.mics.forEach((m,i)=>{ const combined=mxa902Speaker() && i===mxa902MicIndex(); A[0].push({id:"mic"+i,title:combined?`MXA902 ×${m.qty||1} · mic + speaker`:m.type==="Custom audio device"?`${m.name||"Custom audio device"} ×${m.qty||1}`:`Mic ×${m.qty||1} · ${m.type}`,sub:combined?[model("mic"+i),"integrated loudspeaker"].filter(Boolean).join(" · "):m.type==="Custom audio device"?[model("mic"+i),m.conn].filter(Boolean).join(" · "):model("mic"+i),kind:"aud"}); });
   S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+cameraCategory(c))+" · "+c.mount,kind:"conf"}));
   S.cameras.forEach((c,i)=>{ if(c.conn!=="HDBaseT") return;
     if(!camNativeHdbt(c) && has("camtx")) A[1].push({id:"ctx"+i,title:"HDBaseT Tx",sub:model("camtx"),kind:"ep"});
@@ -2316,7 +2317,7 @@ function signalGraph(){
   if(!dspId && N.amp){ const pth=noDspAudioPath();
     if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)":"audio · needs de-embedder ⚠");
     else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
-  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):"");
+  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante · speaker return":"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
 

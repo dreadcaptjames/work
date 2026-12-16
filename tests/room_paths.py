@@ -156,6 +156,13 @@ def test_multiple_panel_locations(page):
     assert check("signalGraph().N.tp_0.title==='Touch panel 1' && signalGraph().N.tp_1.title==='Touch panel 2'")
 
 
+def test_integrated_mic_speaker_sketch(page):
+    check = page.evaluate
+    check("S.audio.mics=[{type:'Ceiling array',qty:1}]; S.audio._spkSet=false; S.picks.mic0='Shure MXA902'; diagram()")
+    assert check("mxa902Speaker() && signalGraph().N.mic0.title.includes('mic + speaker')")
+    assert check("!items().some(x=>x.key==='spk') && !items().some(x=>x.key==='amp')")
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -169,4 +176,6 @@ if __name__ == "__main__":
         test_midspan_injectors(page)
     with app() as page:
         test_multiple_panel_locations(page)
+    with app() as page:
+        test_integrated_mic_speaker_sketch(page)
     print("Room routing and export checks passed")
