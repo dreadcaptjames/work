@@ -178,6 +178,7 @@ def test_sketch_zoom(page):
     assert check("S.view.zoom===2 && document.querySelector('.diagram-zoom').style.zoom==='2'")
     check("setSketchZoom(1)")
     assert check("document.querySelector('.diagram-zoom').style.zoom==='1'")
+    assert check("document.querySelector('.diagram').getAttribute('onpointerdown').includes('sketchPanStart')")
 
 
 if __name__ == "__main__":
