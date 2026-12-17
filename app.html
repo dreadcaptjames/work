@@ -2573,6 +2573,15 @@ function diagram(){
       if(improved) break; }
     if(!improved) break;
   }
+  // Separate coincident straight runs into visible lanes. A line should never
+  // be hidden directly beneath another line in the same source/destination
+  // corridor, even when their endpoints happen to align perfectly.
+  const bundles={};
+  R.filter(r=>r.mode==="h" && Math.abs(r.y1-r.y2)<1).forEach(r=>{
+    const key=`${Math.round(Math.min(r.x1,r.x2))}:${Math.round(Math.max(r.x1,r.x2))}:${Math.round(r.y1)}`;
+    (bundles[key]??=[]).push(r);
+  });
+  Object.values(bundles).forEach(rs=>{ if(rs.length<2) return; const mid=(rs.length-1)/2; rs.forEach((r,i)=>{ const dy=(i-mid)*12; r.y1+=dy; r.y2+=dy; }); });
   // draw
   const LBL=[];
   R.forEach(r=>{
