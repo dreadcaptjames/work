@@ -2520,7 +2520,7 @@ function diagram(){
       else if(r.mode==="v"){ want("c"+r.A.col+":"+Math.round(r.A.x),r.A.x+14,r.A.x+r.A.w-14,r.A.y,r.B.y,r); }
     });
     const laneUp=G=>{ const its=G.items.sort((a,b)=>a.y0-b.y0||(b.y1-b.y0)-(a.y1-a.y0)), end=[];
-      its.forEach(it=>{ let L=end.findIndex(e=>e<it.y0-6); if(L<0){ L=end.length; end.push(0); } end[L]=it.y1; it.L=L; }); return end.length; };
+      its.forEach(it=>{ const L=end.length; end.push(it.y1); it.L=L; }); return end.length; };
     const reserve={}; // brackets hug their column; regular legs use what's left of the gap
     Object.entries(gaps).filter(([k])=>k[0]==="b").forEach(([k,G])=>{ const n=laneUp(G), right=k.endsWith("R"), gk="g"+k.slice(1,-1);
       G.items.forEach(it=>it.r[it.f]=right?G.x0+8+it.L*8:G.x1-8-it.L*8);
