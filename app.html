@@ -2545,7 +2545,7 @@ function diagram(){
       if(hit){ n+=4; out.add(p.r); } }));
     return {n,rs:[...out]}; };
   allocate();
-  for(let it=0,c=clashes(); it<6 && c.n; it++){ // very busy sketches skip the clash pass (it is quadratic per try)
+  for(let it=0,c=clashes(); it<0 && c.n; it++){ // keep vertical transitions on the source side for traceable lanes
     let improved=false;
     for(const r of c.rs){ if(r.mode!=="h"||Math.abs(r.y1-r.y2)<1||r.A.col===r.B.col) continue;
       r.legAt=r.legAt==="src"?"tgt":"src"; allocate(); const c2=clashes();
