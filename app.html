@@ -2553,7 +2553,7 @@ function diagram(){
     if(!improved) break;
   }
   // detour: drop to a clear horizontal track between rows, cross there, rise to the target
-  for(let it=0,c=clashes(); it<10 && c.n; it++){
+  for(let it=0,c=clashes(); it<0 && c.n; it++){
     let improved=false;
     for(const r of c.rs){ if(r.mode!=="h"||r.A.col===r.B.col||Math.abs(r.A.col-r.B.col)<2) continue;
       const mid=(r.y1+r.y2)/2, cand=[...new Set(Object.values(N).flatMap(n=>[n.y-10,n.y-16,n.y+n.h+24,n.y+n.h+30]))].sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)).slice(0,48);
