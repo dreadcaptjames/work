@@ -2151,7 +2151,7 @@ function zoneLayout(N,E,o){
     let top=ys.length?Math.min(...ys.map(n=>n.y)):floor, bot=ys.length?Math.max(...ys.map(n=>n.y+nh(n))):floor+100;
     top=Math.max(top-6,floor); const h=Math.max(100,bot-top+6); N[k].y=top; N[k].h=h; floor=top+h+38; });
   // columns → x
-  const CWD=[200,125,165,120,165,140,200], G=[52,58,72,72,58,52];
+  const CWD=[220,150,190,145,190,165,220], G=[80,90,105,105,90,80];
   [1,2,4,5].forEach(c=>{ if(!Object.values(N).some(n=>n.col===c)){ CWD[c]=0; G[c<3?c-1:c]=0; } }); // collapse empty columns, keeping the gap beside the core
   const base=40+CWD.reduce((a,b)=>a+b)+G.reduce((a,b)=>a+b)+32;
   const ids=Object.keys(N); let maxY=Math.max(yL,yR,...ids.map(k=>N[k].y+nh(N[k])+30));
@@ -2175,7 +2175,7 @@ function signalGraph(){
   const IT=items(), has=k=>IT.find(i=>i.key===k);
   const model=k=>{ const i=has(k); if(!i) return ""; const p=pickOf(i); return p?p[0]+" "+p[1]:""; };
   const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), core=!avoip&&S.picks.core===NONE?"Direct connection":core0, direct=core.startsWith("Direct");
-  const bw=200, bh=42, gap=58, CW=120, N={}, E=[], secs=[];
+  const bw=220, bh=46, gap=78, CW=135, N={}, E=[], secs=[];
   const node=(id,col,y,title,sub,kind,h,w,xo)=>{ N[id]={id,col,y,title,sub,kind,w:w||(col===2?CW:bw),h:h||bh,xo}; return id; };
   const HB=hdbtPlan(core,IT);
   const edge=(a,b,k,l)=>{ if(a&&b) E.push({a,b,k,l}); };
