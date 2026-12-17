@@ -172,6 +172,14 @@ def test_early_mic_model_selection(page):
     assert check("mxa902Speaker()")
 
 
+def test_sketch_zoom(page):
+    check = page.evaluate
+    check("go(10); setSketchZoom(2)")
+    assert check("S.view.zoom===2 && document.querySelector('.diagram-zoom').style.zoom==='2'")
+    check("setSketchZoom(1)")
+    assert check("document.querySelector('.diagram-zoom').style.zoom==='1'")
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -189,4 +197,6 @@ if __name__ == "__main__":
         test_integrated_mic_speaker_sketch(page)
     with app() as page:
         test_early_mic_model_selection(page)
+    with app() as page:
+        test_sketch_zoom(page)
     print("Room routing and export checks passed")
