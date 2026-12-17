@@ -2496,7 +2496,7 @@ function diagram(){
     const n=list[0].n, tall=n.h>bh+1, other=p=>p.end==="a"?p.r.B:p.r.A, oy=p=>{ const o=other(p); return o.anchor?o.anchor.y:cy(o); };
     list.sort((p,q)=>oy(p)-oy(q));
     if(!tall){ list.forEach((p,i)=>p.y=list.length===1?cy(n):n.y+8+(n.h-16)*i/(list.length-1)); }
-    else { let prev=-1e9; list.forEach(p=>{ p.y=Math.max(clamp(oy(p),n.y+10,n.y+n.h-10),prev+9); prev=p.y; });
+    else { let prev=-1e9; list.forEach(p=>{ p.y=Math.max(clamp(oy(p),n.y+10,n.y+n.h-10),prev+16); prev=p.y; });
            const over=prev-(n.y+n.h-8); if(over>0) list.forEach(p=>p.y-=over); }
     list.forEach(p=>p.r[p.end==="a"?"y1":"y2"]=p.y);
   });
@@ -2523,10 +2523,10 @@ function diagram(){
       its.forEach(it=>{ let L=end.findIndex(e=>e<it.y0-6); if(L<0){ L=end.length; end.push(0); } end[L]=it.y1; it.L=L; }); return end.length; };
     const reserve={}; // brackets hug their column; regular legs use what's left of the gap
     Object.entries(gaps).filter(([k])=>k[0]==="b").forEach(([k,G])=>{ const n=laneUp(G), right=k.endsWith("R"), gk="g"+k.slice(1,-1);
-      G.items.forEach(it=>it.r[it.f]=right?G.x0+5+it.L*5:G.x1-5-it.L*5);
-      (reserve[gk]=reserve[gk]||{L:0,R:0})[right?"L":"R"]=n*5+6; });
+      G.items.forEach(it=>it.r[it.f]=right?G.x0+8+it.L*8:G.x1-8-it.L*8);
+      (reserve[gk]=reserve[gk]||{L:0,R:0})[right?"L":"R"]=n*8+10; });
     Object.entries(gaps).filter(([k])=>k[0]!=="b").forEach(([k,G])=>{ const n=laneUp(G), rv=reserve[k]||{L:0,R:0};
-      const x0=G.x0+rv.L, x1=G.x1-rv.R, mid=(x0+x1)/2, sp=Math.min(9,Math.max(3,(x1-x0-8)/Math.max(1,n)));
+      const x0=G.x0+rv.L, x1=G.x1-rv.R, mid=(x0+x1)/2, sp=Math.min(18,Math.max(6,(x1-x0-12)/Math.max(1,n)));
       G.items.forEach(it=>it.r[it.f]=mid+(it.L-(n-1)/2)*sp);
     }); };
   const segOf=r=>{ const H=(y,a,b)=>({o:"h",k:y,a:Math.min(a,b),b:Math.max(a,b),r}), V=(x,a,b)=>({o:"v",k:x,a:Math.min(a,b),b:Math.max(a,b),r});
