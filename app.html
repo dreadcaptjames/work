@@ -188,6 +188,7 @@ const STEPS = ["Project","Displays","Sources","Routing","Audio","Cameras","Contr
 const DISPLAY_TYPES = ["Flat panel","Projector + screen","LED video wall","Interactive display","Confidence monitor","Feed to another room"];
 const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other","Turntable / record player","VHS / VCR","Laserdisc player","DVD player","Feed from another room","Custom…"];
 const MEDIA_SOURCE_TYPES = new Set(["Turntable / record player","VHS / VCR","Laserdisc player","DVD player"]);
+const COMMON_SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Room PC","Wireless presentation","Media player","Document camera"];
 const DISP_LOCS = ["Front of room","Lectern","Table","Side wall","Rear wall","Confidence monitor","Projection screen","Overflow / lobby","To another room"];
 const LOCS = ["Table","Lectern","Wall plate","Credenza","Equipment rack","Ceiling","Remote room / IDF","Another room"];
 const ROOM_TYPES = ["Huddle room","Conference room","Boardroom","Training room","Classroom","Divisible room","Auditorium","Lobby / signage","Multi-room / campus","Other"];
@@ -1064,7 +1065,7 @@ Sources(){
    ${chk("Carries audio","sources."+i+".audio",s.audio)}</div></div>`).join("");
   return `<h2>Sources</h2><p class="q">List every source that needs to be seen — and where it plugs in.</p>
   ${list || '<div class="empty">No sources yet — tap a common one below to start.</div>'}
-  <label>Quick add</label><div class="chips noprint">${SOURCE_TYPES.filter(t=>t!=="Feed from another room").map(t=>`<button onclick="addSource('${t}')">＋ ${t.split(" (")[0]}</button>`).join("")}</div>
+  <label>Quick add</label><div class="chips noprint">${COMMON_SOURCE_TYPES.map(t=>`<button onclick="addSource('${t}')">＋ ${t.split(" (")[0]}</button>`).join("")}</div>
   <div class="addrow"><button onclick="addSource()">＋ Add custom source</button></div>`;
 },
 Routing(){
