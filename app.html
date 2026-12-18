@@ -2163,7 +2163,16 @@ function zoneLayout(N,E,o){
     top=Math.max(top-6,floor); const h=Math.max(100,bot-top+6); N[k].y=top; N[k].h=h; floor=top+h+38; });
   // columns → x
   const CWD=[220,150,190,145,190,165,220], G=[80,90,105,105,90,80];
-  [1,2,4,5].forEach(c=>{ if(!Object.values(N).some(n=>n.col===c)){ CWD[c]=0; G[c<3?c-1:c]=0; } }); // collapse empty columns, keeping the gap beside the core
+  [1,2,4,5].forEach(c=>{
+    if(!Object.values(N).some(n=>n.col===c)){
+      CWD[c]=0;
+      // Keep a real routing lane beside field devices even when the
+      // intermediate transport column is empty. Collapsing this gap puts
+      // network runs on top of (or through) touch-panel/source boxes.
+      const gi=c<3?c-1:c;
+      G[gi]=Math.max(G[gi], c===1?120:34);
+    }
+  }); // collapse empty columns, but preserve clear cable lanes
   const base=40+CWD.reduce((a,b)=>a+b)+G.reduce((a,b)=>a+b)+32;
   const ids=Object.keys(N); let maxY=Math.max(yL,yR,...ids.map(k=>N[k].y+nh(N[k])+30));
   const H=maxY+10, W=Math.max(base,Math.ceil(H*1.6)), extra=(W-base)/G.length;
