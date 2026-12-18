@@ -186,7 +186,8 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 <script>
 const STEPS = ["Project","Displays","Sources","Routing","Audio","Cameras","Control","Custom gear","Infrastructure","Review","Sketch"];
 const DISPLAY_TYPES = ["Flat panel","Projector + screen","LED video wall","Interactive display","Confidence monitor","Feed to another room"];
-const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other","Feed from another room","Custom…"];
+const SOURCE_TYPES = ["Laptop (HDMI/USB-C)","Wireless presentation","Room PC","Cable / IPTV","Media player","Document camera","Camera feed","Digital signage player","Blu-ray / other","Turntable / record player","VHS / VCR","Laserdisc player","DVD player","Feed from another room","Custom…"];
+const MEDIA_SOURCE_TYPES = new Set(["Turntable / record player","VHS / VCR","Laserdisc player","DVD player"]);
 const DISP_LOCS = ["Front of room","Lectern","Table","Side wall","Rear wall","Confidence monitor","Projection screen","Overflow / lobby","To another room"];
 const LOCS = ["Table","Lectern","Wall plate","Credenza","Equipment rack","Ceiling","Remote room / IDF","Another room"];
 const ROOM_TYPES = ["Huddle room","Conference room","Boardroom","Training room","Classroom","Divisible room","Auditorium","Lobby / signage","Multi-room / campus","Other"];
@@ -1058,7 +1059,7 @@ Displays(){
 },
 Sources(){
   const list = S.sources.map((s,i)=>`<div class="item"><button class="sm x" onclick="del('sources',${i})">✕</button>
-   <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type,true)}${s.type==="Custom…"?field("What is it?","sources."+i+".custom",s.custom||"")+field("Connection","sources."+i+".conn",s.conn||"","text",'placeholder="e.g. HDMI, SDI, VGA"'):""}
+   <div class="grid">${field("Name","sources."+i+".name",s.name)}${sel("Type","sources."+i+".type",SOURCE_TYPES,s.type,true)}${MEDIA_SOURCE_TYPES.has(s.type)?sel("Signal path","sources."+i+".mediaPath",s.type==="Turntable / record player"?["Phono → preamp → line audio","Built-in line output"]:s.type==="DVD player"?["HDMI","Component → HDMI converter","Composite → HDMI converter"]:["Composite → HDMI scaler","S-Video → HDMI scaler","Component → HDMI converter"],s.mediaPath||({"Turntable / record player":"Phono → preamp → line audio", "VHS / VCR":"Composite → HDMI scaler", "Laserdisc player":"Composite → HDMI scaler", "DVD player":"HDMI"}[s.type]),true):""}${s.type==="Custom…"?field("What is it?","sources."+i+".custom",s.custom||"")+field("Connection","sources."+i+".conn",s.conn||"","text",'placeholder="e.g. HDMI, SDI, VGA"'):""}
    ${sel("Location","sources."+i+".loc",LOCS,s.loc,true)}${sel("Transport","sources."+i+".tx",SRC_TX_OPTS,s.tx||"Auto",true)+(s.loc!=="Equipment rack"?field("Cable distance to rack (ft)","sources."+i+".dist",s.dist,"number",'data-rc="1"'):"")+(s.loc!=="Equipment rack"?(isUsb(s)?`<div class="note">${s.tx==="USB-C"?"USB-C video (DisplayPort Alt Mode) into a switcher with a USB-C input; passive cables ~6 ft, active ~15 ft.":"USB data (camera/mics for BYOM, touch, keyboard). USB 2.0 runs 16 ft, USB 3.x about 10 ft."} ${usbNeedsExt(s)?"<b>Over 15 ft: a USB extender over CAT is added.</b>":s.tx==="USB-C"&&+s.dist>15?"<b>Over 15 ft: sent over HDBaseT — use a transmitter with a USB-C input.</b>":""}</div>`:""):"")}
    ${chk("Carries audio","sources."+i+".audio",s.audio)}</div></div>`).join("");
   return `<h2>Sources</h2><p class="q">List every source that needs to be seen — and where it plugs in.</p>
@@ -1653,6 +1654,13 @@ function items0(){
   const smap={"Room PC":"pc","Media player":"player","Digital signage player":"player","Cable / IPTV":"iptv","Document camera":"doccam","Wireless presentation":"wireless"};
   const sc={}; S.sources.forEach(s=>{const k=smap[s.type]; if(k) sc[k]=(sc[k]||0)+1;});
   S.sources.forEach(s=>{ if(s.type==="Custom…") add("srcc_"+s.id,"Sources",s.custom||"Custom source","custom",1,s.conn||""); });
+  // Legacy media sources need conversion before entering a digital switcher.
+  const mediaCounts={}; S.sources.forEach(s=>{ if(!MEDIA_SOURCE_TYPES.has(s.type)) return; const path=s.mediaPath||"";
+    if(s.type==="Turntable / record player" && /^Phono/.test(path)) mediaCounts.phono=(mediaCounts.phono||0)+1;
+    if(/Composite|S-Video|Component/.test(path)) mediaCounts.scaler=(mediaCounts.scaler||0)+1;
+  });
+  if(mediaCounts.phono) add("phono","Audio","Phono preamp","custom",mediaCounts.phono,"Turntable RIAA preamp; line-level output to the audio system");
+  if(mediaCounts.scaler) add("media_scaler","Video","Analog video scaler / converter","custom",mediaCounts.scaler,"Convert composite, S-Video, or component to HDMI before the AV switcher; verify format and HDCP");
   Object.entries(sc).forEach(([k,q])=>add("src_"+k,"Source",{pc:"Room PC",player:"Media player",iptv:"IPTV / STB",doccam:"Document camera",wireless:"Wireless presentation"}[k],k,q));
   // Audio
   const a=S.audio, dsp=needsDSP();
