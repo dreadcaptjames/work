@@ -1589,6 +1589,15 @@ function needsDSP(){
   const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
   if(usbBridgeIsDsp()) return null;
   if(a.dsp==="auto" && kitMics() && !a.speech) return null;
+  // MXA902 includes IntelliMix DSP and its own loudspeaker. When the room
+  // uses only MXA902 units for mic + speaker coverage, no external DSP is
+  // required; mixed microphones or separately selected speakers still need
+  // the normal DSP evaluation below.
+  const onlyMxa902=a.mics.length>0 && !a._spkSet && a.mics.every((m,i)=>{
+    const k={"Ceiling array":"mic_ceiling"}[m.type];
+    return !!k && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:k})[1]);
+  });
+  if(onlyMxa902) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
   if(hasBar() && !a.mics.length) return null;
