@@ -205,6 +205,56 @@ def test_aec_warning_only_when_dsp_turned_off(page):
     assert check(warned)
 
 
+def test_mxa902_usb_interface(page):
+    check = page.evaluate
+    check("""() => {
+      S.sources=[{id:'pc',type:'Room PC',name:'Room PC',loc:'Table',conn:'HDMI'}];
+      S.audio.mics=[{type:'Ceiling array',qty:1}]; S.picks.mic0='Shure MXA902'; S.conf.farEnd=true;
+      window.edge=(a,b,l)=>{ return signalGraph().E.some(e=>e.a===a&&e.b===b&&e.l.includes(l)); };
+      window.audioBad=()=>review().filter(r=>r.sub==='Audio'&&/no path to a mixer|No DSP USB return|Missing USB audio/.test(r.text)).length;
+    }""")
+    model = "(micUsbItem()?pickOf(micUsbItem())[1]:null)"
+    assert check(model) == "ANIUSB-MATRIX"
+    assert check("needsDSP()") is None
+    assert check("edge('mic0','audusb','Dante')")
+    assert check("edge('audusb','s0','USB audio')")
+    assert check("edge('audusb','mic0','speaker return')")
+    assert check("edge('audusb','net','Dante')")
+    assert check("audioBad()") == 0
+    assert "ANIUSB-MATRIX" in check("diagram()")
+    check("go(STEPS.indexOf('Audio'))")
+    assert page.get_by_text("USB audio interface added automatically").is_visible()
+    # up to four mics share one interface; more are flagged
+    check("S.audio.mics.push({type:'Ceiling array',qty:3}); S.picks.mic1='Shure MXA902'")
+    assert check(model) == "ANIUSB-MATRIX" and check("audioBad()") == 0
+    over = "review().some(r=>/ANIUSB-MATRIX takes 4 MXA902/.test(r.text))"
+    assert not check(over)
+    check("S.audio.mics[1].qty=4")
+    assert check(model) == "ANIUSB-MATRIX" and check(over)
+    check("S.audio.mics.pop(); delete S.picks.mic1")
+    # removing it by hand brings the warning back
+    check("S.picks.audusb=NONE")
+    assert check(model) is None and check("audioBad()") > 0
+    check("delete S.picks.audusb")
+    # a laptop bridge without Dante still needs it; one with Dante does not
+    check("S.sources.push({id:'lt',type:'Laptop',name:'Laptop',loc:'Table',conn:'HDMI'}); S.conf.usbBridge=true; S.picks.usb='Logitech Swytch'")
+    assert check(model) == "ANIUSB-MATRIX" and check("audioBad()") == 0
+    check("S.picks.usb='Shure ANIUSB-MATRIX'")
+    assert check(model) is None and check("audioBad()") == 0
+    check("S.conf.usbBridge=false")
+    # not added where something else does the job, or there are no calls
+    for change, undo in [
+        ("S.picks.mic0='Shure MXA902W-S-USB'", "S.picks.mic0='Shure MXA902'"),
+        ("S.picks.mic0='Shure MXA920'", "S.picks.mic0='Shure MXA902'"),
+        ("S.audio.dsp='Open-architecture DSP'", "S.audio.dsp='auto'"),
+        ("S.conf.farEnd=false", "S.conf.farEnd=true"),
+    ]:
+        check(change)
+        assert check(model) is None, change
+        check(undo)
+        assert check(model) == "ANIUSB-MATRIX", undo
+
+
 def test_review_items_link_to_fields(page):
     room(page)
     check = page.evaluate
@@ -271,6 +321,8 @@ if __name__ == "__main__":
         test_mic_dropdown_matches_design(page)
     with app() as page:
         test_aec_warning_only_when_dsp_turned_off(page)
+    with app() as page:
+        test_mxa902_usb_interface(page)
     with app() as page:
         test_review_items_link_to_fields(page)
     with app() as page:

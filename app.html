@@ -857,6 +857,7 @@ function hubModel(){ const k=JSON.stringify([S.audio,S.picks,S.infra.eco,S.conf,
   if(k===_hubKey) return _hubVal; _hubKey=k; _hubVal=null; _hubVal=hubModel0(); return _hubVal; }
 function hubModel0(){ const t=needsDSP(), ck=t==="Open-architecture DSP"?"dsp_open":t==="Small fixed DSP"?"dsp_small":null;
   if(ck && S.picks.dsp!==CUSTOM) return pickOf({key:"dsp",catKey:ck})[1];
+  if(autoMicUsb() && S.picks.audusb!==CUSTOM && S.picks.audusb!==NONE) return pickOf({key:"audusb",catKey:"usb_bridge"})[1];
   if(S.conf.usbBridge && S.picks.usb!==CUSTOM){ const u=pickOf({key:"usb",catKey:"usb_bridge"})[1]; if(AUDIO_NET[u]) return u; } return null; }
 function linkProto(m,hub){ const a=protos(m), b=hub?protos(hub):null; if(!a) return null; const pref=audioNet();
   const has=(s,n)=>s.has(n)||(n==="Dante"&&s.has("Dante*"));
@@ -1125,6 +1126,7 @@ Audio(){
   ${sel("Echo cancellation (AEC)","audio.aec",["auto","Required","Not needed"],a.aec||"auto",true)}</div>
   <p class="q help"><b>Network audio:</b> Auto uses the protocol most of your gear speaks (now: <b>${esc(audioNet())}</b>). Gear that can't join it is flagged in Review.</p>
   ${a.dsp==="auto"&&usbBridgeIsDsp()?`<div class="note">No separate DSP: the mics' built-in IntelliMix processing (AEC, auto-mix) plus the ANIUSB-MATRIX handle audio for the laptop, and its analog output feeds the amp.</div>`:""}
+  ${micUsbItem()?`<div class="note"><b>USB audio interface added automatically:</b> ${esc(pickOf(micUsbItem()).slice(0,2).join(" "))} connects the MXA902 to the call computer (Dante to USB) and returns call audio to its loudspeaker. No separate DSP needed. Change or remove it in the equipment list on the Sketch step.</div>`:""}
   <div class="note">${aecSummary()}</div>
   <h3 style="font-size:1rem;margin:1rem 0 .2rem">Microphones</h3>${mics||'<div class="empty">No microphones. Add some if people in the room need to be heard (conferencing or reinforcement).</div>'}
   <div class="addrow"><button onclick="S.audio.mics.push({type:'Ceiling array',qty:1});save();render()">＋ Add microphones</button></div>
@@ -1316,7 +1318,7 @@ function checks(){
   const n=[];
   { const ns=items().find(i=>i.key==="netsw"), sp=ns&&customSpec(ns); if(sp && typeof LAST_PORTS!=="undefined"){ const need=LAST_PORTS.length, pe=LAST_PORTS.filter(x=>/PoE/i.test(x.label||x.type||"")).length;
     if(sp.poe!==""&&sp.poe!=null && pe>+sp.poe) n.push(`Network switch: ${pe} PoE devices but only ${sp.poe} PoE ports.`); } }
-  if(!needsDSP() && items().some(i=>i.key==="amp") && !(S.conf.usbBridge&&(S.audio.dsp==="USB bridge handles it"||usbBridgeIsDsp()))){ const pth=noDspAudioPath();
+  if(!needsDSP() && items().some(i=>i.key==="amp") && !(S.conf.usbBridge&&(S.audio.dsp==="USB bridge handles it"||usbBridgeIsDsp())) && !micUsbItem()){ const pth=noDspAudioPath();
     if(pth.from==="core" && pth.ok) n.push("No DSP: speaker audio comes from the switcher's analog audio output straight to the amp — volume is set at the switcher or amp, with no EQ or mic mixing.");
     else if(pth.from==="core") n.push("No DSP: the amp needs an audio feed — confirm the switcher has an analog audio output, or add an HDMI audio de-embedder (e.g. Extron HAE 100 4K PLUS) between switcher and amp.");
     else n.push("No DSP and no switcher: feed the amp from the display's audio output or an HDMI audio de-embedder, or use the display speakers."); }
@@ -1401,6 +1403,10 @@ function checks(){
     if(S.conf.usbBridge && !blindC("usb") && pickOf({key:"usb",catKey:"usb_bridge"})[1]==="ANIUSB-C"){ const nm=S.audio.mics.reduce((t,m)=>t+(+m.qty||1),0);
       if(nm>1) n.push(`[H|Audio] ANIUSB-C handles one MXA/MXW mic (2 Dante channels) — ${nm} mics need the ANIUSB-MATRIX or a P300.`);
       n.push("[L|Audio] ANIUSB-C has no echo cancelling — the PC or codec's AEC is used (fine for Teams/Zoom on the room PC)."); }
+    { const u=micUsbItem(); if(u){ const nm=micUnits(), m=blindC("audusb")?"":pickOf(u)[1], cap=MIC_USB[m];
+      if(cap && nm>cap) n.push(`[H|Audio] ${esc(m)} takes ${cap} MXA902 mic${cap>1?"s":""} but ${nm} are specified — ${cap===1&&nm<=4?"use the ANIUSB-MATRIX":"use a DSP with USB, such as a P300 or IntelliMix Room"}.`);
+      if(m==="ANIUSB-C") n.push("[L|Audio] ANIUSB-C is meant for rooms that use the PC or codec's echo cancelling — turn off the mic's own AEC so it isn't done twice.");
+      if(a.program && noDspAudioPath().from==="core" && noDspAudioPath().ok===false) n.push("[M|Audio] The switcher has no analog audio output listed — sources other than the call computer need an HDMI audio de-embedder to play through the MXA902."); } }
     { const k=kitMics(); if(k){ const nk=a.mics.reduce((t,m)=>t+(+m.qty||1),0);
       n.push(`[L|Audio] Shure kit${nk>1?"s":""} (${[...new Set(k)].join(", ")}): the mic's IntelliMix does echo cancelling and automixing, and the ANIUSB-MATRIX gives USB to the room PC/laptop — no separate DSP.`);
       if(nk>1) n.push(`[M|Audio] ${nk} kits means ${nk} separate USB audio devices — the PC can only use one. For more than one mic, use one ANIUSB-MATRIX (or a P300) with plain MXA mics instead of multiple kits.`);
@@ -1609,6 +1615,12 @@ function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.m
 function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling array":"mic_ceiling"};
   return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
 function mxa902MicIndex(){ const mm={"Ceiling array":"mic_ceiling"}; return S.audio.mics.findIndex((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
+// MXA902 rooms that join calls and have no DSP: a Dante-to-USB interface carries the mic to the call computer.
+// Skipped when a mic kit or the BYOM bridge already includes an ANIUSB.
+const MIC_USB={"ANIUSB-MATRIX":4,"ANIUSB-C":1}; // mics each can take
+function micUnits(){ return S.audio.mics.reduce((t,m)=>t+(+m.qty||1),0); }
+function autoMicUsb(){ return S.conf.farEnd && ["auto","Not needed"].includes(S.audio.dsp) && !usbBridgeIsDsp() && onlyMxa902() && !kitMics(); }
+function micUsbItem(){ return items().find(i=>i.key==="audusb"); }
 function cameraCategory(c){
   return {"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
 }
@@ -1719,6 +1731,7 @@ function items0(){
   const aecNote=aecOn()?`AEC: ${aecChannels()} ch needed`:"No AEC";
   if(dsp==="Open-architecture DSP") add("dsp","Audio","DSP"+(aecOn()?" with AEC":""),"dsp_open",1,aecNote);
   else if(dsp==="Small fixed DSP") add("dsp","Audio","DSP"+(aecOn()?" with AEC":""),"dsp_small",1,aecNote);
+  if(autoMicUsb()) add("audusb","Audio","USB audio interface","usb_bridge",1,"added automatically: MXA902 (Dante) ↔ call computer (USB)");
   const mmap={"Ceiling array":"mic_ceiling","Table boundary":"mic_table","Gooseneck":"mic_goose","Wireless handheld":"mic_wireless","Wireless lav":"mic_wireless","Wireless headset":"mic_wireless"};
   a.mics.forEach((m,i)=>m.type==="Custom audio device"?add("mic"+i,"Audio",(m.name||"Custom audio device")+(m.conn?" ("+m.conn+")":""),"custom",+m.qty||1,m.ret?"two-way: send + receive audio":""):add("mic"+i,"Audio","Mic — "+m.type,mmap[m.type],+m.qty||1,/^Wireless/.test(m.type)?`${+m.qty||1} channel${(+m.qty||1)>1?"s":""} — receivers: ${Math.ceil((+m.qty||1)/4)} quad or ${+m.qty||1} single, frequency coordination on site`:""));
   const spkMap={"Ceiling":"spk_ceiling","Pendant":"spk_wall","Wall-mount":"spk_wall","Line array / PA":"spk_line"};
@@ -1771,7 +1784,7 @@ function items0(){
   if(S.control.screen) add("screen","Control","Motorized screen / lift interface","custom",1,"Two relay contacts · confirm whether supplied with the screen");
   if(S.control.scheduler) add("sched","Control","Scheduling panel","scheduler",1);
   if(S.control.occupancy) add("occ","Control","Occupancy sensor","occupancy",1);
-  if(!avoip && L.some(i=>["core","dsp","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
+  if(!avoip && L.some(i=>["core","dsp","audusb","proc","tp","kp","sched","src_wireless","src_pc","src_player","src_iptv"].includes(i.key) || i.key.startsWith("cam_")) || (S.extras||[]).some(x=>x.kind==="net"))
     add("netsw","Network","Network switch (control / Dante / IP cameras)","avoip_switch",1,"PoE+, AV VLAN; IGMP if Dante/AES67");
   if(+S.infra.midspanQty>0) add("midspan","Network","Midspan PoE injector(s)","custom",+S.infra.midspanQty,`${S.infra.midspanType||"PoE+"} · one per powered endpoint; data in / data + power out · verify wattage and voltage`);
   add("rack","Infrastructure",S.infra.rackLoc+" rack","rack",1,S.infra.network);
@@ -1868,6 +1881,7 @@ function fits(it,p){
   // Ceiling-mic coverage is a design judgment, not a hard model-capacity gate.
   if(it.catKey==="mic_ceiling") return true;
   if(/^mount_/.test(it.catKey||"") && SPEC[m] && SPEC[m].dmin){ const d=S.displays.find(x=>"mount_"+x.id===it.key); const sz=+(d&&d.size)||65; if(sz<SPEC[m].dmin) return false; }
+  if(it.key==="audusb"){ const cap=MIC_USB[m]; return !cap?false:micUnits()<=cap?true:m==="ANIUSB-MATRIX"?null:false; }
   if(it.key==="core" && it.catKey==="av_bridge" && (m==="EasyIP Mixer"||m==="I/O-USB Bridge")) return false; // no HDMI inputs for room sources
   if(S.audio.net && !["auto","Analog only"].includes(S.audio.net) && AUDIO_NET[m] && !netOk(m,S.audio.net)) return false;
   if((S.audio.net||"auto")==="auto" && AUDIO_NET[m] && !["dsp","usb"].includes(it.key) && !_hubBusy){ _hubBusy=true; let h=null; try{ h=hubModel(); } finally{ _hubBusy=false; }
@@ -1991,6 +2005,7 @@ function routeTargets(self){
   S.displays.forEach((x,i)=>out.push([`d${i}`,`Display · ${x.name}`]));
   if(items().some(x=>x.key==='core')) out.push(['core','Video switcher']);
   if(items().some(x=>x.key==='dsp')) out.push(['dspx','DSP']);
+  if(micUsbItem()) out.push(['audusb','USB audio interface']);
   if(items().some(x=>x.key==='proc')) out.push(['proc','Control processor']);
   S.extras.filter(x=>x!==self).forEach(x=>out.push([`x_${x.id}`,`Custom · ${x.role||'item'}`]));
   return out;
@@ -2185,7 +2200,7 @@ function zoneLayout(N,E,o){
     else if(id==="sched") L0(id,0,"door","Door · corridor");
     // ---- rack ----
     else if(/^(srx|urx|wrx)\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
-    else if(["core","da","dspx","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
+    else if(["core","da","dspx","audusb","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^x_/.test(id)){ const x=(S.extras||[]).find(e=>"x_"+e.id===id)||{};
       if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
     else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
@@ -2229,7 +2244,7 @@ function zoneLayout(N,E,o){
   settle(Z.rack?Z.rack.ids.filter(id=>N[id].col===2):[],2);
   settle(Z.rack?Z.rack.ids.filter(id=>N[id].col===4):[],4);
   // core blocks: tall, spanning what they connect to
-  const blocks=["core","da","dspx","proc","net"].filter(k=>N[k]); Object.keys(N).forEach(k=>{ if(N[k].col===3 && !blocks.includes(k)) blocks.push(k); }); let floor=TOP+28; // every center box gets its own slot
+  const blocks=["core","da","dspx","audusb","proc","net"].filter(k=>N[k]); Object.keys(N).forEach(k=>{ if(N[k].col===3 && !blocks.includes(k)) blocks.push(k); }); let floor=TOP+28; // every center box gets its own slot
   blocks.forEach(k=>{ const ys=E.filter(e=>(e.a===k||e.b===k)&&e.k!=="net"&&e.k!=="control").map(e=>N[e.a===k?e.b:e.a]).filter(n=>n&&n.y!==undefined&&n.col!==3);
     let top=ys.length?Math.min(...ys.map(n=>n.y)):floor, bot=ys.length?Math.max(...ys.map(n=>n.y+nh(n))):floor+100;
     top=Math.max(top-6,floor); const h=Math.max(100,bot-top+6); N[k].y=top; N[k].h=h; floor=top+h+38; });
@@ -2355,6 +2370,7 @@ function signalGraph(){
   if(has("usb")) A[1].push({id:"usb",title:"USB bridge",sub:model("usb"),kind:"conf"});
   if(has("avb")) A[1].push({id:"avb",title:"AV bridge",sub:model("avb"),kind:"conf"});
   if(has("dsp")) A[2].push({id:"dspx",title:aecOn()?`DSP · AEC ${aecChannels()} ch`:"DSP",sub:model("dsp"),kind:"aud"});
+  if(has("audusb")) A[2].push({id:"audusb",title:"USB audio interface",sub:model("audusb"),kind:"aud"});
   if(has("amp")) A[3].push({id:"amp",title:`Amplifier ×${has("amp").qty}`,sub:model("amp"),kind:"aud"});
   if(has("spk")){ const q=has("spk").qty, n=Number.isFinite(+q)&&+q>0?+q:0, per=7, rowsS=Math.max(1,Math.ceil(n/per));
     A[4].push({id:"spk",title:`Speakers ×${n||"TBD"}`,sub:model("spk"),kind:"spk",h:34+rowsS*26,count:n,per}); }
@@ -2363,7 +2379,7 @@ function signalGraph(){
   if(has("hostswitch")) A[2].push({id:"hosts",title:"USB selector",sub:"One active host",kind:"conf"});
   band("AUDIO & CAMERAS",A);
   const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
-  const dspId=N.dspx?"dspx":usbHub?"usb":null;
+  const dspId=N.dspx?"dspx":N.audusb?"audusb":usbHub?"usb":null;
   const port=k=>{ const it=has(k); if(!it) return null; if(blindC(k)) return null; return NETPORT[pickOf(it)[1]]||null; };
   const AN=audioNet(), netLbl=k=>{ const it=has(k); const mm=it&&!blindC(k)?pickOf(it)[1]:""; const ps=protos(mm); if(!ps) return null;
     const f=S.audio.net&&S.audio.net!=="auto"; const lp=f?(netOk(mm,AN)?AN:null):linkProto(mm,hubModel());
@@ -2395,7 +2411,7 @@ function signalGraph(){
     } else if(dest==="Room video" || dest==="AV bridge"){
       edge(from,dest==="Room video"?coreId:N.avb?"avb":isBridgeCore()?coreId:null,"video",captureInput(c));
     }
-    if(c.type.startsWith("Video bar") && dspId) edge(id,dspId,"audio","USB/Dante");
+    if(c.type.startsWith("Video bar") && dspId && !N.audusb) edge(id,dspId,"audio","USB/Dante");
   });
   if(isBridgeCore() && coreId){ const pc=S.sources.findIndex(x=>x.type==="Room PC"); if(pc>=0) edge(coreId,"s"+pc,"usb","USB capture"); }
   if(N.avb){ if(coreId) edge("avb",coreId,"video","program out"); if(dspId) edge(dspId,"avb","audio","room mix");
@@ -2472,7 +2488,7 @@ function signalGraph(){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
     (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,x.kind==="net"?(/Fiber/.test(x.note)?"SFP uplink":"uplink"):xFn(x,"poe")?"PoE":"LAN"); });
-    link("dspx",port("dsp")||"LAN"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
+    link("dspx",port("dsp")||"LAN"); link("audusb",port("audusb")||"PoE · Dante"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
