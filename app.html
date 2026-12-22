@@ -1539,8 +1539,15 @@ function pathChecks(){
     if(S.cameras.some(c=>["Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c)) && cameraTarget(c)!==t)) issue("Audio","Camera and call audio hosts differ. Confirm which computer runs each call.","H");
     if(dspId && host(t)!==dspId && !E.some(e=>e.l==="USB audio" && (e.a===host(t)||e.b===host(t)))) issue("Audio","Missing USB audio connection to "+esc(t)+".");
   }
-  if(S.audio.program && N.spk && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a)) && N[e.b]))
-    issue("Audio","No presentation audio feed is shown to the room sound system. Confirm de-embedding or a separate audio return.","H");
+  const noFeed=S.audio.program && N.spk && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a)) && N[e.b]);
+  if(noFeed) issue("Audio","No presentation audio feed is shown to the room sound system. Confirm de-embedding or a separate audio return.","H");
+  if(S.audio.program && S.sources.length){
+    const end=N.spk?"spk":mxa902Speaker()?"mic"+mxa902MicIndex():null, none=S.audio.speakers==="None" && !end;
+    const heard=id=>reaches(id,end,e=>video(e)||e.k==="audio"||e.k==="usb"&&e.b===coreId) || E.some(e=>e.k==="usb" && e.l==="USB audio" && e.a===dspId && e.b===id && reaches(dspId,end,x=>x.k==="audio"));
+    const lost=noFeed?[]:audioSources().filter(x=>none || end && !heard("s"+S.sources.indexOf(x)));
+    if(!S.sources.some(x=>x.audio)) issue("Audio","Program audio is on, but no source has Carries audio ticked. Tick it on each source people should hear, or turn program audio off.","M");
+    else if(lost.length) issue("Audio",`Source audio has no path to the room speakers: ${lost.map(x=>esc(x.name)).join(", ")}. `+(none?"Speaker type is set to None. Choose speakers, or turn program audio off.":"Route it through a switcher with an audio output, or add an HDMI audio de-embedder."),none?"M":"H");
+  }
   if(needsSelector() && !N.hosts) issue("Cameras","Two hosts require a USB selector. Restore it or assign peripherals to a single host.");
   if(S.conf.usbBridge && !laptop) issue("Cameras","USB bridge has no guest laptop. Add a laptop or disable BYOM.");
   if(avoip && ((!has("enc") && S.sources.some(switchedSource)) || (!has("dec") && roomDisplays().length))) issue("Video","A required AV over IP encoder or decoder is missing.");
@@ -1595,6 +1602,8 @@ function reviewTarget(r){
   if(/^(Speaker wiring|Low-impedance)/.test(t)) return to("Audio","audio.spkWiring");
   if(/^AEC is on|no microphones/.test(t)) return to("Audio");
   if(/no cameras/.test(t)) return to("Cameras");
+  if(/^Program audio is on/.test(t)) return to("Sources","sources.0.audio");
+  if(/^Source audio has no path/.test(t)) return /set to None/.test(t)?to("Audio","audio.speakers"):to("Routing");
   if(/^AV bridge has no camera/.test(t)) return to("Cameras","conf.avBridge");
   if(/^Distribution amplifier has only/.test(t)) return to("Routing","routing.da");
   if(/^(AEC|No DSP)|audio zones|DSP USB return|no path to a mixer/.test(t)) return to("Audio","audio.dsp");
@@ -1631,6 +1640,9 @@ function kitMics(){ const a=S.audio, mm={"Ceiling array":"mic_ceiling"}; if(!a.m
   const ks=a.mics.map((m,i)=>mm[m.type]&&!blindC("mic"+i)?pickOf({key:"mic"+i,catKey:mm[m.type]})[1]:null);
   return ks.every(k=>k&&MIC_KITS.has(k))?ks:null; }
 // MXA902 has its own loudspeaker (PoE+ powered): it is the room speaker unless the user picked another speaker type
+// Sources the room should hear: "Carries audio" is ticked and the source is routed through the room system
+function audioSources(){ return S.sources.filter(s=>s.audio && switchedSource(s)); }
+function audioFrom(){ const a=audioSources(); return !a.length?"":" · "+(a.length>3?`${a.length} sources`:a.map(s=>s.name||s.type).join(", ")); }
 function mxa902Speaker(){ if(S.audio._spkSet) return false; const mm={"Ceiling array":"mic_ceiling"};
   return S.audio.mics.some((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
 function mxa902MicIndex(){ const mm={"Ceiling array":"mic_ceiling"}; return S.audio.mics.findIndex((m,i)=>mm[m.type] && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:mm[m.type]})[1])); }
@@ -2282,7 +2294,7 @@ function zoneLayout(N,E,o){
   const blocks=["core","da","dspx","audusb","proc","net"].filter(k=>N[k]); Object.keys(N).forEach(k=>{ if(N[k].col===3 && !blocks.includes(k)) blocks.push(k); }); let floor=TOP+28; // every center box gets its own slot
   blocks.forEach(k=>{ const ys=E.filter(e=>(e.a===k||e.b===k)&&e.k!=="net"&&e.k!=="control").map(e=>N[e.a===k?e.b:e.a]).filter(n=>n&&n.y!==undefined&&n.col!==3);
     let top=ys.length?Math.min(...ys.map(n=>n.y)):floor, bot=ys.length?Math.max(...ys.map(n=>n.y+nh(n))):floor+100;
-    top=Math.max(top-6,floor); const h=Math.max(100,bot-top+6,28+PITCH*Math.max(...['L','R'].map(q=>lines.filter(e=>(e.a===k||e.b===k)&&sideOf(e,k)===q).length))); N[k].y=top; N[k].h=h; floor=top+h+38; });
+    top=Math.max(top-6,floor); const h=Math.max(100,bot-top+6,28+PITCH*Math.max(...['L','R'].map(q=>lines.filter(e=>(e.a===k||e.b===k)&&sideOf(e,k)===q).length))); N[k].y=top; N[k].h=h; floor=top+h+38+(E.some(e=>e.a===k&&e.b==="dspx"&&/^analog program audio · /.test(e.l))?16:0); }); // room for the source names on a second line
   // columns → x
   const CWD=[220,150,190,145,190,165,220], G=[80,90,105,105,90,80];
   [1,2,4,5].forEach(c=>{
@@ -2386,7 +2398,7 @@ function cableList(){
       return add(LINE,a,b,mic(a)?units(a):mic(b)?units(b):b==="amp"?(spkWiring()==="lowz"?lowzChannels():zones):x?units("x_"+x.id):1); }
     // video
     const t=l==="CAT"||l==="CAT + RS-232"||l==="HDBaseT"?(/^utx/.test(a)?"CAT6 (USB extender)":STP):/^SDI/.test(l)?"SDI coax (RG6)":/^USB-C/.test(l)?"USB-C":!l||/^(HDMI|program out|content|laptop|Video|\?)/.test(l)?"HDMI":l;
-    add(t,a,b,x?units("x_"+x.id):1,l==="CAT + RS-232"?"carries RS-232 too":/program out|content/.test(l)?l:"");
+    add(t,a,b,x?units("x_"+x.id):1,l==="CAT + RS-232"?"carries RS-232 too":/program out|content/.test(l)?l:/ \+ audio$/.test(l)?"carries audio too":"");
   });
   needNet.forEach(id=>{ if(!onNet.has(id) && N[id] && !(extra(id)||{}).link) add(CAT,id,"net",units(id)); });
   if(N.net && netswQty()>1) rows.push({type:"10G switch uplink (DAC or fiber)",from:name("net"),to:"next switch in the stack",port:"",qty:netswQty()-1,len:null,patch:true,note:"",opt:false});
@@ -2560,9 +2572,9 @@ function signalGraph(){
   // interactive displays send touch back over USB
   S.displays.forEach((d,j)=>{ if(d.type==="Interactive display"){ const h=pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; edge("d"+j,h,"usb","USB touch"); } });
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
-  if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","analog program audio");
+  if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","analog program audio"+audioFrom());
   if(!dspId && N.amp){ const pth=noDspAudioPath();
-    if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)":"audio · needs de-embedder ⚠");
+    if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)"+audioFrom():"audio · needs de-embedder ⚠");
     else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
   if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante speaker return":"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
@@ -2634,6 +2646,8 @@ function signalGraph(){
   }
   // HDBaseT runs are drawn as boxes (Tx/Rx), so the cable between them just reads CAT
   E.forEach(e=>{ if(e.l==="HDBaseT") e.l="CAT"; });
+  // sound travels inside the source's HDMI or USB-C cable, so say so on that line
+  S.sources.forEach((x,i)=>{ if(x.audio && !/^Turntable/.test(x.type)) E.forEach(e=>{ if(e.a==="s"+i && e.k==="video" && /^(HDMI|USB-C)$/.test(e.l)) e.l+=" + audio"; }); });
   // Lines that leave this room: say where they go and what they land on
   if(typeof P!=="undefined" && P.links.length){
     const other=(lid,out)=>{ const l=P.links.find(k=>k.id===lid); if(!l) return null; const i=P.rooms.findIndex(r=>r.id===(out?l.to:l.from)); return {l,name:i<0?"other room":roomName(i)}; };
@@ -2874,20 +2888,22 @@ function diagram(){
   const PLACED=[], grow=r=>({x:r.x-2,y:r.y-2,w:r.w+4,h:r.h+4}); // breathing room between a label and any line
   const hit=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
   LBL.forEach(L0=>{ const full=place(L0); if(full.bs<30 || !L0.t.includes(" · ")){ commit(L0,full); return; }
-    const short={...L0,t:L0.t.split(" · ")[0]}, alt=place(short); commit(alt.bs<full.bs?short:L0, alt.bs<full.bs?alt:full); });
-  function commit(L,{best}){ if(!best) return; OB.push(best.r); PLACED.push({t:L.t,c:L.c,x:best.x,y:best.y,anchor:best.anchor,w:best.r.w,ry:best.r.y,rx:best.r.x,...(best.on?{on:1,h:best.r.h,rot:!!best.rot}:{})});
+    const short={...L0,t:L0.t.split(" · ")[0]}, alt=place(short);
+    if(/^analog\b/.test(L0.t)){ const two={...L0,lines:[short.t,L0.t.slice(short.t.length+3)]}, p2=place(two); if(p2.bs<=alt.bs+80){ commit(two,p2); return; } } // source names go on a second line
+    commit(alt.bs<full.bs?short:L0, alt.bs<full.bs?alt:full); });
+  function commit(L,{best}){ if(!best) return; OB.push(best.r); PLACED.push({t:L.t,lines:L.lines,c:L.c,x:best.x,y:best.y,anchor:best.anchor,w:best.r.w,ry:best.r.y,rx:best.r.x,...(best.on?{on:1,h:best.r.h,rot:!!best.rot}:{})});
     if(best.on) g+=`<rect x="${best.r.x}" y="${best.r.y}" width="${best.r.w}" height="${best.r.h}" fill="${D.field}"/>`;
-    g+=`<text x="${best.x}" y="${best.y}" text-anchor="${best.anchor}" ${best.rot?`transform="rotate(-90 ${best.x} ${best.y})" dy="3.3"`:""} fill="${L.c}" font-size="9.5" paint-order="stroke" stroke="${D.field}" stroke-width="3">${esc(L.t)}</text>`; }
+    g+=`<text x="${best.x}" y="${best.y}" text-anchor="${best.anchor}" ${best.rot?`transform="rotate(-90 ${best.x} ${best.y})" dy="3.3"`:""} fill="${L.c}" font-size="9.5" paint-order="stroke" stroke="${D.field}" stroke-width="3">${L.lines?L.lines.map((t,i)=>`<tspan x="${best.x}"${i?' dy="11"':""}>${esc(t)}</tspan>`).join(""):esc(L.t)}</text>`; }
   function place(L){
-    const w=L.t.length*5.3+6, h=11, cand=[];
+    const nl=L.lines?L.lines.length:1, ex=(nl-1)*11, w=Math.max(...(L.lines||[L.t]).map(t=>t.length))*5.3+6, h=11*nl, cand=[];
     [...L.segs].sort((p,q)=>(q.b-q.a)-(p.b-p.a)).forEach(sg=>{
       const ts=[.5,.3,.7,.15,.85,.05,.95,.4,.6,.22,.78];
-      if(sg.b-sg.a>w+24) for(const t of ts){ const m=clamp(sg.a+(sg.b-sg.a)*t,sg.a+w/2+8,sg.b-w/2-8), on=sg.r, far=20; // on its own line: unmistakable in a tight bundle
+      if(nl===1 && sg.b-sg.a>w+24) for(const t of ts){ const m=clamp(sg.a+(sg.b-sg.a)*t,sg.a+w/2+8,sg.b-w/2-8), on=sg.r, far=20; // on its own line: unmistakable in a tight bundle
         cand.push(sg.o==="h"?{far,on,x:m,y:sg.k+3.3,anchor:"middle",r:{x:m-w/2,y:sg.k-5.5,w,h}}:{far,on,rot:1,x:sg.k,y:m,anchor:"middle",r:{x:sg.k-5.5,y:m-w/2,w:h,h:w}}); }
       for(const dist of [0,1,2,3,4,5]) for(const t of ts){ const far=dist*60; // a label away from its line is easy to misread; first hug the line, then step further out
-        if(sg.o==="h"){ const x=sg.a+(sg.b-sg.a)*t; if(sg.b-sg.a<w+6 && t!==.5) continue; const up=[-6,-17,-28,-40,-52,-64][dist], dn=[13,24,36,48,60,72][dist];
+        if(sg.o==="h"){ const x=sg.a+(sg.b-sg.a)*t; if(sg.b-sg.a<w+6 && t!==.5) continue; const up=[-6,-17,-28,-40,-52,-64][dist]-ex, dn=[13,24,36,48,60,72][dist];
           cand.push({far,x,y:sg.k+up,anchor:"middle",r:{x:x-w/2,y:sg.k+up-10,w,h}}, {far,x,y:sg.k+dn,anchor:"middle",r:{x:x-w/2,y:sg.k+dn-9,w,h}}); }
-        else { const y=sg.a+(sg.b-sg.a)*t; if(sg.b-sg.a<16) continue; const o=[5,14,26,40,56,72][dist];
+        else { const y=sg.a+(sg.b-sg.a)*t-ex/2; if(sg.b-sg.a<16+ex) continue; const o=[5,14,26,40,56,72][dist];
           cand.push({far,x:sg.k+o,y:y+3,anchor:"start",r:{x:sg.k+o-2,y:y-6,w,h}}, {far,x:sg.k-o,y:y+3,anchor:"end",r:{x:sg.k-o+2-w,y:y-6,w,h}}); }
       }
     });
@@ -3017,7 +3033,7 @@ function addLink(spec){
     syncLinks(); save(); render(); return; }
   if(l.what!=="Audio" && l.what!=="Network"){
     const d={id:uid(),name:"",type:"Feed to another room",size:"",res:"4K",loc:"To another room",dist:"",tx:hb,link:l.id}; A.displays.push(d); A.sources.forEach(x=>A.routes[x.id+"|"+d.id]=!sOne||x.id===sOne.id);
-    const src={id:uid(),name:"",type:"Feed from another room",loc:"Another room",tx:hb,dist:"",link:l.id}; B.sources.push(src); B.displays.forEach(x=>B.routes[src.id+"|"+x.id]=!dOne||x.id===dOne.id); }
+    const src={id:uid(),name:"",type:"Feed from another room",loc:"Another room",tx:hb,dist:"",audio:true,link:l.id}; B.sources.push(src); B.displays.forEach(x=>B.routes[src.id+"|"+x.id]=!dOne||x.id===dOne.id); }
   if(l.what==="Audio" || (l.what!=="Video" && /Dante|Analog/.test(l.via))){ // HDMI/HDBaseT/AVoIP video already carries the audio
     const net=/Dante|AV over IP/.test(l.via);
     A.extras=A.extras||[]; B.extras=B.extras||[];
@@ -3115,7 +3131,7 @@ function exportDrawio(){
   });
   // network tags and line labels at the exact spots chosen in the sketch
   (L.tags||[]).forEach(t=>cells.push(`<mxCell id="${nid("tag")}" value="${x(t.t)}" style="rounded=1;arcSize=50;html=1;whiteSpace=nowrap;fillColor=#ffffff;strokeColor=${D.acc2};fontColor=${D.acc2};fontSize=9;${FONT}spacing=0;" vertex="1" parent="1"><mxGeometry x="${r1(t.x)}" y="${r1(t.y)}" width="${r1(t.w)}" height="${t.h}" as="geometry"/></mxCell>`));
-  (L.labels||[]).forEach(l=>l.rot?text(x(l.t),l.rx+l.w/2-l.h/2,l.ry+l.h/2-6.5,l.h,13,`rotation=-90;fontSize=9.5;fontColor=${l.c};align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;spacing=0;`):text(x(l.t),l.rx-2,l.ry-1,l.w+4,13,`fontSize=9.5;fontColor=${l.c};align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;spacing=0;`));
+  (L.labels||[]).forEach(l=>l.rot?text(x(l.t),l.rx+l.w/2-l.h/2,l.ry+l.h/2-6.5,l.h,13,`rotation=-90;fontSize=9.5;fontColor=${l.c};align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;spacing=0;`):text(l.lines?l.lines.map(x).join("<br>"):x(l.t),l.rx-2,l.ry-1,l.w+4,l.lines?24:13,`fontSize=9.5;fontColor=${l.c};align=center;verticalAlign=middle;labelBackgroundColor=#ffffff;spacing=0;`));
   // z-order = document order: put device connectors right after the zones so boxes draw over lines that pass behind them
   { const isConn=c=>/ edge="1" /.test(c) && / source="n_(?!spk)/.test(c), isDev=c=>/ id="n_/.test(c) && / vertex="1"/.test(c);
     const conns=cells.filter(isConn), rest=cells.filter(c=>!isConn(c)), at=rest.findIndex(isDev);

@@ -318,7 +318,7 @@ def test_sketch_network_audio_is_marked(page):
     by = {o["l"]: o for o in r["out"]}
     for label in ("Dante mic", "Dante speaker return"):
         assert by[label]["style"] == "netaudio" and by[label]["dash"] and label in r["labels"], (label, r)
-    for label in ("analog mic", "analog program audio"):
+    for label in ("analog mic", "analog program audio · Room PC 1"):
         assert by[label]["style"] == "audio" and not by[label]["dash"] and label in r["labels"], (label, r)
     assert r["legend"]
     # draw.io gets the same dash and legend entry
@@ -477,6 +477,40 @@ def test_equipment_matches_the_room(page):
     assert check("LAST_PORTS.find(p=>p.dev==='cam0').type") == "LAN · IP/NDI"
 
 
+def test_carries_audio(page):
+    """"Carries audio" on a source shows on its cable and on the feed to the DSP, and is checked against the speakers."""
+    check = page.evaluate
+    check("""() => {
+      addSource(); addSource("Wireless presentation"); addDisplay(1); S.sources[0].name="Laptop"; S.sources[1].name="Wireless";
+      S.sources.forEach(s=>s.dist=20); Object.assign(S.displays[0],{type:"Projector + screen",size:102,dist:60});
+      S.audio.mics=[{type:"Ceiling array",qty:2}]; S.picks.mic0="Shure MXA925"; S.picks.dsp="Shure P300-IMX"; S.picks.core="Crestron HD-PS401";
+      S.conf.farEnd=true; S.control.type="Touch panel"; S.infra.rackLoc="Credenza"; routeAll(true); go(10); }""")
+    label = lambda a, b: check("([a,b])=>LAST_LAYOUT.E.filter(e=>e.a===a&&e.b===b&&e.k!=='net').map(e=>e.l).join()", [a, b])
+    shown = lambda: check("LAST_LAYOUT.labels.map(l=>l.t)")
+    warned = lambda t: check("t=>review().filter(r=>r.text.startsWith(t)).map(r=>{ const g=reviewTarget(r); return [STEPS[g.step],g.k,r.text]; })", t)
+    cables = lambda: check("cableTotals(cableList()).map(t=>[t.type,t.qty])")
+    assert label("s0", "core") == label("s1", "core") == "HDMI + audio"
+    assert label("core", "dspx") == "analog program audio · Laptop, Wireless"
+    assert "analog program audio · Laptop, Wireless" in shown() and shown().count("HDMI + audio") == 2, shown()
+    assert sum(r == "carries audio too" for r in check("cableList().filter(r=>r.type==='HDMI').map(r=>r.note)")) == 2
+    xml = check("""async () => { let b; const keep=shareOrDownload; shareOrDownload=x=>{b=x}; try{ exportDrawio(); } finally { shareOrDownload=keep; } return b.text(); }""")
+    assert "analog program audio&lt;br&gt;Laptop, Wireless" in xml
+    before = cables()
+    assert not warned("Source audio") and not warned("Program audio")
+    # untick one source, then both: only the labels and the warning change, never the cable count
+    check("S.sources[1].audio=false, go(10)")
+    assert label("s1", "core") == "HDMI" and label("core", "dspx") == "analog program audio · Laptop" and cables() == before
+    check("S.sources[0].audio=false, go(10)")
+    assert label("core", "dspx") == "analog program audio" and cables() == before
+    assert warned("Program audio is on")[0][:2] == ["Sources", "sources.0.audio"]
+    check("S.audio.program=false, go(10)")
+    assert not warned("Program audio is on")
+    # sound with nowhere to play
+    check("S.audio.program=true, S.sources.forEach(s=>s.audio=true), S.audio.speakers='None', go(10)")
+    w = warned("Source audio has no path")
+    assert len(w) == 1 and w[0][:2] == ["Audio", "audio.speakers"] and "Laptop, Wireless" in w[0][2], w
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -522,4 +556,6 @@ if __name__ == "__main__":
         test_cables_between_rooms(page)
     with app() as page:
         test_equipment_matches_the_room(page)
+    with app() as page:
+        test_carries_audio(page)
     print("Room routing and export checks passed")
