@@ -2179,7 +2179,7 @@ function zoneLayout(N,E,o){
     if(!/Wireless/.test(mic.type||"")) return;
     const rid="wrx"+m[1]; N[rid]={...N[id],id:rid,title:`Wireless receiver ×${mic.qty||1}`};
     N[id].title=`Wireless mic ×${mic.qty||1} · ${(mic.type||"").replace("Wireless ","")}`;
-    E.forEach(e=>{ if(e.a===id&&e.k==="audio"){ e.a=rid; e.l="analog"; } if(e.a===id&&e.k==="net") e.a=rid; });
+    E.forEach(e=>{ if(e.a===id&&e.k==="audio"){ e.a=rid; e.l="analog mic"; } if(e.a===id&&e.k==="net") e.a=rid; });
     E.push({a:id,b:rid,k:"audio",l:"RF"}); });
   Object.keys(N).forEach(id=>{
     let m;
@@ -2284,6 +2284,14 @@ function zoneLayout(N,E,o){
     return {x:x0,y:y0,w:x1-x0,h:y1-y0,label,rack:q.key==="rack"}; }).filter(Boolean);
   LCOLS={cx,CWD,edges:zones.flatMap(z=>[z.x,z.x+z.w])};
   return {W,H,zones};
+}
+// Line styles and legend, shared by the sketch and the draw.io export.
+// Audio that travels over the network (Dante, Q-LAN, AES67, AVB) has no cable of its own, so it is drawn differently from an audio cable.
+const lineStyles=D=>({video:[D.acc,"",1.8],audio:[D.ok,"",1.8],netaudio:[D.ok,"10 3 2 3",1.8],control:[D.mute,"5 4",1.4],net:[D.acc2,"2 4",1.4],usb:[D.text,"7 3",1.2]});
+const lineStyle=e=>e.k==="audio" && /^(Dante|Q-LAN|AES67|AVB)\b/.test(e.l||"")?"netaudio":e.k;
+function legend(E,W){
+  const L=[["Video","video",88],["Audio","audio",88],...(E.some(e=>lineStyle(e)==="netaudio")?[["Audio over network (no separate cable)","netaudio",240]]:[]),["Control","control",88],["Network","net",88],["USB","usb",88]];
+  let x=W-20-L.reduce((a,l)=>a+l[2],0); return L.map(([t,k,w])=>{ const o={t,k,x,w}; x+=w; return o; });
 }
 function connectionSchedule(){
   const {E,N}=LAST_LAYOUT;
@@ -2404,7 +2412,7 @@ function signalGraph(){
     const pcI=S.sources.findIndex(x=>x.type==="Room PC"), lpI=S.sources.findIndex(x=>/Laptop/i.test(x.type));
     const tgt=ri>=0?"cam"+ri:N.usb?"usb":pcI>=0?"s"+pcI:lpI>=0?"s"+lpI:null;
     S.audio.mics.forEach((m,i)=>{ if(m.type!=="Custom audio device" && rallyMic(i)) edge("mic"+i,tgt,"usb","USB (Rally Mic Pod)"); }); }
-  S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device"||rallyMic(i)) return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",nl?nl:np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" (network)":/Wireless/.test(m.type)?"analog (RF rx)":"analog"); });
+  S.audio.mics.forEach((m,i)=>{ if(m.type==="Custom audio device"||rallyMic(i)) return; const np=port("mic"+i), nl=netLbl("mic"+i); edge("mic"+i,dspId,"audio",(nl?nl.replace(/( ⚠)?$/," mic$1"):np?(np.includes("Q-LAN")?"Q-LAN":"Dante")+" mic":/Wireless/.test(m.type)?"analog mic (RF rx)":"analog mic")); });
   const pcIdx=S.sources.findIndex(x=>x.type==="Room PC");
   const lapIdx=S.sources.findIndex(x=>/Laptop/i.test(x.type));
   const pc=pcIdx>=0?"s"+pcIdx:null, laptop=lapIdx>=0?"s"+lapIdx:null;
@@ -2438,11 +2446,11 @@ function signalGraph(){
   // interactive displays send touch back over USB
   S.displays.forEach((d,j)=>{ if(d.type==="Interactive display"){ const h=pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; edge("d"+j,h,"usb","USB touch"); } });
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
-  if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","program audio");
+  if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","analog program audio");
   if(!dspId && N.amp){ const pth=noDspAudioPath();
     if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)":"audio · needs de-embedder ⚠");
     else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
-  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante · speaker return":"");
+  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante speaker return":"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
 
@@ -2558,15 +2566,15 @@ function diagram(){
     for(let i=0;i<Math.max(1,n.count);i++){ const row=Math.floor(i/n.per), col=i%n.per; n.circles.push({x:n.x+14+col*sp, y:n.y+38+row*26, r}); }
     n.anchor={x:n.circles[0].x-r, y:n.circles[0].y}; });
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), cy=n=>n.y+n.h/2;
-  const ST={video:[D.acc,"",1.8],audio:[D.ok,"",1.8],control:[D.mute,"5 4",1.4],net:[D.acc2,"2 4",1.4],usb:[D.text,"7 3",1.2]};
+  const ST=lineStyles(D);
   const KS={src:D.line,dsp:D.line,ep:D.acc,core:D.acc,aud:D.ok,conf:D.acc2,ctl:D.mute,net:D.acc2};
   let g=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="min-width:760px;font-family:system-ui,sans-serif;font-size:12px"><rect width="${W}" height="${H}" fill="${D.field}"/>`;
   g+=`<text x="20" y="24" fill="${D.text}" font-weight="700" font-size="15">${esc(S.project.name||"Untitled design")}${P.rooms.length>1?" — "+esc(roomName(P.cur)):""} <tspan fill="${D.mute}" font-weight="400" font-size="12">· signal flow</tspan></text>`;
   zones.forEach(z=>{ g+=`<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="10" fill="none" stroke="${z.rack?D.acc:D.line}" stroke-width="1.2" ${z.rack?`stroke-opacity=".45"`:`stroke-dasharray="6 4"`}/><text x="${z.x+12}" y="${z.y+18}" fill="${z.rack?D.acc:D.mute}" font-style="italic" font-size="12.5">${esc(z.label)}</text>`; });
   [].forEach(([t,sy],i)=>{ if(i) g+=`<line x1="20" y1="${sy-18}" x2="${W-20}" y2="${sy-18}" stroke="${D.line}"/>`; g+=`<text x="20" y="${sy}" fill="${D.mute}" font-size="11" letter-spacing="1.5">${t}</text>`; });
   // legend
-  const LG=[["Video","video"],["Audio","audio"],["Control","control"],["Network","net"],["USB","usb"]];
-  LG.forEach(([t,k],i)=>{ const lx=W-20-(LG.length-i)*88, [c,da]=ST[k]; g+=`<line x1="${lx}" y1="16" x2="${lx+22}" y2="16" stroke="${c}" stroke-width="2" ${da?`stroke-dasharray="${da}"`:""}/><text x="${lx+27}" y="20" fill="${D.mute}" font-size="10">${t}</text>`; });
+  const LG=legend(E,W);
+  LG.forEach(({t,k,x:lx})=>{ const [c,da]=ST[k]; g+=`<line x1="${lx}" y1="16" x2="${lx+22}" y2="16" stroke="${c}" stroke-width="2" ${da?`stroke-dasharray="${da}"`:""}/><text x="${lx+27}" y="20" fill="${D.mute}" font-size="10">${t}</text>`; });
   const concept=S.view.mode==="Conceptual";
   const keyById={dspx:"dsp",core:avoip?"netsw":"core",net:"netsw",hosts:"hostswitch"};
   S.cameras.forEach((c,i)=>{
@@ -2709,7 +2717,7 @@ function diagram(){
   // draw
   const LBL=[], Z={control:0,net:1,usb:2,video:3,audio:4}, drawn=new Set(), SG=R.flatMap(segOf), X=crossings(SG);
   [...R].sort((a,b)=>Z[a.e.k]-Z[b.e.k]).forEach(r=>{
-    const e=r.e, [c,da,w]=ST[e.k]; let p, lx, ly;
+    const e=r.e, [c,da,w]=ST[lineStyle(e)]; let p, lx, ly;
     if(r.mode==="h"){
       const {x1,y1,x2,y2}=r;
       if(Math.abs(y1-y2)<1){ p=`M${x1} ${y1} H${x2}`; lx=(x1+x2)/2; ly=y1; r.pts=[[x1,y1],[x2,y1]]; }
@@ -2744,7 +2752,7 @@ function diagram(){
   Object.values(N).forEach(n=>{ if(n.circles){ const xs=n.circles.map(c=>c.x), ys=n.circles.map(c=>c.y); ob(n.x-2,n.y-2,Math.max(150,Math.max(...xs)-n.x+12),Math.max(...ys)-n.y+12); } else ob(n.x-2,n.y-2,n.w+4,n.h+4); });
   Object.entries(tags).forEach(([id,ts])=>{ const n=N[id], t=[...new Set(ts)].join(", "), tw=Math.min(Math.max(n.w-8,190),t.length*5.4+12); ob(n.x+n.w-tw-2,n.y+n.h+1,tw+4,15); });
   zones.forEach(z=>ob(z.x+8,z.y+4,z.label.length*6.6+10,18));
-  ob(W-480,4,480,22); ob(14,4,420,28); // legend, title
+  ob(LG[0].x-20,4,W-LG[0].x+20,22); ob(14,4,420,28); // legend, title
   const LN=SG.map(s=>s.o==="h"?{r:s.r,x:s.a,y:s.k-1,w:s.b-s.a,h:2}:{r:s.r,x:s.k-1,y:s.a,w:2,h:s.b-s.a});
   zones.forEach(z=>LN.push({x:z.x-1,y:z.y,w:2,h:z.h},{x:z.x+z.w-1,y:z.y,w:2,h:z.h}));
   const PLACED=[], grow=r=>({x:r.x-2,y:r.y-2,w:r.w+4,h:r.h+4}); // breathing room between a label and any line
@@ -2773,7 +2781,7 @@ function diagram(){
     return {best,bs};
   }
   LAST_LAYOUT={N,E,W,H,secs:[],zones,bw,bh,tags:TAGS,labels:PLACED,
-    routes:R.filter(r=>r.pts).map(r=>({a:r.e.a,b:r.e.b,k:r.e.k,pts:r.pts}))};
+    routes:R.filter(r=>r.pts).map(r=>({a:r.e.a,b:r.e.b,k:r.e.k,style:lineStyle(r.e),pts:r.pts}))};
   return g+"</svg>";
 }
 function box(x,y,w,h,t,sub,fill,stroke,bold){
@@ -2948,15 +2956,15 @@ function exportDrawio(){
   const x=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const r1=v=>Math.round(v*10)/10;
   const KS={src:D.line,dsp:D.line,ep:D.acc,core:D.acc,aud:D.ok,conf:D.acc2,ctl:D.mute,net:D.acc2};
-  const ES={video:[D.acc,"",1.8],audio:[D.ok,"",1.8],control:[D.mute,"5 4",1.4],net:[D.acc2,"2 4",1.4],usb:[D.text,"7 3",1.2]};
+  const ES=lineStyles(D);
   const FONT="fontFamily=Helvetica;";
   const cells=['<mxCell id="0"/>','<mxCell id="1" parent="0"/>']; let n=0; const nid=p=>p+(++n);
   const text=(val,X,Y,w,h,st)=>cells.push(`<mxCell id="${nid("t")}" value="${x(val)}" style="text;html=1;whiteSpace=nowrap;${FONT}${st}" vertex="1" parent="1"><mxGeometry x="${r1(X)}" y="${r1(Y)}" width="${r1(w)}" height="${r1(h)}" as="geometry"/></mxCell>`);
   // background, title, legend
   text(`<b>${x(S.project.name||"Untitled design")}${P.rooms.length>1?" — "+x(roomName(P.cur)):""}</b> <font color="${D.mute}" style="font-size:12px">· signal flow</font>`,16,8,420,22,`fontSize=15;fontColor=${D.text};align=left;verticalAlign=middle;`);
-  [["Video","video"],["Audio","audio"],["Control","control"],["Network","net"],["USB","usb"]].forEach(([t,k],i)=>{ const lx=L.W-20-(5-i)*88, [c,da]=ES[k];
+  legend(L.E,L.W).forEach(({t,k,x:lx,w})=>{ const [c,da]=ES[k];
     cells.push(`<mxCell id="${nid("lg")}" value="" style="endArrow=none;html=1;strokeColor=${c};strokeWidth=2;${da?`dashed=1;dashPattern=${da};`:""}" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="${lx}" y="16" as="sourcePoint"/><mxPoint x="${lx+22}" y="16" as="targetPoint"/></mxGeometry></mxCell>`);
-    text(t,lx+26,9,56,14,`fontSize=10;fontColor=${D.mute};align=left;verticalAlign=middle;`); });
+    text(t,lx+26,9,w-32,14,`fontSize=10;fontColor=${D.mute};align=left;verticalAlign=middle;`); });
   // zones (behind everything)
   (L.zones||[]).forEach(z=>{ cells.push(`<mxCell id="${nid("zone")}" value="" style="rounded=1;arcSize=${Math.max(1,Math.round(1000/Math.min(z.w,z.h)))};html=1;fillColor=#ffffff;strokeColor=${z.rack?D.acc:D.line};strokeWidth=1.2;${z.rack?"strokeOpacity=45;":"dashed=1;dashPattern=6 4;"}" vertex="1" parent="1"><mxGeometry x="${r1(z.x)}" y="${r1(z.y)}" width="${r1(z.w)}" height="${r1(z.h)}" as="geometry"/></mxCell>`);
     text(`<i>${x(z.label)}</i>`,z.x+12,z.y+5,z.label.length*7+10,18,`fontSize=12.5;fontColor=${z.rack?D.acc:D.mute};align=left;verticalAlign=middle;`); });
@@ -2984,7 +2992,7 @@ function exportDrawio(){
   const rel=(nd,px,py)=>{ if(nd.kind==="spk") return [0,0.5]; return [Math.max(0,Math.min(1,(px-nd.x)/nd.w)),Math.max(0,Math.min(1,(py-nd.y)/nd.h))]; };
   (L.routes||[]).forEach(rt=>{
     const A=L.N[rt.a], B=L.N[rt.b]; if(!A||!B||!vid[rt.a]||!vid[rt.b]) return;
-    const [c,baseDash,w]=ES[rt.k]||ES.video, da=A.optional||B.optional?"8 5":baseDash, P=rt.pts, [ex,ey]=rel(A,P[0][0],P[0][1]), [nx,ny]=rel(B,P[P.length-1][0],P[P.length-1][1]);
+    const [c,baseDash,w]=ES[rt.style]||ES.video, da=A.optional||B.optional?"8 5":baseDash, P=rt.pts, [ex,ey]=rel(A,P[0][0],P[0][1]), [nx,ny]=rel(B,P[P.length-1][0],P[P.length-1][1]);
     const way=P.slice(1,-1).map(([px,py])=>`<mxPoint x="${r1(px)}" y="${r1(py)}"/>`).join("");
     const st=`edgeStyle=none;rounded=1;arcSize=10;jumpStyle=gap;jumpSize=6;html=1;endArrow=none;strokeColor=${c};strokeWidth=${w};${da?`dashed=1;dashPattern=${da};`:""}exitX=${r1(ex*1000)/1000};exitY=${r1(ey*1000)/1000};exitDx=0;exitDy=0;exitPerimeter=0;entryX=${r1(nx*1000)/1000};entryY=${r1(ny*1000)/1000};entryDx=0;entryDy=0;entryPerimeter=0;`;
     cells.push(`<mxCell id="${nid("e")}" value="" style="${st}" edge="1" parent="1" source="${vid[rt.a]}" target="${vid[rt.b]}"><mxGeometry relative="1" as="geometry">${way?`<Array as="points">${way}</Array>`:""}</mxGeometry></mxCell>`);

@@ -307,6 +307,28 @@ def test_sketch_core_wiring_is_clear(page):
             assert r["bad"] == [] and r["beside"] > 0 and r["da"], (net_lines, refs, r)
 
 
+def test_sketch_network_audio_is_marked(page):
+    """Audio over the network must not look like an audio cable, and its label says what it carries."""
+    room = """dsp => { S=blank(); addSource('Room PC'); addDisplay(1); S.conf.farEnd=true; S.audio.program=true; S.routing.mode='AV bridge';
+      S.audio.mics=[{type:'Ceiling array',qty:1},{type:'Gooseneck',qty:2}]; S.picks.mic0='Shure MXA902'; S.audio.dsp=dsp; S.view.netLines=true; routeAll(true);
+      const svg=diagram(), L=LAST_LAYOUT, dash=(a,b)=>(svg.match(new RegExp('data-e="'+a+'>'+b+':[^>]*?stroke-dasharray="([^"]*)"'))||[])[1]||'';
+      const out=L.routes.filter(r=>r.k==='audio').map(r=>({l:L.E.find(e=>e.a===r.a&&e.b===r.b&&e.k==='audio').l,style:r.style,dash:dash(r.a,r.b)}));
+      return {out,labels:L.labels.map(l=>l.t),legend:svg.includes('Audio over network (no separate cable)')}; }"""
+    r = page.evaluate(room, "Open-architecture DSP")
+    by = {o["l"]: o for o in r["out"]}
+    for label in ("Dante mic", "Dante speaker return"):
+        assert by[label]["style"] == "netaudio" and by[label]["dash"] and label in r["labels"], (label, r)
+    for label in ("analog mic", "analog program audio"):
+        assert by[label]["style"] == "audio" and not by[label]["dash"] and label in r["labels"], (label, r)
+    assert r["legend"]
+    # draw.io gets the same dash and legend entry
+    xml = page.evaluate("""async () => { let b; const keep=shareOrDownload; shareOrDownload=x=>{b=x}; try{ exportDrawio(); } finally { shareOrDownload=keep; } return b.text(); }""")
+    assert xml.count("dashPattern=10 3 2 3") == 3 and "Audio over network (no separate cable)" in xml
+    # no network audio in the room: no legend entry for it
+    page.evaluate("S.audio.mics=[{type:'Gooseneck',qty:2}]")
+    assert "Audio over network" not in page.evaluate("diagram()")
+
+
 def test_sketch_extenders_do_not_stack(page):
     """With no switcher, each source-to-display run has its own Tx/Rx pair; every box must be visible."""
     r = page.evaluate("""() => {
@@ -391,6 +413,8 @@ if __name__ == "__main__":
         test_sketch_lines_are_clean(page)
     with app() as page:
         test_sketch_core_wiring_is_clear(page)
+    with app() as page:
+        test_sketch_network_audio_is_marked(page)
     with app() as page:
         test_sketch_extenders_do_not_stack(page)
     with app() as page:
