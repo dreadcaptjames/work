@@ -25,6 +25,7 @@ main{max-width:1100px;margin:0 auto;padding:1rem}
 .steps button{background:var(--card2);border:1px solid var(--line);color:var(--mute);padding:.4rem .7rem;border-radius:999px;font-size:.82rem;cursor:pointer}
 .steps button.on{border-color:var(--acc);color:var(--text)}
 .steps button.done{color:var(--ok)}
+.steps button.seen{color:var(--text)}
 .card{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:1.2rem;margin-bottom:1rem}
 .card h2{margin:0 0 .2rem;font-size:1.2rem}
 .card .q{color:var(--mute);margin:0 0 1rem}
@@ -71,11 +72,10 @@ input[type=checkbox]{accent-color:var(--acc);width:22px!important;height:22px;mi
 header{position:sticky;top:0;z-index:20;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding-top:calc(.7rem + env(safe-area-inset-top));padding-bottom:.7rem}
 header .tools{display:flex;align-items:center;gap:.3rem}
 header .tools button{margin:0;min-height:34px;padding:.3rem .65rem;font-size:.8rem}
+.toolmenu{display:flex;gap:.3rem}.tools .menubtn{display:none}
 #saved{font-size:.75rem;color:var(--ok);opacity:0;transition:opacity .4s;margin-right:.4rem}
 #saved.show{opacity:1}
 .stepper{margin:.2rem 0 1rem}
-.stepper .meta{display:flex;justify-content:space-between;align-items:baseline;font-size:.8rem;color:var(--mute);margin-bottom:.4rem}
-.stepper .meta b{color:var(--text);font-size:.95rem}
 .bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:.6rem}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
 .steps{flex-wrap:wrap;overflow:visible;scroll-snap-type:none;scrollbar-width:unset;margin:0 -1rem;padding:0 1rem .2rem}
@@ -83,6 +83,7 @@ header .tools button{margin:0;min-height:34px;padding:.3rem .65rem;font-size:.8r
 .steps button{flex:none;scroll-snap-align:center;min-height:34px;white-space:nowrap}
 .steps button.done::after{content:" ✓"}
 .steps button.on{background:var(--accbg)}
+@media(min-width:601px){.steps{gap:.22rem}.steps button{padding:.35rem .45rem;font-size:.78rem}}
 .card{border-radius:14px;padding:1.3rem 1.1rem}
 .card h2{font-size:1.4rem;letter-spacing:-.01em;line-height:1.2}
 .item{background:var(--card2);border-radius:12px;padding:.8rem .9rem .9rem}
@@ -106,7 +107,11 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   header{flex-wrap:nowrap;gap:.5rem;padding-left:.9rem;padding-right:.9rem}
   header h1{font-size:.95rem;white-space:nowrap}
   #saved{display:none}
-  .tools .lbl{display:none}
+  .tools .menubtn{display:block}
+  .toolmenu{display:none;position:absolute;right:.8rem;top:100%;flex-direction:column;align-items:stretch;gap:.3rem;padding:.5rem;min-width:11rem;background:var(--bg);background-image:linear-gradient(var(--panel),var(--panel));border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  .toolmenu.open{display:flex}
+  .toolmenu button{text-align:left;min-height:44px!important;font-size:.95rem!important}
+  .steps{flex-wrap:nowrap;overflow-x:auto;margin:0 -.8rem;padding:0 .8rem .2rem}
   main{padding-left:.8rem;padding-right:.8rem}
   .grid{grid-template-columns:1fr 1fr}
   .grid>div:has(textarea){grid-column:1/-1}
@@ -129,6 +134,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .rvctl input{width:5.5rem}
 .rvctl .pickrow{margin:0}
 .hint{display:none;font-size:.78rem;color:var(--mute);margin:.3rem 0 0}
+.rowtog{display:none}
 .bom select{min-height:36px;font-size:15px;margin:.3rem 0 .1rem}
 @media (max-width:600px){
   .hint{display:block}
@@ -141,12 +147,15 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   .bom .qty{grid-column:2;grid-row:2;align-self:start;font-weight:700;font-size:1.05rem}
   .bom .nt{grid-column:1/-1;font-size:.8rem;color:var(--mute);padding-top:.2rem}
   .bom .nt:empty{display:none}
+  .bom .rowtog{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;min-height:36px;margin-top:.3rem;text-align:left}
+  .bom .rowtog::after{content:"▾"}.bom .open .rowtog::after{content:"▴"}
+  .bom .brow:not(.open) :is(.cat select,.itm>:not(b,.rowtog),.nt){display:none}
 }
 @media print{.navbar,.stepper{display:none!important}header{position:static}}
 .cspec{display:flex;flex-wrap:wrap;gap:.35rem .6rem;align-items:flex-end;margin:.35rem 0}.cspec .q{width:100%;margin:0;font-size:.75rem}.cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.1rem}.cf input{width:6.5rem}.cf select{width:auto}
 .xf{display:inline-flex;align-items:center;gap:.25rem;margin:.15rem .7rem .15rem 0;font-size:.8rem;white-space:nowrap}.xfn td{border-top:0;padding-top:0}.custom-routes{margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem}.custom-routes>b{grid-column:1/-1;font-size:.82rem}.custom-routes-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem}.custom-routes-title>b{font-size:.82rem}.custom-route{padding:.65rem;background:var(--field);border:1px solid var(--line);border-radius:8px;display:grid;gap:.35rem}.custom-route-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}.custom-route b{display:block;font-size:.75rem;margin-bottom:.1rem}.custom-route label{font-size:.7rem}.custom-gear-item{padding:1rem}.custom-gear-main{display:grid;grid-template-columns:minmax(180px,1.4fr) repeat(3,minmax(120px,1fr));gap:.65rem}.custom-gear-main>div{min-width:0}.custom-gear-notes{margin-top:.7rem}.custom-gear-flags{padding:.55rem .7rem;margin-top:.7rem;background:var(--field);border:1px solid var(--line);border-radius:8px}.custom-gear-flags .q{display:block;margin-bottom:.2rem}.custom-gear-actions{display:flex;justify-content:flex-end;margin-top:.8rem}@media(max-width:700px){.custom-routes{grid-template-columns:1fr}.custom-gear-main{grid-template-columns:1fr 1fr}.custom-gear-main>div:first-child{grid-column:1/-1}}
 .roombar{margin:0 0 .6rem}.rtabs{display:flex;gap:.35rem;overflow-x:auto;padding-bottom:.25rem}.rtab{white-space:nowrap;border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
-.rtab.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on{border-color:var(--acc)}
+.rtab.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:700}.rtab.add{opacity:.8}.ractions{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem}.ractions .on,.rtab.on2{border-color:var(--acc)}.ractions[hidden]{display:none}.rtabs .rtab{flex:none}
 .rlinks{margin-top:.5rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.rlinks ul{margin:.2rem 0 .5rem;padding-left:1.1rem}.rlinks li{margin:.2rem 0}
 .rlform{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}.rlform label{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);flex:1 1 9rem;gap:.15rem}.rlform select,.rlform input{width:100%}.rlform button{align-self:flex-end}
 .resumebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}.resumebar[hidden]{display:none}.resumebar span{flex:1;min-width:180px}
@@ -154,7 +163,9 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .catdlg .box{background:var(--bg);background-image:linear-gradient(var(--panel),var(--panel));color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
 .catdlg table{width:100%;border-collapse:collapse;font-size:.85rem}.catdlg td,.catdlg th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid var(--line)}.catdlg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
 .catdlg h3{margin:0 0 .5rem}.catdlg .q{color:var(--mute);font-size:.88rem}.catdlg th{color:var(--mute);font-weight:600}.catdlg .sheetbox{margin:.6rem 0;padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px}.catdlg .cspec{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.catdlg .cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.15rem;flex:1 1 10rem}.catdlg .chips{display:flex;flex-wrap:wrap;gap:.3rem}.catdlg .chip{border:1px solid var(--line);border-radius:999px;padding:.15rem .55rem;font-size:.78rem}.catdlg select,.catdlg input{max-width:100%}.catdlg details{font-size:.8rem;color:var(--mute)}
-.rvitem .sev{display:inline-block;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:.05rem .4rem;border-radius:4px;vertical-align:1px}.rvitem>div{margin-top:.2rem}
+.rvitem .sev{display:inline-block;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:.05rem .4rem;border-radius:4px;vertical-align:1px}.rvitem>div{margin-top:.2rem}.rvgo{margin-top:.4rem}.rvsum{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;justify-content:space-between}#openitems{scroll-margin-top:5rem}
+.flash{animation:flash 1.8s ease-out}@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--acc2)}100%{box-shadow:0 0 0 0 transparent}}
+.grid+.help{margin-top:.3rem}.help{font-size:.8rem}
 </style>
 <script src="themes.js"></script>
 <script src="catalog-import.js"></script>
@@ -166,10 +177,13 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   <div class="tools">
     <span id="saved">Saved ✓</span>
     <button class="themebtn" onclick="toggleThemes(event)" title="Theme" aria-label="Theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7" r="1.2" fill="currentColor"/><circle cx="15.5" cy="7.5" r="1.2" fill="currentColor"/></svg></button>
+    <button class="menubtn" onclick="toggleMenu(event)" aria-haspopup="true" aria-expanded="false" aria-controls="toolmenu">Menu ▾</button>
+    <div class="toolmenu" id="toolmenu">
     <button onclick="exportJSON()" title="Export project">⤓<span class="lbl"> Export</span></button>
     <button onclick="document.getElementById('imp').click()" title="Import project">⤒<span class="lbl"> Import</span></button>
     <button onclick="openCatalog()" title="Product catalogs and price lists">☰<span class="lbl"> Catalog</span></button>
     <button onclick="resetAll()" title="New design">＋<span class="lbl"> New</span></button>
+    </div>
     <input type="file" id="imp" accept=".json" hidden onchange="importJSON(event)">
     <input type="file" id="plimp" accept=".xlsx,.xls,.csv,.pdf" hidden onchange="importPriceList(event)">
   </div>
@@ -177,7 +191,7 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 <main>
   <div id="resumebar" class="resumebar noprint" hidden></div>
   <div id="roombar" class="roombar noprint"></div>
-  <div class="stepper"><div class="meta" id="meta"></div><div class="bar"><i id="barfill"></i></div><div class="steps" id="steps"></div></div>
+  <div class="stepper"><div class="bar"><i id="barfill"></i></div><div class="steps" id="steps"></div></div>
   <div id="view"></div>
 </main>
 <div id="catdlg" class="catdlg noprint" hidden></div>
@@ -977,7 +991,7 @@ let savedT;
 function syncProject(){ if(typeof P==="undefined") return; P.rooms.forEach(r=>{ if(r.state!==S){ r.state.project.name=S.project.name; r.state.project.client=S.project.client; } }); }
 function save(){ try{ syncProject(); localStorage.setItem("avsketch", JSON.stringify(P)); const el=document.getElementById("saved"); if(el){ el.classList.add("show"); clearTimeout(savedT); savedT=setTimeout(()=>el.classList.remove("show"),1200);} }catch(e){} }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const opts = (arr, v) => arr.map(o => `<option ${o==v?"selected":""}>${esc(o)}</option>`).join("");
+const opts = (arr, v) => arr.map(o => `<option value="${esc(o)}" ${o==v?"selected":""}>${esc({auto:"Auto",on:"On",off:"Off"}[o]||o)}</option>`).join("");
 const optsPairs = (arr, v) => arr.map(([value,label]) => `<option value="${esc(value)}" ${value===v?"selected":""}>${esc(label)}</option>`).join("");
 
 // Bind helper: data-k="path.to.value"
@@ -1033,6 +1047,10 @@ function chk(label, k, val, rr=false){
   return `<label class="chk"><input type="checkbox" data-k="${k}" ${val?"checked":""} ${rr?'data-rerender="1"':""}> ${label}</label>`;
 }
 
+// Model shown for a mic: the saved pick, or the one the design is using automatically
+const micCat=m=>({"Ceiling array":"mic_ceiling","Table boundary":"mic_table","Gooseneck":"mic_goose"}[m.type]||(/^Wireless/.test(m.type)?"mic_wireless":"mic_ceiling"));
+function micPick(m,i){ const p=pickOf({key:"mic"+i,catKey:micCat(m)}); return p?p[0]+" "+p[1]:""; }
+
 // ---------- Steps ----------
 const V = {
 Project(){
@@ -1074,7 +1092,7 @@ Routing(){
   const rows = S.sources.map(s=>`<tr><td>${esc(s.name)}</td>${S.displays.map(d=>{
     if(localDisplay(d)) return `<td class="c">${localSource(d)===s?"PC only":"—"}</td>`;
     const on = S.routes[s.id+"|"+d.id];
-    return `<td class="c"><input type="checkbox" ${on?"checked":""} onchange="toggleRoute('${s.id}','${d.id}',this.checked)" style="width:auto"></td>`}).join("")}</tr>`).join("");
+    return `<td class="c"><input type="checkbox" ${on?"checked":""} aria-label="${esc(s.name)} to ${esc(d.name)}" onchange="toggleRoute('${s.id}','${d.id}',this.checked)" style="width:auto"></td>`}).join("")}</tr>`).join("");
   const core = recommendCore();
   return `<h2>Routing</h2><p class="q">Check each source that should be viewable on each display.</p>${S.sources.length===2 && roomDisplays().length===3?'<div class="note">For two sources and three displays, choose All show the same content for an Extron SW2 HD 4K PLUS with a DA4 HD 4K PLUS. Choose Each shows its own content for an Extron DXP 44 HD 4K PLUS matrix.</div>':""}
   <div class="noprint" style="margin-bottom:.5rem"><button class="sm" onclick="routeAll(true)">Any source → any display</button> <button class="sm" onclick="routeAll(false)">Clear</button></div>
@@ -1090,7 +1108,7 @@ Audio(){
   const mics = a.mics.map((m,i)=>`<div class="item"><button class="sm x" onclick="del('audio.mics',${i})">✕</button><div class="grid">
    ${sel("Mic type","audio.mics."+i+".type",["Ceiling array","Table boundary","Gooseneck","Wireless handheld","Wireless lav","Wireless headset","Custom audio device"],m.type,true)}
    ${field("Qty","audio.mics."+i+".qty",m.qty,"number")}
-   ${m.type!=="Custom audio device"?`<div><label>Microphone model</label><select data-rerender="1" onchange="setPick('mic${i}',this.value)">${choices({"Ceiling array":"mic_ceiling","Table boundary":"mic_table","Gooseneck":"mic_goose","Wireless handheld":"mic_wireless","Wireless lav":"mic_wireless","Wireless headset":"mic_wireless"}[m.type]||"mic_ceiling").map(c=>{const v=c[0]+" "+c[1], saved=S.picks["mic"+i]; return `<option value="${esc(v)}" ${saved===v?"selected":""}>${esc(v)}</option>`;}).join("")}<option value="${CUSTOM}" ${S.picks["mic"+i]===CUSTOM?"selected":""}>Custom…</option></select></div>`:""}
+   ${m.type!=="Custom audio device"?`<div><label>Microphone model</label><select data-rerender="1" onchange="setPick('mic${i}',this.value)">${choices(micCat(m)).map(c=>{const v=c[0]+" "+c[1]; return `<option value="${esc(v)}" ${micPick(m,i)===v?"selected":""}>${esc(v)}</option>`;}).join("")}<option value="${CUSTOM}" ${S.picks["mic"+i]===CUSTOM?"selected":""}>Custom…</option></select></div>`:""}
    ${m.type==="Custom audio device"?field("What is it?","audio.mics."+i+".name",m.name||"","text",'placeholder="e.g. Firecom headset station, PTT radio interface"')+sel("Connection","audio.mics."+i+".conn",["Analog","Dante","USB","RF wireless (receiver)","2-wire intercom"],m.conn||"Analog",true):""}</div>
    ${m.type==="Custom audio device"?chk("Two-way — it also needs audio back (headset, push-to-talk, intercom)","audio.mics."+i+".ret",m.ret,true):""}</div>`).join("");
   return `<h2>Audio</h2><p class="q">Program audio from sources, voices in the room, and the far end.</p>
@@ -1104,9 +1122,9 @@ Audio(){
   ${field("Speaker qty","audio.speakerCount",a.speakerCount,"number")}
   ${sel("DSP","audio.dsp",["auto","Not needed","USB bridge handles it","Small fixed DSP","Open-architecture DSP","Built into codec/bar"],a.dsp,true)}
   ${sel("Network audio","audio.net",["auto","Dante","AES67","Q-LAN","AVB / Milan","Analog only"],a.net||"auto",true)}
-  <p class="q" style="font-size:.8rem;margin-top:-.3rem">Auto uses the protocol most of your gear speaks (now: <b>${esc(audioNet())}</b>). Gear that can't join it is flagged in Review.</p>
-  ${a.dsp==="auto"&&usbBridgeIsDsp()?`<div class="note">No separate DSP: the mics' built-in IntelliMix processing (AEC, auto-mix) plus the ANIUSB-MATRIX handle audio for the laptop, and its analog output feeds the amp.</div>`:""}
   ${sel("Echo cancellation (AEC)","audio.aec",["auto","Required","Not needed"],a.aec||"auto",true)}</div>
+  <p class="q help"><b>Network audio:</b> Auto uses the protocol most of your gear speaks (now: <b>${esc(audioNet())}</b>). Gear that can't join it is flagged in Review.</p>
+  ${a.dsp==="auto"&&usbBridgeIsDsp()?`<div class="note">No separate DSP: the mics' built-in IntelliMix processing (AEC, auto-mix) plus the ANIUSB-MATRIX handle audio for the laptop, and its analog output feeds the amp.</div>`:""}
   <div class="note">${aecSummary()}</div>
   <h3 style="font-size:1rem;margin:1rem 0 .2rem">Microphones</h3>${mics||'<div class="empty">No microphones. Add some if people in the room need to be heard (conferencing or reinforcement).</div>'}
   <div class="addrow"><button onclick="S.audio.mics.push({type:'Ceiling array',qty:1});save();render()">＋ Add microphones</button></div>
@@ -1170,11 +1188,10 @@ Infrastructure(){
   ${sel("Network","infra.network",["Shared enterprise / campus","Dedicated AV VLAN","Isolated AV network","Unknown"],f.network)}
   ${field("Midspan PoE injectors","infra.midspanQty",f.midspanQty,"number",'min="0" data-rc="1" placeholder="0"')}
   ${sel("Injector standard","infra.midspanType",["PoE","PoE+","PoE++"],f.midspanType||"PoE+",true)}
-  <p class="q">Use midspan injectors when a nearby network switch or wall jack does not provide PoE. Quantity is one injector per powered endpoint; confirm voltage, wattage and the device's PoE class.</p>
-
   <div><label>Preferred ecosystem</label><select data-k="infra.eco">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${f.eco==k?"selected":""}>${v}</option>`).join("")}</select></div></div>
+  <p class="q help"><b>Midspan PoE:</b> Use injectors when a nearby network switch or wall jack does not provide PoE. Quantity is one injector per powered endpoint; confirm voltage, wattage and the device's PoE class.</p>
   <label>Notes (conduit, floor boxes, furniture, constraints)</label><textarea data-k="infra.notes">${esc(f.notes)}</textarea>
-  ${reviewHTML()}`;
+  ${reviewSummary()}`;
 },
 Review(){
   const core=recommendCore(), it=items(), q=k=>it.find(i=>i.key===k);
@@ -1201,8 +1218,8 @@ Review(){
      <div class="rvrow"><div class="rvctl"><input type="number" inputmode="decimal" data-k="audio.speakerCount" data-rc="1" value="${esc(S.audio.speakerCount===""?est:S.audio.speakerCount)}"> <span class="q">${esc(S.audio.speakers)} · ${esc(q("amp")?q("amp").note:"")}</span></div></div>`:""}
      <label>Echo cancellation (AEC)</label>${pickRow("audio.aec",S.audio.aec||"auto",["auto","Required","Not needed"],[`Auto (${aecOn()?"on":"off"})`,"Required","Not needed"])}`)}
   ${sec("Drawing",`<label>Network connections</label>${pickRow("view.netLines",!!S.view.netLines,[false,true],["Port tags","Drawn lines"])}
-     <label>Brand preference</label>${pickRow("infra.eco",S.infra.eco||"auto",Object.keys(ECOS),Object.values(ECOS))}`)}
-  ${sec(flags.length?`Open items <span class="q">(${flags.length})</span>`:"Open items",reviewHTML(flags))}`;
+     <label>Preferred ecosystem</label>${pickRow("infra.eco",S.infra.eco||"auto",Object.keys(ECOS),Object.values(ECOS))}`)}
+  <div id="openitems"></div>${sec(flags.length?`Open items <span class="q">(${flags.length})</span>`:"Open items",reviewHTML(flags))}`;
 },
 Sketch(){
   const core = recommendCore();
@@ -1216,7 +1233,7 @@ Sketch(){
   <div class="diagram" onpointerdown="sketchPanStart(event)" onclick="openSketchViewer()"><div class="diagram-zoom" style="zoom:${S.view.zoom||1}">${diagram()}</div></div><div class="hint noprint">Click to open full-screen; drag with the left mouse button to pan →</div>
   ${S.view.mode!=="Conceptual"?connectionSchedule():""}
   <h3 style="font-size:1rem">Equipment sketch</h3><p class="q">Sizing includes options. Dashed display paths are optional. OFE means owner-furnished equipment.</p>${bom()}
-  <div class="noprint"><h3 style="font-size:1rem">Review notes</h3>${reviewHTML()}</div>
+  <div class="noprint">${reviewSummary()}</div>
   <div class="noprint" style="margin-top:1rem"><button class="pri" onclick="savePDF(this)">Download PDF</button> <button onclick="savePNG(this)">Download PNG</button> <button onclick="exportDrawio()">Download .drawio</button> <button onclick="downloadSVG()">Download SVG</button></div>`;
 }};
 
@@ -1336,7 +1353,7 @@ function checks(){
     const dsp=needsDSP(), dItem=items().find(i=>i.key==="dsp");
     if(!dsp && !hasBar() && usbBridgeIsDsp()) {} // mic-onboard IntelliMix AEC covers it
     else if(!dsp && !hasBar() && S.audio.dsp==="USB bridge handles it") n.push("AEC: no DSP — confirm the mics or the USB bridge provide echo cancellation (e.g. Shure MXA9xx IntelliMix), or the far end will hear echo.");
-    else if(!dsp && !hasBar()) n.push("AEC is required but DSP is set to Not needed — the far end will hear echo.");
+    else if(!dsp && !hasBar() && S.audio.dsp==="Not needed" && !onlyMxa902()) n.push("AEC is required but DSP is set to Not needed — the far end will hear echo.");
     if(dItem){ const m=pickOf(dItem)[1], cap=AEC_CAP[m], ch=aecChannels();
       if(cap===undefined) n.push(`${esc(m)}: AEC capacity not listed — confirm it supports ${ch} AEC channel(s).`);
       else if(cap!=="sw" && ch>cap) n.push(`${esc(m)} has ${cap} AEC channels but ${ch} are needed — step up a model or reduce mic channels.`);
@@ -1529,7 +1546,43 @@ const SEVCLR={CRITICAL:"#c0392b",HIGH:"#d35400",MEDIUM:"#b7950b",LOW:"#7f8c8d"};
 function reviewHTML(R){ R=R||review(); const st=designStatus(R);
   const head=`<div class="note"><b>Design status: ${st.name}</b> — ${esc(st.why)}</div>`;
   if(!R.length) return head;
-  return head+R.map(r=>`<div class="note warn rvitem"><span class="sev" style="background:${SEVCLR[r.sev]}">${r.sev}</span> <span class="q">${r.id} · ${esc(r.sub)}${r.confirm?" · needs your confirmation":""}${r.blocks?" · blocks validation":""}</span><div>${r.text}</div></div>`).join(""); }
+  return head+R.map(r=>`<div class="note warn rvitem"><span class="sev" style="background:${SEVCLR[r.sev]}">${r.sev}</span> <span class="q">${r.id} · ${esc(r.sub)}${r.confirm?" · needs your confirmation":""}${r.blocks?" · blocks validation":""}</span><div>${r.text}</div>${fixButton(r)}</div>`).join(""); }
+// Short status for steps that aren't Review: the full list lives in one place
+function reviewSummary(){ const R=review(), st=designStatus(R);
+  return `<div class="note rvsum"><div><b>Design status: ${st.name}</b> — ${esc(st.why)}</div>${R.length?`<button class="sm" onclick="goFix(STEPS.indexOf('Review'),'','openitems')">See ${R.length} open item${R.length>1?"s":""} →</button>`:""}</div>`; }
+// Where a review item gets fixed: the step, and the field when there is one
+function reviewTarget(r){
+  const t=r.text.replace(/^Assumed: /,""), to=(name,k="")=>({step:STEPS.indexOf(name),k});
+  const named=arr=>arr.findIndex(o=>{ const n=esc(o.name); return n && t.startsWith(n) && !/^[\w]/.test(t.slice(n.length)); });
+  if(/isn't routed|has no sources routed|no video path/.test(t)) return to("Routing");
+  if(/^No displays/.test(t)) return to("Displays");
+  if(/^No sources/.test(t)) return to("Sources");
+  if(/^Display behaviour/.test(t)) return to("Displays","routing.behavior");
+  let i=named(S.displays);
+  if(i>=0) return r.sub==="Control"?to("Control",`displays.${i}.controlMode`):to("Displays",`displays.${i}.`+(/screen size/.test(t)?"size":/ceiling mount/.test(t)?"mount":/dedicated room PC/.test(t)?"pc":/excluded from equipment/.test(t)?"scope":"dist"));
+  i=named(S.cameras);
+  if(i>=0) return r.sub==="Control"?to("Control",`cameras.${i}.controlMode`):to("Cameras",`cameras.${i}.`+(/path to|on the network only/.test(t)?"target":"conn"));
+  i=named(S.sources);
+  if(i>=0) return to("Sources",`sources.${i}.dist`);
+  if(/^Room length/.test(t)) return to("Project","project.length");
+  if(/^Seat count/.test(t)) return to("Project","project.seats");
+  if(/^Ceiling height/.test(t)) return to("Project","project.height");
+  if(/undersized|but the design needs/.test(t)) return to("Sketch");
+  if(/^Speaker count/.test(t)) return to("Audio","audio.speakerCount");
+  if(/^(Speaker wiring|Low-impedance)/.test(t)) return to("Audio","audio.spkWiring");
+  if(/^AEC is on|no microphones/.test(t)) return to("Audio");
+  if(/no cameras/.test(t)) return to("Cameras");
+  if(/^(AEC|No DSP)|audio zones|DSP USB return|no path to a mixer/.test(t)) return to("Audio","audio.dsp");
+  if(/^Network audio|^AES67|^AVB|^Dante/.test(t)) return to("Audio","audio.net");
+  if(/^Network approach/.test(t)) return to("Infrastructure","infra.network");
+  if(/^Devices to control/.test(t)) return to("Control","control.com");
+  if(/TV remote/.test(t)) return to("Control","control.type");
+  return to({Audio:"Audio",Cameras:"Cameras",Network:"Infrastructure",Control:"Control",Room:"Project",Mounting:"Displays"}[r.sub]||"Routing"); }
+function fixButton(r){ const g=reviewTarget(r); return `<button class="sm noprint rvgo" onclick="goFix(${g.step},'${g.k}')">Go to ${STEPS[g.step]} →</button>`; }
+function goFix(i,k,id){ go(i);
+  const el=id?document.getElementById(id):k&&document.querySelector(`#view [data-k="${CSS.escape(k)}"]`); if(!el) return;
+  el.scrollIntoView({block:id?"start":"center"}); if(id) return;
+  el.focus({preventScroll:true}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),1800); }
 function aecOn(){ const v=S.audio.aec||"auto"; return v==="Required" || (v==="auto" && !!S.conf.farEnd); }
 // 1 AEC channel per discrete mic; arrays counted as 1 per unit (automixed output)
 function aecChannels(){ return S.audio.mics.reduce((n,m)=>n+(+m.qty||1),0); }
@@ -1587,6 +1640,8 @@ function mountNote(it){ const k=it.catKey||"", ceil=S.project.ceiling||"Unknown"
   if(k==="avoip_enc") return "at the source: under-table bracket, or rack shelf at the rack";
   if(["av_sw","pres_sw","matrix","dsp_open","dsp_small","amp","processor","av_bridge","avoip_switch"].includes(k)) return "rack: ears included or rack shelf for half-width units — count the RU";
   return ""; }
+function onlyMxa902(){ const a=S.audio; return a.mics.length>0 && !a._spkSet && a.mics.every((m,i)=>
+  m.type==="Ceiling array" && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:"mic_ceiling"})[1])); }
 function needsDSP(){
   const a=S.audio; if(a.dsp==="USB bridge handles it") return null; if(a.dsp!=="auto") return a.dsp==="Not needed"?null:a.dsp;
   if(usbBridgeIsDsp()) return null;
@@ -1595,11 +1650,7 @@ function needsDSP(){
   // uses only MXA902 units for mic + speaker coverage, no external DSP is
   // required; mixed microphones or separately selected speakers still need
   // the normal DSP evaluation below.
-  const onlyMxa902=a.mics.length>0 && !a._spkSet && a.mics.every((m,i)=>{
-    const k={"Ceiling array":"mic_ceiling"}[m.type];
-    return !!k && !blindC("mic"+i) && /^MXA902/.test(pickOf({key:"mic"+i,catKey:k})[1]);
-  });
-  if(onlyMxa902) return null;
+  if(onlyMxa902()) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
   if(hasBar() && !a.mics.length) return null;
@@ -1984,6 +2035,8 @@ function scopePicker(it){
   if(["hdtx","hdrx","dec"].includes(it.key)) return esc(v);
   return `<select aria-label="Scope for ${esc(it.role)}" data-k="${esc(scopePath(it))}" data-rerender="1">${opts(["Base","Optional","OFE"],v)}</select>`;
 }
+const BOM_OPEN=new Set(); // equipment rows expanded on a phone
+function toggleBomRow(k,b){ const open=!BOM_OPEN.has(k); BOM_OPEN[open?"add":"delete"](k); b.closest("tr").classList.toggle("open",open); b.setAttribute("aria-expanded",open); }
 function bom(){
   const CATS=["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"];
   const rows=allItems().map(it=>{
@@ -1995,11 +2048,12 @@ function bom(){
       <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}<div class="custom-routes">${customRouteHeader(x,i)}${customRouteFields(x,i)}</div></td></tr>`; }
     if(S.picks[it.key]===NONE) return `<tr style="opacity:.55"><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br><select class="noprint-sel" onchange="setPick('${it.key}',this.value)"><option value="${NONE}" selected>None — not in this design</option><option value="">Put it back (auto pick)</option></select></td><td class="c qty">—</td><td class="nt q">Removed from the sketch and equipment list</td></tr>`;
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
-    const sel=ch.length?`<select class="noprint-sel" onchange="setPick('${it.key}',this.value)">${p?.[1]==="SDI camera TBD"?'<option value="" selected>SDI camera TBD</option>':""}${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
+    const sel=ch.length?`<select class="noprint-sel" aria-label="Model for ${esc(it.role)}" onchange="setPick('${it.key}',this.value)">${p?.[1]==="SDI camera TBD"?'<option value="" selected>SDI camera TBD</option>':""}${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
     const cust=isC?`<div class="cust"><input placeholder="Brand" data-k="custom.${it.key}.brand" data-rc="1" value="${esc(S.custom[it.key].brand)}"><input placeholder="Model" data-k="custom.${it.key}.model" data-rc="1" value="${esc(S.custom[it.key].model)}"></div><input placeholder="Description (optional)" data-k="custom.${it.key}.desc" data-rc="1" value="${esc(S.custom[it.key].desc)}">${customFields(it)}`:"";
-    return `<tr><td class="cat">${it.cat}${scopePicker(it)}</td><td class="itm"><b>${esc(it.role)}</b><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div>${mountNote(it)?`<div class="q" style="margin:.2rem 0 0;font-size:.78rem">🔩 <b>Mounting:</b> ${esc(mountNote(it))}</div>`:""}</td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
+    const open=BOM_OPEN.has(it.key);
+    return `<tr class="brow ${open?"open":""}"><td class="cat">${it.cat}${scopePicker(it)}</td><td class="itm"><b>${esc(it.role)}</b><button class="sm rowtog noprint" aria-expanded="${open}" onclick="toggleBomRow('${it.key}',this)"><span>${p?esc((p[0]+" "+p[1]).trim()):"Details"}${p&&fits(it,p)===false?" ⚠":""}</span></button><br>${sel}${cust}<div class="q" style="margin:0;font-size:.78rem">${p&&!isC?esc(p[2]):""}${isC&&specSummary(it)?`<b>Specs:</b> ${esc(specSummary(it))}`:""}${isC&&customSpec(it)&&fits(it,p)===false?`<br><span style="color:var(--warn,#e5a03a)">⚠ Too small for this design — see Review</span>`:""}${p&&!isC&&pickWhy(it,p)?`<br><span style="color:var(--acc)">${esc(pickWhy(it,p))}</span>`:""}${p&&it.key==="dsp"?(isC?"":" · ")+"<b>"+(isC?"AEC capacity: confirm on spec sheet":aecCapText(p[1]))+"</b>":""}</div>${mountNote(it)?`<div class="q" style="margin:.2rem 0 0;font-size:.78rem">🔩 <b>Mounting:</b> ${esc(mountNote(it))}</div>`:""}</td><td class="c qty">×${it.qty}</td><td class="nt">${esc(it.note)}</td></tr>`;
   }).join("");
-  return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Ecosystem: <select style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
+  return `<div class="noprint" style="margin-bottom:.4rem;font-size:.85rem;color:var(--mute)">Preferred ecosystem: <select aria-label="Preferred ecosystem" style="width:auto" onchange="S.infra.eco=this.value;save();render()">${Object.entries(ECOS).map(([k,v])=>`<option value="${k}" ${S.infra.eco==k?"selected":""}>${v}</option>`).join("")}</select> · defaults sized for a <b>${SCALE_NAME[roomScale()]}</b> room · pick a model on any line</div>
   <div style="overflow-x:auto"><table class="bom"><tr class="hd"><th>Category</th><th>Item / model</th><th class="c">Qty</th><th>Notes</th></tr>${rows}</table></div>
   <div class="addrow noprint"><button onclick="addExtra()">＋ Add custom item</button></div>
   <div class="noprint" style="margin-top:.5rem;display:flex;gap:.4rem;flex-wrap:wrap"><button onclick="exportCSV()">Download BOM (CSV)</button>${P.rooms.length>1?`<button onclick="exportCSVAll()">All rooms BOM (CSV)</button>`:""}</div>
@@ -2100,7 +2154,7 @@ function zoneLayout(N,E,o){
   const userLoc=S.control.loc||panelLocGuess();
   const Z={}; const z=(key,label,side)=>Z[key]=Z[key]||{key,label,side,ids:[]};
   const put=(id,col,zk,label,side)=>{ if(!N[id]) return; N[id].col=col; N[id].xo=undefined; N[id].zone=zk; z(zk,label,side).ids.push(id); };
-  const rackLabel=`Equipment located in ${S.infra.rackLoc} rack`;
+  const rackLabel=/rack/i.test(S.infra.rackLoc)?S.infra.rackLoc:`Rack · ${S.infra.rackLoc}`;
   const L0=(id,col,key,label)=>put(id,col,"L:"+key,label,"L");
   // wireless mics: the mic is a source (left); its receiver lives in the rack
   Object.keys(N).forEach(id=>{ const m=id.match(/^mic(\d+)$/); if(!m) return; const mic=S.audio.mics[+m[1]]||{};
@@ -2696,39 +2750,52 @@ function box(x,y,w,h,t,sub,fill,stroke,bold){
 }
 
 // ---------- Render / IO ----------
+// a step counts as filled in once it differs from a new room; steps only opened are styled "seen"
+let BLANK=null;
+function changed(k){ BLANK=BLANK||blank(); return Object.entries(S[k]||{}).some(([f,v])=>f[0]!=="_" && v!=="" && v!=null && JSON.stringify(v)!==JSON.stringify(BLANK[k][f])); }
 function isDone(i){
   switch(STEPS[i]){
     case "Project": return !!(S.project.name||S.project.seats);
     case "Displays": return S.displays.length>0;
     case "Sources": return S.sources.length>0;
     case "Routing": return routed().length>0;
-    default: return (S.visited||[]).includes(i);
+    case "Audio": return changed("audio");
+    case "Cameras": return S.cameras.length>0 || changed("conf");
+    case "Control": return changed("control");
+    case "Custom gear": return (S.extras||[]).length>0;
+    case "Infrastructure": return changed("infra");
+    default: return false; // Review and Sketch are outputs, not something to fill in
   }
 }
+// tie each label to the field right after it, so tapping it focuses the field and screen readers announce it
+function linkLabels(){ document.querySelectorAll("#view label:not([for])").forEach((l,i)=>{ const f=l.nextElementSibling;
+  if(f && f.matches("input,select,textarea") && !l.querySelector("input,select,textarea")){ f.id=f.id||"f"+i; l.htmlFor=f.id; } }); }
 function render(animate){
   S.visited=S.visited||[]; syncLinks(); renderRooms();
   const last=STEPS.length-1;
-  document.getElementById("meta").innerHTML=`<b>${STEPS[step]}</b><span>Step ${step+1} of ${STEPS.length}</span>`;
   document.getElementById("barfill").style.width=((step+1)/STEPS.length*100)+"%";
   const st=document.getElementById("steps");
-  st.innerHTML = STEPS.map((s,i)=>`<button class="${i===step?"on":""} ${i!==step&&isDone(i)?"done":""}" onclick="go(${i})">${i+1}. ${s}</button>`).join("");
+  st.innerHTML = STEPS.map((s,i)=>`<button class="${i===step?"on":""} ${i===step?"":isDone(i)?"done":S.visited.includes(i)?"seen":""}" ${i===step?'aria-current="step"':""} onclick="go(${i})">${i+1}. ${s}</button>`).join("");
   const on=st.querySelector(".on"); if(on) st.scrollLeft = on.offsetLeft - st.clientWidth/2 + on.clientWidth/2;
   const y=window.scrollY;
   let body; try{ body=V[STEPS[step]](); }catch(e){ console.error(e); body=`<h2>Something went wrong on this step</h2><div class="note warn">${esc(String(e&&e.message||e))}<br><span class="q">${esc(String(e&&e.stack||"").split("\n").slice(1,3).join(" · "))}</span></div><p class="q">Send a screenshot of this message so it can be fixed. Your design is saved.</p>`; }
   document.getElementById("view").innerHTML = `<div class="card ${animate?"view-enter":""}">${body}</div>`;
+  linkLabels();
   if(!animate) window.scrollTo(0,y);
   document.getElementById("navbar").innerHTML =
     `<button class="back" onclick="go(${step-1})" ${step===0?"disabled":""} aria-label="Back">←</button>`+
     (step<last ? `<button class="pri" onclick="go(${step+1})">${STEPS[step]==="Review"?"Looks good → Draw sketch":`Next: ${STEPS[step+1]} →`}</button>`
                : `<button class="pri" onclick="savePDF(this)">Download PDF</button>`);
 }
+function toggleMenu(ev){ ev.stopPropagation(); const m=document.getElementById("toolmenu"), b=ev.currentTarget, open=m.classList.toggle("open"); b.setAttribute("aria-expanded",open);
+  if(open) document.addEventListener("click",()=>{ m.classList.remove("open"); b.setAttribute("aria-expanded",false); },{once:true}); }
 // ---------- Rooms ----------
-let linksOpen=false;
+let linksOpen=false, roomMenu=false;
 function renderRooms(){ const el=document.getElementById("roombar"); if(!el) return;
   const tabs=P.rooms.map((r,i)=>`<button class="rtab ${i===P.cur?"on":""}" onclick="switchRoom(${i})">${esc(roomName(i))}</button>`).join("");
   const nl=P.links.length;
-  el.innerHTML=`<div class="rtabs">${tabs}<button class="rtab add" onclick="addRoom()" title="Add a room">＋ Room</button></div>
-   <div class="ractions">${P.rooms.length>1?`<button class="sm" onclick="moveRoom(-1)" ${P.cur===0?"disabled":""} aria-label="Move room left">◀ Move</button><button class="sm" onclick="moveRoom(1)" ${P.cur===P.rooms.length-1?"disabled":""} aria-label="Move room right">Move ▶</button>`:""}<button class="sm" onclick="renameRoom()">Rename</button><button class="sm" onclick="dupRoom()">Duplicate</button>${P.rooms.length>1?`<button class="sm" onclick="delRoom()">Delete room</button>`:""}
+  el.innerHTML=`<div class="rtabs">${tabs}<button class="rtab add" onclick="addRoom()" title="Add a room">＋ Room</button><button class="rtab ropt ${roomMenu?"on2":""}" aria-expanded="${roomMenu}" onclick="roomMenu=!roomMenu;if(!roomMenu)linksOpen=false;renderRooms()">Room options ${roomMenu?"▴":"▾"}</button></div>
+   <div class="ractions" ${roomMenu?"":"hidden"}>${P.rooms.length>1?`<button class="sm" onclick="moveRoom(-1)" ${P.cur===0?"disabled":""} aria-label="Move room left">◀ Move</button><button class="sm" onclick="moveRoom(1)" ${P.cur===P.rooms.length-1?"disabled":""} aria-label="Move room right">Move ▶</button>`:""}<button class="sm" onclick="renameRoom()">Rename</button><button class="sm" onclick="dupRoom()">Duplicate</button>${P.rooms.length>1?`<button class="sm" onclick="delRoom()">Delete room</button>`:""}
    ${P.rooms.length>1?`<button class="sm ${linksOpen?"on":""}" onclick="linksOpen=!linksOpen;renderRooms()">Room connections${nl?" ("+nl+")":""}</button>`:""}</div>
    ${linksOpen&&P.rooms.length>1?linksPanel():""}`; }
 let LF=null;

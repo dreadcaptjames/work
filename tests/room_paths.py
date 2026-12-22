@@ -185,6 +185,69 @@ def test_sketch_zoom(page):
     assert check("!document.querySelector('#sketch-viewer')")
 
 
+def test_mic_dropdown_matches_design(page):
+    check = page.evaluate
+    check("S.audio.mics=[{type:'Ceiling array',qty:1}]; go(4)")
+    shown = "document.querySelector('select[onchange*=\"mic0\"]').value"
+    assert check(shown + "===pickOf({key:'mic0',catKey:'mic_ceiling'}).slice(0,2).join(' ')")
+    assert check("S.picks.mic0===undefined")
+    check("setPick('mic0','Yealink CM50'); render()")
+    assert check(shown + "==='Yealink CM50'")
+
+
+def test_aec_warning_only_when_dsp_turned_off(page):
+    check = page.evaluate
+    check("S.audio.mics=[{type:'Ceiling array',qty:1}]; S.picks.mic0='Shure MXA902'; S.conf.farEnd=true")
+    warned = "review().some(r=>r.text.includes('set to Not needed'))"
+    assert check("S.audio.dsp==='auto' && needsDSP()===null")
+    assert not check(warned)
+    check("S.picks.mic0='Yealink CM50'; S.audio.dsp='Not needed'")
+    assert check(warned)
+
+
+def test_review_items_link_to_fields(page):
+    room(page)
+    check = page.evaluate
+    # every review item must point at a real step, and any named field must exist there
+    bad = check("""() => review().map(r=>({t:r.text,...reviewTarget(r)})).filter(g=>{
+      if(!STEPS[g.step]) return true; go(g.step);
+      return g.k && !document.querySelector('#view [data-k="'+CSS.escape(g.k)+'"]'); })""")
+    assert not bad, bad
+    check("go(9)")
+    page.locator(".rvitem", has_text="Room length/width unknown").locator(".rvgo").click()
+    assert check("STEPS[step]==='Project' && document.activeElement.dataset.k==='project.length'")
+    check("go(8)")
+    assert check("document.querySelectorAll('.rvitem').length===0")
+    page.locator(".rvsum button").click()
+    assert check("STEPS[step]==='Review' && document.querySelectorAll('.rvitem').length===review().length")
+
+
+def test_step_checkmarks(page):
+    check = page.evaluate
+    check("for(let i=0;i<11;i++) go(i)")
+    assert check("document.querySelectorAll('#steps .done').length===0")
+    check("addCamera()")
+    assert check("document.querySelector('#steps .done').textContent.includes('Cameras')")
+
+
+def test_phone_layout(page):
+    page.set_viewport_size({"width": 390, "height": 844})
+    room(page)
+    check = page.evaluate
+    for i in range(11):
+        check(f"go({i})")
+        assert check("document.documentElement.scrollWidth<=innerWidth"), i
+    page.locator(".menubtn").click()
+    assert page.get_by_role("button", name="Export").is_visible()
+    page.locator("h2").first.click()
+    assert not page.get_by_role("button", name="Export").is_visible()
+    scope = page.locator('[data-k="scope.src_pc"]')
+    assert not scope.is_visible()
+    page.locator("tr.brow", has=scope).locator(".rowtog").click()
+    select(page, "scope.src_pc", "OFE")
+    assert scope.is_visible()  # stays open after the page redraws
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -204,4 +267,14 @@ if __name__ == "__main__":
         test_early_mic_model_selection(page)
     with app() as page:
         test_sketch_zoom(page)
+    with app() as page:
+        test_mic_dropdown_matches_design(page)
+    with app() as page:
+        test_aec_warning_only_when_dsp_turned_off(page)
+    with app() as page:
+        test_review_items_link_to_fields(page)
+    with app() as page:
+        test_step_checkmarks(page)
+    with app() as page:
+        test_phone_layout(page)
     print("Room routing and export checks passed")
