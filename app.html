@@ -693,8 +693,10 @@ const CAT = {
     ["Epson","PowerLite L series","Laser projector, classrooms","*","sm"],
     ["Panasonic","PT-RZ series","Laser projector","*","ml"],
     ["Panasonic","PT-REZ series","Laser projector, high brightness","*","l"],
-    ["Sony","VPL-PHZ series","Laser projector","*","sm"],
-    ["Da-Lite / Draper","Tensioned motorized screen","Projection screen","*","sml"]],
+    ["Sony","VPL-PHZ series","Laser projector","*","sm"]],
+  proj_screen:[
+    ["Da-Lite / Draper","Fixed-frame screen","Fixed projection screen","*","sml"],
+    ["Da-Lite / Draper","Tensioned motorized screen","Motorized projection screen","*","sml"]],
   led:[
     ["Absen","Acclaim series","Fine-pitch LED","*","ml"],
     ["Samsung","The Wall / IWA","Fine-pitch LED","*","l"],
@@ -817,7 +819,7 @@ function displayFields(d,i){
 function controls(){
   return [
     ...S.displays.flatMap((d,i)=>d.link?[]:[{id:"d"+i,key:"displays."+i+".controlMode",name:d.name,mode:d.controlMode||"Auto",auto:localDisplay(d)?"None":"IP"}]),
-    ...S.cameras.map((c,i)=>({id:"cam"+i,key:"cameras."+i+".controlMode",name:c.name,mode:c.controlMode||"Auto",auto:/PTZ|Intelligent/.test(c.type)?"IP":"None"})),
+    ...S.cameras.map((c,i)=>({id:"cam"+i,key:"cameras."+i+".controlMode",name:camName(c),mode:c.controlMode||"Auto",auto:/PTZ|Intelligent/.test(c.type)?"IP":"None"})),
     ...["core","dspx"].map((id,i)=>({id,key:"control."+id,name:i?"DSP":"Video switcher",mode:S.control[id]||"Auto",auto:"IP"}))
   ].map(x=>({...x,method:x.mode==="Auto"?x.auto:x.mode}));
 }
@@ -891,6 +893,12 @@ const NETPORT = {"MXA920W-R+USB-V":"PoE · Dante (×2: mic + ANIUSB)","MXA902W-S
 const HDBT_OUT = new Set(["DTP3 CrossPoint 42","HD-PS622","HD-PS402","IN1608 xi","AT-OME-PS62","AT-UHD-PRO3-88M"]);
 // Display families with a built-in HDBaseT input (they are the receiver).
 const HDBT_IN = new Set(["Pro L series laser","PT-RZ series"]);
+// Cameras and wireless units a PoE switch port can power (manufacturer data sheets). Not listed: units shipped with their own injector
+// or USB-to-PoE adapter (AV Bridge 2x1, RoboSHOT 30E-M, Huddly L1) and models that need a DC supply (PrimeSHOT 20 HDMI).
+const POE_DEV = {"NC-12x80":"PoE","NC-20x60":"PoE","1 Beyond i12":"PoE","1 Beyond i20":"PoE","EasyIP 10":"PoE+","EasyIP 20":"PoE+","EasyIP 30":"PoE+",
+  "AW-UE40":"PoE+","AW-UE80":"PoE++","SRG-X400":"PoE+","CAM520 Pro3":"PoE+","AirMedia AM-3200":"PoE+","PrimeSHOT 20 HDMI":""};
+const POE_NEEDED = new Set(["NC-12x80","NC-20x60","1 Beyond i12","1 Beyond i20"]); // no power supply in the box: the network line is how they get power
+const poeModel=m=>String(m||"").replace(/ \(.*\)$/,"");
 const NET_SRC = {"Room PC":"LAN","Wireless presentation":"LAN","Media player":"LAN","Digital signage player":"LAN","Cable / IPTV":"LAN · IPTV"};
 
 // ---------- Manufacturer price lists ----------
@@ -1349,6 +1357,11 @@ function checks(){
   S.displays.forEach(d=>{ if(!routed().some(r=>r[1]===d.id)) n.push(`${esc(d.name)} has no sources routed to it.`); if(localDisplay(d)) return; if(!d.dist && (!d.tx||d.tx==="Auto")) n.push(`${esc(d.name)}: cable distance unknown — enter it or set Transport to HDMI / HDBaseT.`);
     if(d.tx==="HDMI" && +d.dist>25) n.push(`${esc(d.name)}: HDMI set on a ${d.dist} ft run — passive HDMI is unreliable past ~25 ft; use HDBaseT or an active cable.`);
     if(d.tx==="HDBaseT" && +d.dist>330) n.push(`${esc(d.name)}: HDBaseT set on a ${d.dist} ft run — HDBaseT is rated to 330 ft (100 m); use fiber or AV over IP.`); });
+  if(S.infra.rackLoc==="Closet / IDF") S.sources.forEach(x=>{ if(["Table","Lectern","Wall plate","Credenza"].includes(x.loc) && +x.dist>0 && +x.dist<=6)
+    n.push(`[H|Video] ${esc(x.name)}: ${x.dist} ft of cable from the ${esc(x.loc.toLowerCase())} to a rack in a closet looks too short — enter the full cable path to the rack; a longer run may need an extender.`); });
+  if(S.conf.avBridge && S.picks[isBridgeCore()?"core":"avb"]!==NONE){ const core=isBridgeCore(), fed=core?bridgeCams().length:S.cameras.some(c=>cameraTarget(c)==="AV bridge"||c.conn==="IP / NDI");
+    if(!fed && (core?S.cameras.length:!S.conf.avContent)) n.push(`[H|Cameras] AV bridge has no camera feeding it${S.cameras.length?" — the cameras connect elsewhere":""}${core?", so it only switches sources":""}. Send a camera to it over HDMI, SDI or HDBaseT, or turn the AV bridge off.`); }
+  if(items().some(i=>i.key==="da") && daDisplays()<=1) n.push(`[M|Video] Distribution amplifier has only one display to feed${dispBehavior()==="groups"?" in each group":""} — connect the switcher straight to it, or set the distribution amp to off.`);
   S.sources.forEach(x=>{ if(x.tx==="HDMI" && +x.dist>25) n.push(`${esc(x.name)}: HDMI set on a ${x.dist} ft run — use HDBaseT or an active cable.`);
     if(x.tx==="HDBaseT" && +x.dist>330) n.push(`${esc(x.name)}: HDBaseT set on a ${x.dist} ft run — exceeds 330 ft.`); });
   S.sources.forEach(s=>{ if(!routed().some(r=>r[0]===s.id)) n.push(`${esc(s.name)} isn't routed anywhere.`); });
@@ -1399,7 +1412,7 @@ function checks(){
     if(tvRemote()){ if(tvRemoteOK()){ n.push(`[M|Video] TV remote control: confirm the display has ${S.sources.length} free HDMI inputs${+S.control.tvInputs?"":` (${tvInputs()} assumed)`} and that each source's cable reaches it (USB-C laptops need a USB-C cable or adapter at the display).`);
         n.push("[L|Audio] Audio comes from the display's speakers, or its audio out to a soundbar/amp — volume is on the TV remote."); }
       else n.push(`[H|Control] TV remote can't switch sources here: ${tvRemoteWhy()} Use auto-switching on the switcher, or add a simple keypad.`); }
-    S.cameras.forEach((c,ci)=>{ const cm=camModel(ci); if(/(^|\b)(L1|UC-CAM-L1)$/.test(cm)) return; if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(c.name)}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
+    S.cameras.forEach((c,ci)=>{ const cm=camModel(ci); if(/(^|\b)(L1|UC-CAM-L1)$/.test(cm)) return; if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(camName(c))}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
     if(S.displays.some(d=>d.type==="Interactive display") && !S.sources.some(x=>x.type==="Room PC"||/Laptop/i.test(x.type))) n.push("[M|Video] Interactive display with no PC or laptop listed — touch needs a USB connection back to a computer.");
     S.displays.forEach(d=>{ const mt=mountType(d); if(MOUNT_CAT[mt]&&!mt.startsWith("Projector")&&!+d.size) n.push(`[M|Mounting] ${esc(d.name)}: screen size not set — the mount is sized for a 65" display.`);
       if(mt==="Ceiling"||mt.startsWith("Projector")) n.push(`[M|Mounting] ${esc(d.name)}: ceiling mount — confirm structure above the ceiling and the drop length for the extension column.`);
@@ -1491,7 +1504,7 @@ function pathChecks(){
     if(!d.link && !has("disp_"+d.id)) issue("Video",name+" is drawn but excluded from equipment. Use OFE for an existing display.");
   });
   S.cameras.forEach((c,i)=>{
-    const id="cam"+i,t=cameraTarget(c),name=esc(c.name), input=esc(captureInput(c));
+    const id="cam"+i,t=cameraTarget(c),name=esc(camName(c)), input=esc(captureInput(c));
     const bridge=N.avb?"avb":isBridgeCore()?coreId:null;
     const toVideo=e=>video(e) && e.a!==coreId;
     const capture=e=>toVideo(e)||usbVideo(e);
@@ -1503,7 +1516,7 @@ function pathChecks(){
     else if(t==="AV bridge") ok=reaches(id,bridge,toVideo) && (!S.conf.farEnd || reaches(bridge,pc,usbVideo));
     else ok=hostList(t).every(h=>reaches(id,h,capture) ||
       (h===laptop && reaches(id,"usb",capture) && E.some(e=>e.a===h && e.b==="usb" && e.k==="usb")));
-    if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(t)+". Check host, connection, bridge and capture equipment.");
+    if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(hostName(t))+". Check host, connection, bridge and capture equipment.");
     if(!has("cam_"+cameraCategory(c))) issue("Cameras",name+" is excluded from equipment. Set the camera to OFE if provided by the owner.");
     if(c.conn==="SDI" && !needsCapture(c)) issue("Cameras",name+" · confirm an SDI camera model and matching input format.","H");
     if(ok && needsCapture(c)) issue("Cameras",name+" requires "+input+" output and USB capture. Confirm camera format, converter, cable reach and available host USB ports.","H");
@@ -1570,7 +1583,7 @@ function reviewTarget(r){
   if(/^Display behaviour/.test(t)) return to("Displays","routing.behavior");
   let i=named(S.displays);
   if(i>=0) return r.sub==="Control"?to("Control",`displays.${i}.controlMode`):to("Displays",`displays.${i}.`+(/screen size/.test(t)?"size":/ceiling mount/.test(t)?"mount":/dedicated room PC/.test(t)?"pc":/excluded from equipment/.test(t)?"scope":"dist"));
-  i=named(S.cameras);
+  i=named(S.cameras.map(c=>({name:camName(c)})));
   if(i>=0) return r.sub==="Control"?to("Control",`cameras.${i}.controlMode`):to("Cameras",`cameras.${i}.`+(/path to|on the network only/.test(t)?"target":"conn"));
   i=named(S.sources);
   if(i>=0) return to("Sources",`sources.${i}.dist`);
@@ -1582,6 +1595,8 @@ function reviewTarget(r){
   if(/^(Speaker wiring|Low-impedance)/.test(t)) return to("Audio","audio.spkWiring");
   if(/^AEC is on|no microphones/.test(t)) return to("Audio");
   if(/no cameras/.test(t)) return to("Cameras");
+  if(/^AV bridge has no camera/.test(t)) return to("Cameras","conf.avBridge");
+  if(/^Distribution amplifier has only/.test(t)) return to("Routing","routing.da");
   if(/^(AEC|No DSP)|audio zones|DSP USB return|no path to a mixer/.test(t)) return to("Audio","audio.dsp");
   if(/^Network audio|^AES67|^AVB|^Dante/.test(t)) return to("Audio","audio.net");
   if(/^Network approach/.test(t)) return to("Infrastructure","infra.network");
@@ -1628,11 +1643,16 @@ function micUsbItem(){ return items().find(i=>i.key==="audusb"); }
 function cameraCategory(c){
   return {"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
 }
+// Two cameras with the same name get a number, so every list, label and cable says which one it is
+function camName(c){ const n=c.name||"Camera", same=S.cameras.filter(x=>(x.name||"Camera")===n); return same.length>1?`${n} ${same.indexOf(c)+1}`:n; }
+// "Guest laptop" is the stored choice; show the laptop by the name it has in Sources
+function hostName(t){ const l=t==="Guest laptop"&&S.sources.find(x=>/Laptop/i.test(x.type)); return l&&l.name||t; }
+function camPoeModel(c){ const k="cam_"+cameraCategory(c); return blindC(k)?"":poeModel(camModel(S.cameras.indexOf(c))); }
 function camModel(i){ const c=S.cameras[i]; if(!c) return ""; const cat=cameraCategory(c);
   const it=items().find(x=>x.catKey===cat&&/^cam/.test(x.key)); return it?pickOf(it)[1]:""; }
 // ---- Mounting considerations per equipment line (shown on the Sketch step and in the CSV) ----
 function mountNote(it){ const k=it.catKey||"", ceil=S.project.ceiling||"Unknown", hard=/Open|Hard/.test(ceil);
-  if(/^mount_|^disp_/.test(it.key)||it.extra) return "";
+  if(/^mount_|^disp_|^scr_/.test(it.key)||it.extra) return "";
   if(/^cam_(ptz|fixed|intel)$/.test(k)){ const cs=S.cameras.filter(c=>({"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel"})[c.type]===k);
     const m=[...new Set(cs.map(c=>c.mount||""))].filter(Boolean);
     return m.map(x=>/Ceiling/i.test(x)?"ceiling mount / drop pole — confirm structure above":/Display/i.test(x)?"display-top or under-display bracket (check the display mount has room)":/Lectern/i.test(x)?"lectern or shelf mount":"wall bracket at eye height (often included — confirm), blocking in the wall").join("; ")||"wall or shelf bracket — confirm what's included"; }
@@ -1691,7 +1711,9 @@ function items0(){
   // one line per display, so each can be a different brand, model or size
   S.displays.forEach(d=>{ const k=dmap[d.type]; if(!k) return; const key="disp_"+d.id;
     if(S.picks[key]===undefined && S.picks["disp_"+k]!==undefined){ S.picks[key]=S.picks["disp_"+k]; if(S.custom&&S.custom["disp_"+k]) S.custom[key]=JSON.parse(JSON.stringify(S.custom["disp_"+k])); } // carry over older per-type picks
-    add(key,"Display",`${d.name} — ${k==="projector"?"Projector + screen":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.role,d.loc].filter(Boolean).join(" · "));
+    add(key,"Display",`${d.name} — ${k==="projector"?"Projector":k==="led"?"LED wall":k==="interactive"?"Interactive display":d.type}`,k,1,[d.size?d.size+'"':"",d.role,d.loc].filter(Boolean).join(" · "));
+    if(k==="projector"){ const old="Da-Lite / Draper Tensioned motorized screen"; if(S.picks[key]===old){ delete S.picks[key]; S.picks["scr_"+d.id]=S.picks["scr_"+d.id]||old; } // screens used to sit in the projector list
+      add("scr_"+d.id,"Display",`${d.name} — Projection screen`,"proj_screen",1,(d.size?`${d.size}" diagonal`:"screen size not set")+" · confirm aspect ratio, surface and gain"); }
     const mt=mountType(d), mc=MOUNT_CAT[mt];
     if(mc) add("mount_"+d.id,"Mounting",`${d.name} — ${mt.startsWith("Projector")?"projector ceiling mount":mt.toLowerCase()+" mount"}`,mc,1,(mt.startsWith("Projector")?"universal projector mount":d.size?`${d.size}" screen`:"screen size not set — sized for ~65\"")+(mt==="Ceiling"||mt.startsWith("Projector")?" · add a CMA ceiling plate and CPA extension column cut to the drop":"")+(mt.startsWith("Projector")?" · confirm the projector's mounting pattern / adapter":""));
     else if(mt==="Cart / floor stand") add("mount_"+d.id,"Mounting",`${d.name} — cart / floor stand`,"custom",1,"choose a cart or stand rated for the display's size and weight"); });
@@ -1703,11 +1725,11 @@ function items0(){
   } else {
     if(noCore) add("core","Video",{"AV switcher":"AV switcher","Presentation":"Presentation switcher","Matrix":"Matrix switcher","Distribution":"Distribution amplifier","AV bridge":"AV bridge (switching + capture)"}[Object.keys({"AV switcher":1,"Presentation":1,"Matrix":1,"Distribution":1,"AV bridge":1}).find(k=>core0.startsWith(k))]||"Switcher",{"AV switcher":"av_sw","Presentation":"pres_sw","Matrix":"matrix","Distribution":"da","AV bridge":"av_bridge"}[Object.keys({"AV switcher":1,"Presentation":1,"Matrix":1,"Distribution":1,"AV bridge":1}).find(k=>core0.startsWith(k))]||"pres_sw",1,"removed — sources run straight to the displays");
     if(core.startsWith("AV switcher")) add("core","Video","AV switcher","av_sw",1,`${videoInputs()} in / ${roomDisplays().length} out`);
-    if(core.startsWith("AV bridge")) add("core","Video","AV bridge (switching + capture)","av_bridge",1,`${bridgeInputs()} in (sources + cameras) / ${roomDisplays().length} out + USB / stream`);
+    if(core.startsWith("AV bridge")) add("core","Video","AV bridge (switching + capture)","av_bridge",1,`${bridgeInputs()} in (${bridgeCams().length?"sources + cameras":"sources"}) / ${roomDisplays().length} out + USB / stream`);
     if(core.startsWith("Presentation")) add("core","Video","Presentation switcher","pres_sw",1,`${videoInputs()} in / ${roomDisplays().length} out`);
     if(core.startsWith("Distribution")) add("core","Video","Distribution amplifier","da",1,`1 in / ${roomDisplays().length} out — every display shows the same picture`);
     if(core.startsWith("Matrix")) add("core","Video","Matrix switcher","matrix",1,core.replace("Matrix switcher ",""));
-    if(L.some(i=>i.key==="core"&&i.catKey!=="da") && daActive()) add("da","Video","Distribution amplifier","da",dispBehavior()==="groups"?dispGroups():1,dispBehavior()==="groups"?`one per display group, each feeding ~${daDisplays()} displays`:`switcher out → ${daDisplays()} displays (all show the same image)`);
+    if(L.some(i=>i.key==="core"&&i.catKey!=="da") && daActive()) add("da","Video","Distribution amplifier","da",dispBehavior()==="groups"?dispGroups():1,dispBehavior()==="groups"?`one per display group, each feeding ~${daDisplays()} display${daDisplays()===1?"":"s"}`:daDisplays()===1?"switcher out → 1 display":`switcher out → ${daDisplays()} displays (all show the same image)`);
     if(dispBehavior()==="wall") add("vwp","Video","Video wall processor","custom",1,"one image across the displays — size to the wall's tile count and resolution");
     const hb=hdbtPlan(core,L);
     if(hb.tx) add("hdtx","Video","HDBaseT transmitter","hdbt_tx",hb.tx,hb.txNote);
@@ -1748,12 +1770,12 @@ function items0(){
   if(a.assist) add("ald","Audio","Assistive listening","ald",1,"qty receivers per ADA occupancy table");
   // Cameras: one line per camera type (qty), each with its own model picker
   const camGroups={}; S.cameras.forEach(c=>{ (camGroups[c.type]=camGroups[c.type]||[]).push(c); });
-  Object.entries(camGroups).forEach(([t,cs])=>add("cam_"+cameraCategory(cs[0]),"Cameras",t.split(" (")[0]+(cs.some(c=>c.tracking)?" (tracking)":""),cameraCategory(cs[0]),cs.length,cs.map(c=>`${c.name}: ${c.mount}, ${c.conn} → ${cameraTarget(c)}`).join("; ")));
+  Object.entries(camGroups).forEach(([t,cs])=>add("cam_"+cameraCategory(cs[0]),"Cameras",t.split(" (")[0]+(cs.some(c=>c.tracking)?" (tracking)":""),cameraCategory(cs[0]),cs.length,cs.map(c=>`${camName(c)}: ${c.mount}, ${c.conn} → ${hostName(cameraTarget(c))}`).join("; ")));
   { const hc=S.cameras.filter(c=>c.conn==="HDBaseT"), nat=hc.filter(camNativeHdbt);
     if(hc.length-nat.length) add("camtx","Cameras","HDBaseT transmitter (camera)","hdbt_tx",hc.length-nat.length,"at the camera; HDMI from camera");
     if(hc.length) add("camrx","Cameras","HDBaseT receiver (camera)","hdbt_rx",hc.length,nat.length?"at the rack; camera has built-in HDBaseT out":"at the rack; HDMI into switcher"); }
   S.cameras.forEach(c=>{
-    if(needsCapture(c)) add("cap_"+c.id,"Cameras",captureInput(c)+" to USB capture","custom",1,c.name+" → "+cameraTarget(c)+" · verify format and UVC support");
+    if(needsCapture(c)) add("cap_"+c.id,"Cameras",captureInput(c)+" to USB capture","custom",1,camName(c)+" → "+hostName(cameraTarget(c))+" · verify format and UVC support");
   });
   if(needsSelector()) add("hostswitch","Cameras","Two-host USB selector","custom",1,"Room PC / guest laptop · confirm peripheral count and bandwidth");
   // Logitech Rally accessories: hubs, pod mounts and cabling, based on the picked mics and host
@@ -1783,7 +1805,7 @@ function items0(){
   const t=S.control.type;
   if(t==="Touch panel") add("tp","Control","Touch panel","touch",+S.control.panels||1);
   if(t==="Button keypad") add("kp","Control","Keypad","keypad",+S.control.panels||1);
-  if(["Touch panel","Button keypad","Mobile / web UI"].includes(t)||ctlModes()&&t!=="None"&&t!=="Auto-switching only"){ const cn=ctlNeeds(), parts=[cn.com&&cn.com+" RS-232",cn.ir&&cn.ir+" IR",cn.relay&&cn.relay+" relay",cn.io&&cn.io+" I/O"].filter(Boolean);
+  if(["Touch panel","Button keypad","Mobile / web UI"].includes(t)||ctlModes()&&t!=="None"&&t!=="Auto-switching only"){ const cn=ctlNeeds(), parts=[cn.com&&cn.com+" RS-232",cn.ir&&cn.ir+" IR",cn.relay&&cn.relay+` relay${cn.relay>1?"s":""}`,cn.io&&cn.io+" I/O"].filter(Boolean);
     add("proc","Control","Control processor","processor",1,(parts.length?"drives "+parts.join(", "):"IP control of AV gear")+(ctlModes()?" · combine/separate room modes":"")+(c2fn().length?" · "+c2fn().join(", "):"")); }
   if(S.control.screen) add("screen","Control","Motorized screen / lift interface","custom",1,"Two relay contacts · confirm whether supplied with the screen");
   if(S.control.scheduler) add("sched","Control","Scheduling panel","scheduler",1);
@@ -1830,7 +1852,8 @@ function switcherOutputsNeeded(model){
 }
 // AV bridge as the room's switcher: sources and cameras both land on it
 const isBridgeCore=()=>recommendCore().name==="AV bridge";
-const bridgeInputs=()=>S.sources.length+S.cameras.filter(c=>["AV bridge","Room video"].includes(cameraTarget(c)) && c.conn!=="USB"&&c.conn!=="IP / NDI").length;
+const bridgeCams=()=>S.cameras.filter(c=>["AV bridge","Room video"].includes(cameraTarget(c)) && c.conn!=="USB"&&c.conn!=="IP / NDI");
+const bridgeInputs=()=>S.sources.length+bridgeCams().length;
 function hdbtPlan(core,L){
   const coreIt=L.find(i=>i.key==="core"), coreModel=coreIt?pickOf(coreIt)[1]:"";
   const swTx=!!coreIt && !blindC("core") && HDBT_OUT.has(coreModel);
@@ -1973,8 +1996,10 @@ function pickOf0(it){
   if(it.extra) return [it.extra.brand||"",it.extra.model||"",it.extra.desc||"","*"];
   if(it.catKey==="custom" && S.picks[it.key]!==CUSTOM){ S.picks[it.key]=CUSTOM; S.custom=S.custom||{}; S.custom[it.key]=S.custom[it.key]||{brand:"",model:"",desc:""}; }
   const saved=S.picks[it.key];
-  if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; const m=c.model||("Custom "+(it.role||it.key)); registerCustom(it,m); return [c.brand||"Custom",m,[c.desc,specSummary(it)].filter(Boolean).join(" · "),"*"]; }
+  if(saved===CUSTOM){ const c=(S.custom||{})[it.key]||{}; const m=c.model||("Custom "+(it.role||it.key)); registerCustom(it,m); return [c.brand||"",m,[c.desc,specSummary(it)].filter(Boolean).join(" · "),"*"]; }
   let ch=choices(it.catKey); const hit=ch.find(p=>p[0]+" "+p[1]===saved); if(hit) return hit;
+  if(it.catKey==="rack"){ const want=/Credenza|Lectern/.test(S.infra.rackLoc)?/credenza/i:/Wall|Behind/.test(S.infra.rackLoc)?/wall/i:/floor/i, p=ch.find(p=>want.test(p[1]+" "+p[2])); if(p) return p; }
+  if(it.catKey==="proj_screen"){ const p=ch.find(p=>/motorized/i.test(p[1])===!!S.control.screen); if(p) return p; }
   // Never infer an SDI connector from zoom, camera type or brand preference.
   if(/^cam_/.test(it.catKey) && S.cameras.some(c=>cameraCategory(c)===it.catKey && c.conn==="SDI")){
     ch=ch.filter(p=>/\bSDI\b/i.test(p[1]+" "+p[2]));
@@ -2030,9 +2055,10 @@ function scopePath(it){
   return j>=0?"displays."+j+".scope":"scope."+it.key;
 }
 function scopeOf(it){
-  const d=S.displays.find(d=>it.key==="disp_"+d.id || it.key==="mount_"+d.id);
+  const d=S.displays.find(d=>it.key==="disp_"+d.id || it.key==="mount_"+d.id || it.key==="scr_"+d.id);
   if(d && it.key==="disp_"+d.id) return d.scope||"Base";
   if(S.scope?.[it.key]) return S.scope[it.key];
+  if(d && it.key==="scr_"+d.id) return d.scope||"Base";
   if(it.key.startsWith("cap_")){
     const c=S.cameras.find(x=>"cap_"+x.id===it.key);
     if(c && S.scope?.["cam_"+cameraCategory(c)]==="Optional") return "Optional";
@@ -2093,7 +2119,7 @@ function openCatalog(msg){ const el=document.getElementById("catdlg"), u=(()=>{ 
 function loadSheetJS(){ return window.XLSX?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>bad(new Error("Couldn't load the spreadsheet reader (offline?)")); document.head.appendChild(s); }); }
 function guessBrand(name,sheets){ const t=(name+" "+JSON.stringify(sheets.map(s=>s.rows.slice(0,40)))).toLowerCase();
   for(const b of ["Crestron","Extron","Kramer","Atlona","Biamp","Shure","QSC","Q-SYS","Vaddio","Legrand","Sennheiser","Audio-Technica","Netgear","Barco","Poly","Logitech","Yealink","Lightware","Visionary"]) if(t.includes(b.toLowerCase())) return b; return ""; }
-const CATNAMES={avoip_enc:"AV-over-IP encoder",avoip_dec:"AV-over-IP decoder",avoip_switch:"Network switch",hdbt_tx:"HDBaseT / extender Tx",hdbt_rx:"HDBaseT / extender Rx",av_sw:"AV switcher",pres_sw:"Presentation switcher",matrix:"Matrix switcher",dsp_open:"DSP (open architecture)",dsp_small:"DSP (small / fixed)",amp:"Amplifier",spk_ceiling:"Ceiling speaker",spk_wall:"Wall / pendant speaker",spk_line:"Line array / column",mic_ceiling:"Ceiling mic",mic_table:"Table mic",mic_goose:"Gooseneck mic",mic_wireless:"Wireless mic",ald:"Assistive listening",vc_teams:"Room system (Teams/Zoom)",vc_compute:"Room PC / UC compute",da:"Distribution amp",usb_ext:"USB extender",av_bridge:"AV bridge",cam_ptz:"PTZ camera",cam_fixed:"Fixed camera",cam_intel:"Auto-tracking camera",cam_bar:"Video bar",usb_bridge:"USB bridge",wireless:"Wireless presentation",pc:"PC",player:"Media player",iptv:"IPTV",doccam:"Document camera",touch:"Touch panel",keypad:"Keypad / button panel",processor:"Control processor",scheduler:"Room scheduler",occupancy:"Occupancy",panel:"Flat panel display",projector:"Projector",led:"LED wall",interactive:"Interactive display",tableinput:"Table box",rack:"Rack"};
+const CATNAMES={avoip_enc:"AV-over-IP encoder",avoip_dec:"AV-over-IP decoder",avoip_switch:"Network switch",hdbt_tx:"HDBaseT / extender Tx",hdbt_rx:"HDBaseT / extender Rx",av_sw:"AV switcher",pres_sw:"Presentation switcher",matrix:"Matrix switcher",dsp_open:"DSP (open architecture)",dsp_small:"DSP (small / fixed)",amp:"Amplifier",spk_ceiling:"Ceiling speaker",spk_wall:"Wall / pendant speaker",spk_line:"Line array / column",mic_ceiling:"Ceiling mic",mic_table:"Table mic",mic_goose:"Gooseneck mic",mic_wireless:"Wireless mic",ald:"Assistive listening",vc_teams:"Room system (Teams/Zoom)",vc_compute:"Room PC / UC compute",da:"Distribution amp",usb_ext:"USB extender",av_bridge:"AV bridge",cam_ptz:"PTZ camera",cam_fixed:"Fixed camera",cam_intel:"Auto-tracking camera",cam_bar:"Video bar",usb_bridge:"USB bridge",wireless:"Wireless presentation",pc:"PC",player:"Media player",iptv:"IPTV",doccam:"Document camera",touch:"Touch panel",keypad:"Keypad / button panel",processor:"Control processor",scheduler:"Room scheduler",occupancy:"Occupancy",panel:"Flat panel display",projector:"Projector",proj_screen:"Projection screens",led:"LED wall",interactive:"Interactive display",tableinput:"Table box",rack:"Rack"};
 let PENDING=null;
 function loadPdfJS(){ return window.pdfjsLib?Promise.resolve():new Promise((ok,bad)=>{ const s=document.createElement("script"); s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"; s.onload=()=>{ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; ok(); }; s.onerror=()=>bad(new Error("Couldn't load the PDF reader (offline?)")); document.head.appendChild(s); }); }
 // PDF price lists: read the positioned text on each page and rebuild the table rows
@@ -2388,7 +2414,7 @@ function exportCables(all){ const q=s=>`"${String(s??"").replace(/"/g,'""')}"`, 
   dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+(all?"-all-rooms":"")+"-cables.csv"); }
 function signalGraph(){
   const IT=items(), has=k=>IT.find(i=>i.key===k);
-  const model=k=>{ const i=has(k); if(!i) return ""; const p=pickOf(i); return p?p[0]+" "+p[1]:""; };
+  const model=k=>{ const i=has(k); if(!i) return ""; const p=pickOf(i); return p?(p[0]+" "+p[1]).trim():""; };
   const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), core=!avoip&&S.picks.core===NONE?"Direct connection":core0, direct=core.startsWith("Direct");
   const bw=220, bh=46, gap=78, CW=135, N={}, E=[], secs=[];
   const node=(id,col,y,title,sub,kind,h,w,xo)=>{ N[id]={id,col,y,title,sub,kind,w:w||(col===2?CW:bw),h:h||bh,xo}; return id; };
@@ -2471,7 +2497,7 @@ function signalGraph(){
   // ---- AUDIO & CONFERENCING ----
   const A=[[],[],[],[],[]];
   S.audio.mics.forEach((m,i)=>{ const combined=mxa902Speaker() && i===mxa902MicIndex(); A[0].push({id:"mic"+i,title:combined?`MXA902 ×${m.qty||1} · mic + speaker`:m.type==="Custom audio device"?`${m.name||"Custom audio device"} ×${m.qty||1}`:`Mic ×${m.qty||1} · ${m.type}`,sub:combined?[model("mic"+i),"integrated loudspeaker"].filter(Boolean).join(" · "):m.type==="Custom audio device"?[model("mic"+i),m.conn].filter(Boolean).join(" · "):model("mic"+i),kind:"aud"}); });
-  S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${c.name}${c.tracking?" · tracking":""}`,sub:model("cam_"+cameraCategory(c))+" · "+c.mount,kind:"conf"}));
+  S.cameras.forEach((c,i)=>A[0].push({id:"cam"+i,title:`${camName(c)}${c.tracking?" · tracking":""}`,sub:model("cam_"+cameraCategory(c))+" · "+c.mount,kind:"conf"}));
   S.cameras.forEach((c,i)=>{ if(c.conn!=="HDBaseT") return;
     if(!camNativeHdbt(c) && has("camtx")) A[1].push({id:"ctx"+i,title:"HDBaseT Tx",sub:model("camtx"),kind:"ep"});
     if(has("camrx")) A[1].push({id:"crx"+i,title:"HDBaseT Rx",sub:model("camrx"),kind:"ep"}); });
@@ -2483,7 +2509,7 @@ function signalGraph(){
   if(has("spk")){ const q=has("spk").qty, n=Number.isFinite(+q)&&+q>0?+q:0, per=7, rowsS=Math.max(1,Math.ceil(n/per));
     A[4].push({id:"spk",title:`Speakers ×${n||"TBD"}`,sub:model("spk"),kind:"spk",h:34+rowsS*26,count:n,per}); }
   if(has("ald")) A[4].push({id:"ald",title:"Assistive listening",sub:model("ald"),kind:"aud"});
-  S.cameras.forEach((c,i)=>{ if(has("cap_"+c.id)) A[1].push({id:"cap"+i,title:captureInput(c)+" → USB capture",sub:cameraTarget(c),kind:"conf"}); });
+  S.cameras.forEach((c,i)=>{ if(has("cap_"+c.id)) A[1].push({id:"cap"+i,title:captureInput(c)+" → USB capture",sub:hostName(cameraTarget(c)),kind:"conf"}); });
   if(has("hostswitch")) A[2].push({id:"hosts",title:"USB selector",sub:"One active host",kind:"conf"});
   band("AUDIO & CAMERAS",A);
   const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
@@ -2512,7 +2538,7 @@ function signalGraph(){
       if(N["ctx"+i]){ edge(id,"ctx"+i,"video","HDMI"); from="ctx"+i; }
       edge(from,"crx"+i,"video","HDBaseT"); from="crx"+i;
     }
-    if(c.conn==="IP / NDI") edge(id,"net","net","PoE · IP/NDI");
+    if(c.conn==="IP / NDI"){ const w=POE_DEV[camPoeModel(c)]; edge(id,"net","net",(w===""?"LAN":w||"PoE")+" · IP/NDI"); }
     else if(c.conn==="USB") edge(id,host(dest),"usb","USB");
     else if(needsCapture(c)){
       if(N["cap"+i]){ edge(from,"cap"+i,"video",captureInput(c)); edge("cap"+i,host(dest),"usb","USB capture"); }
@@ -2599,10 +2625,12 @@ function signalGraph(){
     link("dspx",port("dsp")||"LAN"); link("audusb",port("audusb")||"PoE · Dante"); link("proc","LAN"); link("avb","stream / control"); Object.keys(N).filter(id=>/^tp(_\d+)?$/.test(id)).forEach(id=>link(id,"PoE")); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
-    S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
+    S.sources.forEach((x,i)=>{ if(!NET_SRC[x.type]) return; const w=x.type==="Wireless presentation"&&has("src_wireless")&&!blindC("src_wireless")?POE_DEV[poeModel(pickOf(has("src_wireless"))[1])]:""; link("s"+i,(w?w+" · ":"")+NET_SRC[x.type]); });
+    const camW=id=>{ const m=id.match(/^cam(\d+)$/), c=m&&S.cameras[+m[1]]; return c?POE_DEV[camPoeModel(c)]||"":""; };
     if(N.proc) assigned.filter(x=>x.method==="IP").forEach(x=>{
-      if(!E.some(e=>e.a===x.id && e.b===netId && e.k==="net")) link(x.id,"LAN · IP control");
+      if(!E.some(e=>e.a===x.id && e.b===netId && e.k==="net")) link(x.id,(camW(x.id)||"LAN")+" · IP control");
     });
+    S.cameras.forEach((c,i)=>{ if(POE_NEEDED.has(camPoeModel(c)) && !E.some(e=>e.a==="cam"+i && e.b===netId && e.k==="net")) link("cam"+i,"PoE"); });
   }
   // HDBaseT runs are drawn as boxes (Tx/Rx), so the cable between them just reads CAT
   E.forEach(e=>{ if(e.l==="HDBaseT") e.l="CAT"; });

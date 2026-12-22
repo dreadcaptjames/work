@@ -434,6 +434,49 @@ def test_cables_between_rooms(page):
     assert sorted(kinds[1]) == [("CAT6A", 0), ("Fiber", 0), ("Shielded", 0)], per
 
 
+def test_equipment_matches_the_room(page):
+    """A closet rack, USB cameras and one projector: lines, power and warnings have to agree with each other."""
+    check = page.evaluate
+    check("""() => {
+      addSource(); addSource("Wireless presentation"); addDisplay(1); addCamera(); addCamera();
+      S.sources[0].name="Laptop at table"; S.sources.forEach(s=>{ s.loc="Table"; s.dist=3; });
+      Object.assign(S.displays[0],{type:"Projector + screen",size:102,dist:30,tx:"HDBaseT"});
+      S.cameras.forEach(c=>Object.assign(c,{name:"PTZ",type:"PTZ",conn:"USB",mount:"Ceiling"}));
+      S.picks.cam_cam_ptz="Crestron 1 Beyond i20"; S.picks.src_wireless="Crestron AirMedia AM-3200";
+      Object.assign(S.control,{type:"Touch panel",panels:2,screen:true});
+      S.conf.avBridge=true; S.routing.da="on"; S.infra.rackLoc="Closet / IDF"; routeAll(true); go(10); }""")
+    line = lambda key: check("k=>{ const i=items().find(x=>x.key===k); return i&&[i.role,...pickOf(i).slice(0,2),i.note].join(' | '); }", key)
+    warned = lambda text: check("t=>review().filter(r=>r.text.includes(t)).length", text)
+    disp = check("S.displays[0].id")
+    # power: both cameras and the AirMedia take PoE switch ports; the AV bridge has its own injector
+    types = check("Object.fromEntries(LAST_PORTS.map(p=>[p.name,p.type]))")
+    assert types["PTZ 1"] == types["PTZ 2"] == "PoE · IP control", types
+    assert sum(t.startswith("PoE+") for t in types.values()) == 1, types
+    assert sum("PoE" in t for t in types.values()) == 6, types  # + DSP and two panels
+    # equipment lines
+    assert "Projection screen" in line("scr_" + disp) and "motorized" in line("scr_" + disp) and '102"' in line("scr_" + disp)
+    assert "screen" not in line("disp_" + disp).lower()
+    assert "BGR floor rack" in line("rack"), line("rack")
+    assert "2 in (sources)" in line("core"), line("core")
+    assert line("da").endswith("switcher out → 1 display") and "2 relays" in line("proc")
+    assert "PTZ 1: Ceiling, USB → Laptop at table; PTZ 2" in line("cam_cam_ptz")
+    assert "Custom Custom" not in check("document.querySelector('#view').textContent")
+    # warnings, each with somewhere to fix it
+    assert warned("looks too short") == 2 and warned("AV bridge has no camera") == 1 and warned("only one display to feed") == 1
+    assert check("review().filter(r=>/^PTZ 2: USB/.test(r.text)).map(r=>reviewTarget(r).k)") == ["cameras.1.conn"]
+    # an optional display takes its screen with it
+    assert check("S.displays[0].scope='Optional', scopeOf(items().find(i=>i.key.startsWith('scr_')))") == "Optional"
+    # fixing the room clears the warnings
+    check("""() => { S.sources.forEach(s=>s.dist=40); S.routing.da="auto"; S.cameras[0].conn="HDBaseT"; S.infra.rackLoc="Credenza"; S.control.screen=false; go(10); }""")
+    assert "(sources + cameras)" in line("core") and "credenza" in line("rack") and "Fixed-frame" in line("scr_" + disp)
+    assert not (warned("looks too short") or warned("AV bridge has no camera") or warned("only one display to feed"))
+    # network cameras are labelled with the power the picked model needs
+    check("S.cameras[0].conn='IP / NDI', S.picks.cam_cam_ptz='Panasonic AW-UE80', go(10)")
+    assert check("LAST_PORTS.find(p=>p.dev==='cam0').type") == "PoE++ · IP/NDI"
+    check("S.picks.cam_cam_ptz='Vaddio PrimeSHOT 20 HDMI', go(10)")
+    assert check("LAST_PORTS.find(p=>p.dev==='cam0').type") == "LAN · IP/NDI"
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -477,4 +520,6 @@ if __name__ == "__main__":
         test_cable_inventory(page)
     with app() as page:
         test_cables_between_rooms(page)
+    with app() as page:
+        test_equipment_matches_the_room(page)
     print("Room routing and export checks passed")
