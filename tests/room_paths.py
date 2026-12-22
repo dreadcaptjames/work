@@ -273,7 +273,7 @@ def test_sketch_lines_are_clean(page):
         Object.values(L.N).forEach(n=>{ if(n.kind==='spk'||n.id===s.r.a||n.id===s.r.b) return;
           const [k0,k1,a0,a1]=s.h?[n.y,n.y+n.h,n.x,n.x+n.w]:[n.x,n.x+n.w,n.y,n.y+n.h];
           if(s.k>k0+2 && s.k<k1-2 && over(s.a,s.b,a0,a1)>4) bad.push(name(s)+' through '+n.id); });
-        L.labels.forEach(l=>{ const [k0,k1,a0,a1]=s.h?[l.ry+2,l.ry+9,l.rx+3,l.rx+l.w-3]:[l.rx+3,l.rx+l.w-3,l.ry+1,l.ry+10];
+        L.labels.forEach(l=>{ if(l.on) return; const [k0,k1,a0,a1]=s.h?[l.ry+2,l.ry+9,l.rx+3,l.rx+l.w-3]:[l.rx+3,l.rx+l.w-3,l.ry+1,l.ry+10];
           if(s.k>k0 && s.k<k1 && over(s.a,s.b,a0,a1)>0) bad.push('label '+l.t+' on '+name(s)); }); });
       const rows=S.displays.map((d,i)=>L.N['rx'+i]&&L.N['rx'+i].y===L.N['d'+i].y);
       const cam=L.routes.find(r=>r.a==='cam0'&&r.b==='ctx0');
@@ -281,6 +281,30 @@ def test_sketch_lines_are_clean(page):
     }""")
     assert r["routes"] > 30 and r["bad"] == [], r
     assert r["rows"] == [True] * 4 and r["camStraight"], r
+
+
+def test_sketch_core_wiring_is_clear(page):
+    """Lines beside the core stay inside the rack, off its border and off the boxes, and a label may only sit on its own line."""
+    for net_lines in ("true", "false"):
+        for refs in ("Matching references", "Lines"):
+            r = page.evaluate("""([net,refs]) => {
+              S=blank(); addSource('Room PC'); addSource(); addDisplay(1); addDisplay(1); S.displays[1].dist=80;
+              S.sources.forEach(x=>x.dist=10); addCamera(); addCamera(); S.cameras.forEach(c=>c.conn='IP / NDI');
+              S.audio.mics=[{type:'Ceiling array',qty:1},{type:'Gooseneck',qty:2}]; S.conf.farEnd=true; S.audio.program=true;
+              S.routing.mode='AV bridge'; S.routing.da='on'; S.control.type='Touch panel'; S.control.scheduler=true;
+              S.infra.rackLoc='Closet / IDF'; S.view.netLines=net==='true'; S.view.paths=refs; routeAll(true); diagram();
+              const L=LAST_LAYOUT, bad=[], rack=L.zones.find(z=>z.rack), over=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c); let beside=0;
+              L.routes.forEach(r=>r.pts.slice(1).forEach((q,j)=>{ const p=r.pts[j], name=r.a+'>'+r.b; if(Math.abs(p[0]-q[0])>.5) return;
+                const x=p[0], y0=Math.min(p[1],q[1]), y1=Math.max(p[1],q[1]);
+                L.zones.forEach(z=>{ if([z.x,z.x+z.w].some(b=>Math.abs(b-x)<7) && over(y0,y1,z.y,z.y+z.h)>4) bad.push(name+' on border of '+z.label); });
+                Object.values(L.N).forEach(n=>{ if([n.x,n.x+n.w].some(b=>Math.abs(b-x)<10) && over(y0,y1,n.y,n.y+n.h)>4) bad.push(name+' hugs '+n.id); });
+                if(L.N[r.a].col===3 && L.N[r.b].col===3 && r.pts.length>2){ beside++; if(x<rack.x||x>rack.x+rack.w) bad.push(name+' leaves the rack'); } }));
+              L.labels.filter(l=>l.on).forEach(l=>{ const h=l.h, on=L.routes.filter(r=>r.pts.slice(1).some((q,j)=>{ const p=r.pts[j];
+                  return over(Math.min(p[0],q[0])-.5,Math.max(p[0],q[0])+.5,l.rx,l.rx+l.w)>0 && over(Math.min(p[1],q[1])-.5,Math.max(p[1],q[1])+.5,l.ry,l.ry+h)>0; }));
+                if(on.length!==1) bad.push('label '+l.t+' covers '+on.length+' lines'); });
+              return {bad,beside,da:!!L.N.da};
+            }""", [net_lines, refs])
+            assert r["bad"] == [] and r["beside"] > 0 and r["da"], (net_lines, refs, r)
 
 
 def test_sketch_extenders_do_not_stack(page):
@@ -365,6 +389,8 @@ if __name__ == "__main__":
         test_mxa902_usb_interface(page)
     with app() as page:
         test_sketch_lines_are_clean(page)
+    with app() as page:
+        test_sketch_core_wiring_is_clear(page)
     with app() as page:
         test_sketch_extenders_do_not_stack(page)
     with app() as page:
