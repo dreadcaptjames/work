@@ -2205,7 +2205,7 @@ function zoneLayout(N,E,o){
       if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
     else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
-    else if(/^(rx|dec)\d+$/.test(id)) put(id,5,"R:disp","Displays · front of room","R");
+    else if((m=id.match(/^(?:rx|dec)(\d+)$/))){ const l=(S.displays[+m[1]]||{}).loc||"Front of room"; put(id,5,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
     else if(/^d\d+$/.test(id) && localDisplay(S.displays[+id.slice(1)])){
       const pc=localSource(S.displays[+id.slice(1)]);
       L0(id,1,"local-"+(pc?.id||id),"Dedicated monitors · "+(pc?.name||"PC needed"));
@@ -2226,8 +2226,9 @@ function zoneLayout(N,E,o){
     if(A.col===1&&B.col===0) partner[e.a]=e.b; if(B.col===1&&A.col===0) partner[e.b]=e.a; if(A.col===5&&B.col===6) partner[e.a]=e.b; if(B.col===5&&A.col===6) partner[e.b]=e.a; });
   const stackSide=(side,mainCol)=>{ let y=TOP; Object.values(Z).filter(q=>q.side===side).forEach(q=>{
       q.y0=y; y+=28;
-      q.ids.filter(id=>N[id].col===mainCol).sort(ord).forEach(id=>{ N[id].y=y; y+=step(N[id]); });
-      q.ids.filter(id=>N[id].col!==mainCol).forEach(id=>{ const p=partner[id]; if(p&&N[p].y!==undefined) N[id].y=N[p].y; else { N[id].y=y; y+=step(N[id]); } });
+      q.ids.filter(id=>N[id].col===mainCol).sort(ord).forEach(id=>{ N[id].y=y; const mates=q.ids.filter(k=>partner[k]===id&&N[k].col!==mainCol).sort(ord);
+        let py=y; mates.forEach(k=>{ N[k].y=py; py+=step(N[k]); }); y=Math.max(y+step(N[id]),py); }); // several extenders on one device stack beside it, never on top of each other
+      q.ids.filter(id=>N[id].col!==mainCol).forEach(id=>{ if(N[id].y!==undefined) return; const p=partner[id]; if(p&&N[p].y!==undefined) N[id].y=N[p].y; else { N[id].y=y; y+=step(N[id]); } });
       y+=ZG-(gap-bh); }); return y; };
   const yL=stackSide("L",0), yR=stackSide("R",6);
   // rack side columns: align with what they connect to, then de-overlap
@@ -2593,50 +2594,64 @@ function diagram(){
   const cpts={}, addPort=(n,side,r,end)=>(cpts[n.id+"|"+side]=cpts[n.id+"|"+side]||[]).push({n,r,end});
   R.forEach(r=>{ if(r.mode==="h"){ addPort(r.A,r.fwd?"R":"L",r,"a"); if(!r.B.anchor) addPort(r.B,r.fwd?"L":"R",r,"b"); }
                  else if(r.mode==="br"){ const sd=r.left?"L":"R"; addPort(r.A,sd,r,"a"); addPort(r.B,sd,r,"b"); } });
-  Object.values(cpts).forEach(list=>{
-    const n=list[0].n, tall=n.h>bh+1, other=p=>p.end==="a"?p.r.B:p.r.A, oy=p=>{ const o=other(p); return o.anchor?o.anchor.y:cy(o); };
-    list.sort((p,q)=>oy(p)-oy(q));
-    if(!tall){ list.forEach((p,i)=>p.y=list.length===1?cy(n):n.y+8+(n.h-16)*i/(list.length-1)); }
-    else { let prev=-1e9; list.forEach(p=>{ p.y=Math.max(clamp(oy(p),n.y+10,n.y+n.h-10),prev+16); prev=p.y; });
-           const over=prev-(n.y+n.h-8); if(over>0) list.forEach(p=>p.y-=over); }
+  const isTall=n=>n.h>bh+1;
+  Object.values(cpts).sort((a,b)=>isTall(a[0].n)-isTall(b[0].n)).forEach(list=>{
+    const n=list[0].n, other=p=>p.end==="a"?p.r.B:p.r.A, oy=p=>{ const o=other(p); return o.anchor?o.anchor.y:cy(o); };
+    const far=p=>p.r[p.end==="a"?"y2":"y1"]??oy(p);
+    list.sort((p,q)=>oy(p)-oy(q)||far(p)-far(q));
+    if(!isTall(n)){ list.forEach((p,i)=>p.y=list.length===1?cy(n):n.y+8+(n.h-16)*i/(list.length-1)); }
+    else { let prev=-1e9; list.forEach(p=>{ p.y=Math.max(clamp(far(p),n.y+10,n.y+n.h-10),prev+12); prev=p.y; });
+           const over=prev-(n.y+n.h-8); if(over>0){ let next=n.y+n.h-8; [...list].reverse().forEach(p=>{ p.y=Math.min(p.y,next); next=p.y-12; }); } }
     list.forEach(p=>p.r[p.end==="a"?"y1":"y2"]=p.y);
   });
-  // a straight run beats a jog: if both ends could meet at one height, use it
+  // a straight run beats a jog: slide a port to the other end's height when it stays on its box and keeps clear of its neighbours
+  R.forEach(r=>{ if(r.mode==="h" && r.B.anchor) r.y2=r.B.anchor.y; });
+  for(let pass=0;pass<2;pass++) Object.values(cpts).forEach(list=>list.forEach((p,i)=>{ if(p.r.mode!=="h") return;
+    const mine=p.end==="a"?"y1":"y2", y=p.r[p.end==="a"?"y2":"y1"], n=p.n, at=q=>q.r[q.end==="a"?"y1":"y2"];
+    if(Math.abs(y-p.r[mine])<.5 || y<n.y+6 || y>n.y+n.h-6) return;
+    if((i && at(list[i-1])>y-9) || (i<list.length-1 && at(list[i+1])<y+9)) return;
+    p.r[mine]=y; }));
   R.forEach(r=>{ if(r.mode!=="h") return;
-    if(r.B.anchor){ r.y2=r.B.anchor.y; r.x2=r.B.anchor.x; } else r.x2=r.fwd?r.B.x:r.B.x+r.B.w;
+    if(r.B.anchor) r.x2=r.B.anchor.x; else r.x2=r.fwd?r.B.x:r.B.x+r.B.w;
     r.x1=r.fwd?r.A.x+r.A.w:r.A.x; });
-  // vertical legs: allocate lanes inside each gap; each jogged run may turn near its start or near its end
-  const {cx,CWD}=LCOLS, gi0=g=>clamp(g,0,cx.length-2);
-  R.forEach(r=>{ r.legAt="src"; delete r.ty; });
+  // vertical legs: every jogged run gets a lane of its own inside a gap, ordered so the runs cross as little as possible
+  const {cx,CWD}=LCOLS, gi0=g=>clamp(g,0,cx.length-2), jogged=r=>r.mode==="h" && Math.abs(r.y1-r.y2)>=1;
+  R.forEach(r=>{ r.legAt="src"; });
+  const inside=(y,it)=>y>it.y0+.5&&y<it.y1-.5;
+  // crossings between two legs when p's lane is left of q's: p's run to the right meets q, q's run from the left meets p
+  const pairCost=(p,q)=>inside(p.yr,q)+inside(q.yl,p)+(Math.abs(p.yr-q.yl)<2?8:0); // (and never lie on top of each other)
+  const orderLanes=its=>{ its.sort((a,b)=>a.y0-b.y0||(b.y1-b.y0)-(a.y1-a.y0));
+    for(let pass=0,moved=true;moved&&pass<6;pass++){ moved=false;
+      for(let i=0;i<its.length;i++){ const it=its[i]; let best=0, at=i, d=0;
+        for(let j=i-1;j>=0;j--){ d+=pairCost(it,its[j])-pairCost(its[j],it); if(d<best){ best=d; at=j; } }
+        d=0; for(let j=i+1;j<its.length;j++){ d+=pairCost(its[j],it)-pairCost(it,its[j]); if(d<best){ best=d; at=j; } }
+        if(at!==i){ its.splice(i,1); its.splice(at,0,it); moved=true; } } }
+    its.forEach((it,i)=>it.L=i); return its.length; };
   const allocate=()=>{ const gaps={};
-    const want=(key,x0,x1,y0,y1,r,f="lx")=>{ (gaps[key]=gaps[key]||{x0,x1,items:[]}).items.push({y0:Math.min(y0,y1),y1:Math.max(y0,y1),r,f}); };
+    const want=(key,x0,x1,ya,yb,r)=>{ (gaps[key]=gaps[key]||{x0,x1,items:[]}).items.push({y0:Math.min(ya,yb),y1:Math.max(ya,yb),yl:r.fwd?ya:yb,yr:r.fwd?yb:ya,r}); };
     R.forEach(r=>{
-      if(r.mode==="h" && r.ty!==undefined && r.A.col!==r.B.col){
-        const g1=gi0(r.fwd?r.A.col:r.A.col-1), g2=gi0(r.fwd?r.B.col-1:r.B.col);
-        want("g"+g1,cx[g1]+CWD[g1],cx[g1+1],r.y1,r.ty,r,"lx"); want("g"+g2,cx[g2]+CWD[g2],cx[g2+1],r.ty,r.y2,r,"lx2");
-      } else if(r.mode==="h" && Math.abs(r.y1-r.y2)>=1){
+      if(jogged(r)){
         if(r.A.col===r.B.col) want("pair:"+r.A.id+":"+r.B.id,Math.min(r.x1,r.x2),Math.max(r.x1,r.x2),r.y1,r.y2,r);
         else { const gi=gi0(r.legAt==="src"?(r.fwd?r.A.col:r.A.col-1):(r.fwd?r.B.col-1:r.B.col)); want("g"+gi,cx[gi]+CWD[gi],cx[gi+1],r.y1,r.y2,r); }
       } else if(r.mode==="br"){ const gi=gi0(r.left?r.A.col-1:r.A.col); want("b"+gi+(r.left?"L":"R"),cx[gi]+CWD[gi],cx[gi+1],r.y1,r.y2,r); }
       else if(r.mode==="v"){ want("c"+r.A.col+":"+Math.round(r.A.x),r.A.x+14,r.A.x+r.A.w-14,r.A.y,r.B.y,r); }
     });
-    const laneUp=G=>{ const its=G.items.sort((a,b)=>a.y0-b.y0||(b.y1-b.y0)-(a.y1-a.y0)), end=[];
-      its.forEach(it=>{ const L=end.length; end.push(it.y1); it.L=L; }); return end.length; };
-    const reserve={}; // brackets hug their column; regular legs use what's left of the gap
-    Object.entries(gaps).filter(([k])=>k[0]==="b").forEach(([k,G])=>{ const n=laneUp(G), right=k.endsWith("R"), gk="g"+k.slice(1,-1);
-      G.items.forEach(it=>it.r[it.f]=right?G.x0+8+it.L*8:G.x1-8-it.L*8);
+    const reserve={}; // brackets hug their column, shortest innermost; regular legs use what's left of the gap
+    Object.entries(gaps).filter(([k])=>k[0]==="b").forEach(([k,G])=>{ const n=G.items.length, right=k.endsWith("R"), gk="g"+k.slice(1,-1);
+      G.items.sort((a,b)=>(a.y1-a.y0)-(b.y1-b.y0)).forEach((it,i)=>it.r.lx=right?G.x0+8+i*8:G.x1-8-i*8);
       (reserve[gk]=reserve[gk]||{L:0,R:0})[right?"L":"R"]=n*8+10; });
-    Object.entries(gaps).filter(([k])=>k[0]!=="b").forEach(([k,G])=>{ const n=laneUp(G), rv=reserve[k]||{L:0,R:0};
-      const x0=G.x0+rv.L, x1=G.x1-rv.R, mid=(x0+x1)/2, sp=Math.min(18,Math.max(6,(x1-x0-12)/Math.max(1,n)));
-      G.items.forEach(it=>it.r[it.f]=mid+(it.L-(n-1)/2)*sp);
+    Object.entries(gaps).filter(([k])=>k[0]!=="b").forEach(([k,G])=>{ const n=orderLanes(G.items), rv=reserve[k]||{L:0,R:0}, pad=k[0]==="g"?18:4; // stay off the zone borders
+      const x0=G.x0+Math.max(pad,rv.L), x1=G.x1-Math.max(pad,rv.R), mid=(x0+x1)/2, sp=Math.min(18,Math.max(6,(x1-x0)/Math.max(1,n)));
+      G.items.forEach(it=>it.r.lx=mid+(it.L-(n-1)/2)*sp);
     }); };
   const segOf=r=>{ const H=(y,a,b)=>({o:"h",k:y,a:Math.min(a,b),b:Math.max(a,b),r}), V=(x,a,b)=>({o:"v",k:x,a:Math.min(a,b),b:Math.max(a,b),r});
-    if(r.mode==="h" && r.ty!==undefined) return [H(r.y1,r.x1,r.lx),V(r.lx,r.y1,r.ty),H(r.ty,r.lx,r.lx2),V(r.lx2,r.ty,r.y2),H(r.y2,r.lx2,r.x2)];
-    if(r.mode==="h") return Math.abs(r.y1-r.y2)<1?[H(r.y1,r.x1,r.x2)]:[H(r.y1,r.x1,r.lx),V(r.lx,r.y1,r.y2),H(r.y2,r.lx,r.x2)];
+    if(r.mode==="h") return !jogged(r)?[H(r.y1,r.x1,r.x2)]:[H(r.y1,r.x1,r.lx),V(r.lx,r.y1,r.y2),H(r.y2,r.lx,r.x2)];
     if(r.mode==="br"){ const x1=r.left?r.A.x:r.A.x+r.A.w, x2=r.left?r.B.x:r.B.x+r.B.w; return [H(r.y1,x1,r.lx),V(r.lx,r.y1,r.y2),H(r.y2,r.lx,x2)]; }
     const dn=r.A.y<r.B.y; return [V(r.lx,dn?r.A.y+r.A.h:r.A.y,dn?r.B.y:r.B.y+r.B.h)]; };
+  const crossings=sg=>{ const hs=sg.filter(s=>s.o==="h"), vs=sg.filter(s=>s.o==="v"), out=[];
+    hs.forEach(h=>vs.forEach(v=>{ if(h.r!==v.r && v.k>h.a+1 && v.k<h.b-1 && h.k>v.a+1 && h.k<v.b-1) out.push({x:v.k,y:h.k,h:h.r,v:v.r}); })); return out; };
   const T0=Date.now(); // tidy-up passes get a time budget so very busy sketches stay responsive
-  const clashes=()=>{ if(Date.now()-T0>250) return {n:0,rs:[]}; const sg=R.flatMap(segOf), out=new Set(); let n=0;
+  const clashes=()=>{ if(Date.now()-T0>250) return {n:Infinity,rs:[]}; const sg=R.flatMap(segOf), out=new Set(); let n=0;
     for(let i=0;i<sg.length;i++) for(let j=i+1;j<sg.length;j++){ const p=sg[i],q=sg[j];
       if(p.r===q.r||p.o!==q.o||Math.abs(p.k-q.k)>1.5||Math.min(p.b,q.b)-Math.max(p.a,q.a)<=3) continue; n++; out.add(p.r); out.add(q.r); }
     // a line drawn through a device box reads as if it passes through that device — weigh it heavily
@@ -2645,28 +2660,19 @@ function diagram(){
       const hit=p.o==="h"?(p.k>b.y+2&&p.k<b.y+h-2&&Math.min(p.b,b.x+b.w)-Math.max(p.a,b.x)>4):(p.k>b.x+2&&p.k<b.x+b.w-2&&Math.min(p.b,b.y+h)-Math.max(p.a,b.y)>4);
       if(hit){ n+=4; out.add(p.r); } }));
     return {n,rs:[...out]}; };
+  // turn near the source unless turning near the far end clears a box or saves crossings
   allocate();
-  for(let it=0,c=clashes(); it<0 && c.n; it++){ // keep vertical transitions on the source side for traceable lanes
-    let improved=false;
-    for(const r of c.rs){ if(r.mode!=="h"||Math.abs(r.y1-r.y2)<1||r.A.col===r.B.col) continue;
-      r.legAt=r.legAt==="src"?"tgt":"src"; allocate(); const c2=clashes();
-      if(c2.n<c.n){ c=c2; improved=true; break; } r.legAt=r.legAt==="src"?"tgt":"src"; allocate(); }
-    if(!improved) break;
-  }
-  // detour: drop to a clear horizontal track between rows, cross there, rise to the target
-  for(let it=0,c=clashes(); it<0 && c.n; it++){
-    let improved=false;
-    for(const r of c.rs){ if(r.mode!=="h"||r.A.col===r.B.col||Math.abs(r.A.col-r.B.col)<2) continue;
-      const mid=(r.y1+r.y2)/2, cand=[...new Set(Object.values(N).flatMap(n=>[n.y-10,n.y-16,n.y+n.h+24,n.y+n.h+30]))].sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid)).slice(0,48);
-      for(const ty of cand){ r.ty=ty; allocate(); const c2=clashes(); if(c2.n<c.n){ c=c2; improved=true; break; } }
-      if(improved) break; delete r.ty; allocate(); }
-    if(!improved) break;
-  }
-  // last resort: slide a connection point along a tall block until its run is clear
+  const cost=()=>clashes().n*8+crossings(R.flatMap(segOf)).length;
+  for(let pass=0,c=cost(),better=true;better&&pass<3;pass++){ better=false;
+    for(const r of R){ if(!jogged(r)||Math.abs(r.A.col-r.B.col)<2||Date.now()-T0>200) continue;
+      const was=r.legAt; r.legAt=was==="src"?"tgt":"src"; allocate(); const c2=cost();
+      if(c2<c){ c=c2; better=true; } else r.legAt=was; }
+    allocate(); }
+  // last resort: slide a connection point along its box until its run is clear
   for(let it=0,c=clashes(); it<12 && c.n; it++){
     let improved=false;
     for(const r of c.rs){ if(r.mode!=="h") continue;
-      for(const end of ["y2","y1"]){ const n=end==="y1"?r.A:r.B; if(n.h<=bh+1 || n.anchor) continue;
+      for(const end of ["y2","y1"]){ const n=end==="y1"?r.A:r.B; if(n.anchor) continue;
         const y0=r[end];
         for(const d of [9,-9,18,-18,27,-27,36,-36]){ const y=y0+d; if(y<n.y+8||y>n.y+n.h-8) continue;
           r[end]=y; allocate(); const c2=clashes(); if(c2.n<c.n){ c=c2; improved=true; break; } }
@@ -2684,15 +2690,10 @@ function diagram(){
   });
   Object.values(bundles).forEach(rs=>{ if(rs.length<2) return; const mid=(rs.length-1)/2; rs.forEach((r,i)=>{ const dy=(i-mid)*12; r.y1+=dy; r.y2+=dy; }); });
   // draw
-  const LBL=[];
-  R.forEach(r=>{
+  const LBL=[], Z={control:0,net:1,usb:2,video:3,audio:4}, drawn=new Set(), SG=R.flatMap(segOf), X=crossings(SG);
+  [...R].sort((a,b)=>Z[a.e.k]-Z[b.e.k]).forEach(r=>{
     const e=r.e, [c,da,w]=ST[e.k]; let p, lx, ly;
-    if(r.mode==="h" && r.ty!==undefined){
-      const pts=[[r.x1,r.y1],[r.lx,r.y1],[r.lx,r.ty],[r.lx2,r.ty],[r.lx2,r.y2],[r.x2,r.y2]];
-      p="M"+pts[0].join(" "); for(let i=1;i<pts.length-1;i++){ const [px,py]=pts[i-1],[x,y]=pts[i],[nx,ny]=pts[i+1], k=Math.min(5,Math.hypot(x-px,y-py)/2,Math.hypot(nx-x,ny-y)/2);
-        const ux=Math.sign(x-px),uy=Math.sign(y-py),vx=Math.sign(nx-x),vy=Math.sign(ny-y); p+=` ${ux?"H":"V"}${ux?x-ux*k:y-uy*k} Q${x} ${y} ${x+vx*k} ${y+vy*k}`; }
-      p+=` H${r.x2}`; lx=(r.lx+r.lx2)/2; ly=r.ty; r.pts=pts;
-    } else if(r.mode==="h"){
+    if(r.mode==="h"){
       const {x1,y1,x2,y2}=r;
       if(Math.abs(y1-y2)<1){ p=`M${x1} ${y1} H${x2}`; lx=(x1+x2)/2; ly=y1; r.pts=[[x1,y1],[x2,y1]]; }
       else { const mx=r.lx, k=Math.min(5,Math.abs(y2-y1)/2,Math.abs(mx-x1),Math.abs(x2-mx)), s1=Math.sign(mx-x1)||1, sy=Math.sign(y2-y1), s2=Math.sign(x2-mx)||1;
@@ -2702,6 +2703,9 @@ function diagram(){
       p=`M${x1} ${r.y1} H${r.lx} V${r.y2} H${x2}`; lx=r.lx; ly=(r.y1+r.y2)/2; r.pts=[[x1,r.y1],[r.lx,r.y1],[r.lx,r.y2],[x2,r.y2]];
     } else { const dn=r.A.y<r.B.y, y1=dn?r.A.y+r.A.h:r.A.y, y2=dn?r.B.y:r.B.y+r.B.h; p=`M${r.lx} ${y1} V${y2}`; lx=r.lx; ly=(y1+y2)/2; r.pts=[[r.lx,y1],[r.lx,y2]]; }
     const dash=r.A.optional||r.B.optional?"8 5":da;
+    X.forEach(c=>{ const o=c.h===r?c.v:c.v===r?c.h:null; if(!o||!drawn.has(o)) return; // break the line underneath so a crossing never reads as a joint
+      g+=c.h===r?`<path d="M${c.x-3} ${c.y} h6" stroke="${D.field}" stroke-width="8"/>`:`<path d="M${c.x} ${c.y-3} v6" stroke="${D.field}" stroke-width="8"/>`; });
+    drawn.add(r);
     g+=`<path d="${p}" data-e="${e.a}>${e.b}:${r.mode}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:""} opacity=".9"/>`;
     const lt=e.k==="net"&&e.port?`P${e.port} · ${e.l||"LAN"}`:e.l;
     if(lt && !concept) LBL.push({t:lt,c,segs:segOf(r)});
@@ -2724,6 +2728,8 @@ function diagram(){
   Object.entries(tags).forEach(([id,ts])=>{ const n=N[id], t=[...new Set(ts)].join(", "), tw=Math.min(Math.max(n.w-8,190),t.length*5.4+12); ob(n.x+n.w-tw-2,n.y+n.h+1,tw+4,15); });
   zones.forEach(z=>ob(z.x+8,z.y+4,z.label.length*6.6+10,18));
   ob(W-480,4,480,22); ob(14,4,420,28); // legend, title
+  const LN=SG.map(s=>s.o==="h"?{x:s.a,y:s.k-1,w:s.b-s.a,h:2}:{x:s.k-1,y:s.a,w:2,h:s.b-s.a});
+  zones.forEach(z=>LN.push({x:z.x-1,y:z.y,w:2,h:z.h},{x:z.x+z.w-1,y:z.y,w:2,h:z.h}));
   const PLACED=[];
   const hit=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
   LBL.forEach(L0=>{ const full=place(L0); if(full.bs===0 || !L0.t.includes(" · ")){ commit(L0,full); return; }
@@ -2734,16 +2740,16 @@ function diagram(){
     const w=L.t.length*5.3+6, h=11, cand=[];
     [...L.segs].sort((p,q)=>(q.b-q.a)-(p.b-p.a)).forEach(sg=>{
       const ts=[.5,.3,.7,.15,.85,.05,.95,.4,.6,.22,.78];
-      for(const dist of [0,1,2,3,4,5]) for(const t of ts){   // first hug the line, then step further out
-        if(sg.o==="h"){ const x=sg.a+(sg.b-sg.a)*t; if(sg.b-sg.a<w+6 && t!==.5) continue; const up=[-4,-16,-28,-40,-52,-64][dist], dn=[11,24,36,48,60,72][dist];
-          cand.push({x,y:sg.k+up,anchor:"middle",r:{x:x-w/2,y:sg.k+up-10,w,h}}, {x,y:sg.k+dn,anchor:"middle",r:{x:x-w/2,y:sg.k+dn-9,w,h}}); }
+      for(const dist of [0,1,2,3,4,5]) for(const t of ts){ const far=dist*60; // a label away from its line is easy to misread; first hug the line, then step further out
+        if(sg.o==="h"){ const x=sg.a+(sg.b-sg.a)*t; if(sg.b-sg.a<w+6 && t!==.5) continue; const up=[-6,-17,-28,-40,-52,-64][dist], dn=[13,24,36,48,60,72][dist];
+          cand.push({far,x,y:sg.k+up,anchor:"middle",r:{x:x-w/2,y:sg.k+up-10,w,h}}, {far,x,y:sg.k+dn,anchor:"middle",r:{x:x-w/2,y:sg.k+dn-9,w,h}}); }
         else { const y=sg.a+(sg.b-sg.a)*t; if(sg.b-sg.a<16) continue; const o=[5,14,26,40,56,72][dist];
-          cand.push({x:sg.k+o,y:y+3,anchor:"start",r:{x:sg.k+o-2,y:y-6,w,h}}, {x:sg.k-o,y:y+3,anchor:"end",r:{x:sg.k-o+2-w,y:y-6,w,h}}); }
+          cand.push({far,x:sg.k+o,y:y+3,anchor:"start",r:{x:sg.k+o-2,y:y-6,w,h}}, {far,x:sg.k-o,y:y+3,anchor:"end",r:{x:sg.k-o+2-w,y:y-6,w,h}}); }
       }
     });
     if(!cand.length) return {best:null,bs:1e18};
     let best=null, bs=1e18;
-    for(const cd of cand){ const sc=OB.reduce((a,o)=>a+hit(cd.r,o),0)+(cd.r.x<0||cd.r.x+cd.r.w>W?1e6:0); if(sc<bs){ bs=sc; best=cd; if(sc===0) break; } }
+    for(const cd of cand){ const sc=OB.reduce((a,o)=>a+hit(cd.r,o),0)+LN.reduce((a,o)=>a+hit(cd.r,o),0)*3+cd.far+(cd.r.x<0||cd.r.x+cd.r.w>W?1e6:0); if(sc<bs){ bs=sc; best=cd; if(sc===0) break; } }
     return {best,bs};
   }
   LAST_LAYOUT={N,E,W,H,secs:[],zones,bw,bh,tags:TAGS,labels:PLACED,
@@ -2960,7 +2966,7 @@ function exportDrawio(){
     const A=L.N[rt.a], B=L.N[rt.b]; if(!A||!B||!vid[rt.a]||!vid[rt.b]) return;
     const [c,baseDash,w]=ES[rt.k]||ES.video, da=A.optional||B.optional?"8 5":baseDash, P=rt.pts, [ex,ey]=rel(A,P[0][0],P[0][1]), [nx,ny]=rel(B,P[P.length-1][0],P[P.length-1][1]);
     const way=P.slice(1,-1).map(([px,py])=>`<mxPoint x="${r1(px)}" y="${r1(py)}"/>`).join("");
-    const st=`edgeStyle=none;rounded=1;arcSize=10;html=1;endArrow=none;strokeColor=${c};strokeWidth=${w};${da?`dashed=1;dashPattern=${da};`:""}exitX=${r1(ex*1000)/1000};exitY=${r1(ey*1000)/1000};exitDx=0;exitDy=0;exitPerimeter=0;entryX=${r1(nx*1000)/1000};entryY=${r1(ny*1000)/1000};entryDx=0;entryDy=0;entryPerimeter=0;`;
+    const st=`edgeStyle=none;rounded=1;arcSize=10;jumpStyle=gap;jumpSize=6;html=1;endArrow=none;strokeColor=${c};strokeWidth=${w};${da?`dashed=1;dashPattern=${da};`:""}exitX=${r1(ex*1000)/1000};exitY=${r1(ey*1000)/1000};exitDx=0;exitDy=0;exitPerimeter=0;entryX=${r1(nx*1000)/1000};entryY=${r1(ny*1000)/1000};entryDx=0;entryDy=0;entryPerimeter=0;`;
     cells.push(`<mxCell id="${nid("e")}" value="" style="${st}" edge="1" parent="1" source="${vid[rt.a]}" target="${vid[rt.b]}"><mxGeometry relative="1" as="geometry">${way?`<Array as="points">${way}</Array>`:""}</mxGeometry></mxCell>`);
   });
   // network tags and line labels at the exact spots chosen in the sketch

@@ -255,6 +255,46 @@ def test_mxa902_usb_interface(page):
         assert check(model) == "ANIUSB-MATRIX", undo
 
 
+def test_sketch_lines_are_clean(page):
+    """Lines keep their own lanes, don't step for no reason, stay out of other boxes, and labels stay off lines."""
+    r = page.evaluate("""() => {
+      Object.assign(S.project,{length:32,width:20,seats:14});
+      ['Room PC','Media player','Document camera'].forEach(t=>addSource(t)); addSource(); addDisplay(4);
+      S.displays.forEach(d=>d.dist=80); addCamera(); addCamera(); S.cameras.forEach(c=>c.conn='HDBaseT');
+      S.audio.mics=[{type:'Ceiling array',qty:2},{type:'Gooseneck',qty:2},{type:'Wireless lav',qty:2}];
+      S.conf.farEnd=true; S.conf.avBridge=true; S.audio.program=true; S.audio.assist=true;
+      S.control.type='Touch panel'; S.control.panels=2; routeAll(true); diagram();
+      const L=LAST_LAYOUT, segs=[], bad=[];
+      L.routes.forEach((r,i)=>r.pts.slice(1).forEach((q,j)=>{ const p=r.pts[j], h=Math.abs(p[1]-q[1])<1;
+        segs.push({i,r,h,k:h?p[1]:p[0],a:Math.min(p[h?0:1],q[h?0:1]),b:Math.max(p[h?0:1],q[h?0:1])}); }));
+      const name=s=>s.r.a+'>'+s.r.b, over=(a,b,c,d)=>Math.min(b,d)-Math.max(a,c);
+      segs.forEach(s=>{
+        segs.forEach(t=>{ if(t.i>s.i && t.h===s.h && Math.abs(t.k-s.k)<=1.5 && over(s.a,s.b,t.a,t.b)>3) bad.push('shared lane '+name(s)+' '+name(t)); });
+        Object.values(L.N).forEach(n=>{ if(n.kind==='spk'||n.id===s.r.a||n.id===s.r.b) return;
+          const [k0,k1,a0,a1]=s.h?[n.y,n.y+n.h,n.x,n.x+n.w]:[n.x,n.x+n.w,n.y,n.y+n.h];
+          if(s.k>k0+2 && s.k<k1-2 && over(s.a,s.b,a0,a1)>4) bad.push(name(s)+' through '+n.id); });
+        L.labels.forEach(l=>{ const [k0,k1,a0,a1]=s.h?[l.ry+2,l.ry+9,l.rx+3,l.rx+l.w-3]:[l.rx+3,l.rx+l.w-3,l.ry+1,l.ry+10];
+          if(s.k>k0 && s.k<k1 && over(s.a,s.b,a0,a1)>0) bad.push('label '+l.t+' on '+name(s)); }); });
+      const rows=S.displays.map((d,i)=>L.N['rx'+i]&&L.N['rx'+i].y===L.N['d'+i].y);
+      const cam=L.routes.find(r=>r.a==='cam0'&&r.b==='ctx0');
+      return {bad,rows,camStraight:cam.pts.length===2,routes:L.routes.length};
+    }""")
+    assert r["routes"] > 30 and r["bad"] == [], r
+    assert r["rows"] == [True] * 4 and r["camStraight"], r
+
+
+def test_sketch_extenders_do_not_stack(page):
+    """With no switcher, each source-to-display run has its own Tx/Rx pair; every box must be visible."""
+    r = page.evaluate("""() => {
+      addSource('Room PC'); addSource(); addDisplay(1); addDisplay(1); S.displays.forEach(d=>d.dist=90);
+      S.routing.mode='Direct connection'; routeAll(true); diagram();
+      const ns=Object.values(LAST_LAYOUT.N).filter(n=>n.kind!=='spk'), hits=[];
+      ns.forEach((a,i)=>ns.slice(i+1).forEach(b=>{ if(a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h) hits.push(a.id+'/'+b.id); }));
+      return {hits,rx:ns.filter(n=>/^drx/.test(n.id)).length};
+    }""")
+    assert r == {"hits": [], "rx": 4}, r
+
+
 def test_review_items_link_to_fields(page):
     room(page)
     check = page.evaluate
@@ -323,6 +363,10 @@ if __name__ == "__main__":
         test_aec_warning_only_when_dsp_turned_off(page)
     with app() as page:
         test_mxa902_usb_interface(page)
+    with app() as page:
+        test_sketch_lines_are_clean(page)
+    with app() as page:
+        test_sketch_extenders_do_not_stack(page)
     with app() as page:
         test_review_items_link_to_fields(page)
     with app() as page:
