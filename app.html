@@ -147,6 +147,9 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
   .bom .qty{grid-column:2;grid-row:2;align-self:start;font-weight:700;font-size:1.05rem}
   .bom .nt{grid-column:1/-1;font-size:.8rem;color:var(--mute);padding-top:.2rem}
   .bom .nt:empty{display:none}
+  .bom.cab .full{grid-column:1/-1;font-size:.85rem;color:var(--mute)}
+  .bom.cab .full::before{content:attr(data-h);display:inline-block;min-width:3.4rem}
+  .bom.cab td.c{text-align:right;grid-column:2;grid-row:1}
   .bom .rowtog{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;min-height:36px;margin-top:.3rem;text-align:left}
   .bom .rowtog::after{content:"▾"}.bom .open .rowtog::after{content:"▴"}
   .bom .brow:not(.open) :is(.cat select,.itm>:not(b,.rowtog),.nt){display:none}
@@ -1235,6 +1238,7 @@ Sketch(){
   <div class="diagram" onpointerdown="sketchPanStart(event)" onclick="openSketchViewer()"><div class="diagram-zoom" style="zoom:${S.view.zoom||1}">${diagram()}</div></div><div class="hint noprint">Click to open full-screen; drag with the left mouse button to pan →</div>
   ${S.view.mode!=="Conceptual"?connectionSchedule():""}
   <h3 style="font-size:1rem">Equipment sketch</h3><p class="q">Sizing includes options. Dashed display paths are optional. OFE means owner-furnished equipment.</p>${bom()}
+  ${cableInventory()}
   <div class="noprint">${reviewSummary()}</div>
   <div class="noprint" style="margin-top:1rem"><button class="pri" onclick="savePDF(this)">Download PDF</button> <button onclick="savePNG(this)">Download PNG</button> <button onclick="exportDrawio()">Download .drawio</button> <button onclick="downloadSVG()">Download SVG</button></div>`;
 }};
@@ -2298,6 +2302,90 @@ function connectionSchedule(){
   const rows=E.filter(e=>N[e.a]&&N[e.b]).map(e=>`<tr><td>${esc(e.ref||"")}</td><td>${esc(N[e.a].title)}</td><td>${esc(e.l||e.k)}</td><td>${esc(N[e.b].title)}${e.port?" · P"+e.port:""}</td></tr>`).join("");
   return `<details><summary>Connection schedule</summary><div style="overflow:auto"><table><thead><tr><th>Ref</th><th>Endpoint A</th><th>Signal</th><th>Endpoint B</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
+// ---------- Cable inventory ----------
+// Every physical cable in the room, read from the same connections the sketch draws. Signals that share another cable (Dante, IP control) or use none (RF) are left out.
+// Row: {type,from,to,port,qty,len,patch,note,opt} · len is ft per run, null = not known yet · qty 0 = counted in the other room's list
+function cableList(){
+  const {N,E,avoip}=signalGraph(), rows=[], M=(id,re)=>{ const m=id.match(re); return m?+m[1]:-1; };
+  const srcI=id=>M(id,/^(?:s|enc|tx|utx|rtx)(\d+)(?:_\d+)?$/), dspI=id=>M(id,/^(?:d|rx|dec|drx)(\d+)(?:_\d+)?$/), micI=id=>M(id,/^mic(\d+)$/);
+  const extra=id=>(S.extras||[]).find(x=>"x_"+x.id===id), linkOf=id=>P.links.find(l=>l.id===id);
+  const mic=id=>S.audio.mics[micI(id)], radio=m=>/Wireless/.test(m.type)||/^RF/.test(m.conn||"");
+  const at=id=>{ const i=srcI(id), j=dspI(id); if(i>=0) return S.sources[i].loc==="Equipment rack"?"rack":"s"+i; if(j>=0) return "d"+j;
+    if(mic(id)) return radio(mic(id))?"rack":id; const c=M(id,/^(?:cam|ctx)(\d+)$/); if(c>=0) return "c"+c; return /^(core|da|dspx|audusb|amp|proc|net|usb|avb|hosts|(srx|urx|cap|crx|htx)\d+)$/.test(id)?"rack":id; };
+  const reach=(a,b)=>{ const A=at(a), B=at(b); if(A===B) return {len:null,patch:true}; const far=A==="rack"?B:B==="rack"?A:"", o=/^s\d+$/.test(far)?S.sources[+far.slice(1)]:/^d\d+$/.test(far)?S.displays[+far.slice(1)]:null;
+    return {len:o&&+o.dist>0?+o.dist:null,patch:false}; };
+  const name=id=>{ if(id==="net") return avoip&&N.core?N.core.title:N.net?N.net.title:"Building network"; const m=mic(id), t=N[id].title.replace(/ ×(\d+|TBD)/,"");
+    const g=id.match(/^(enc|dec|tx|rx|utx|urx|srx|htx|ctx|crx|cap|rtx|drx)(\d+)(?:_\d+)?$/), own=g&&N[(/^(enc|tx|utx|urx|srx|rtx)$/.test(g[1])?"s":/^c/.test(g[1])?"cam":"d")+g[2]]; // say which device a transmitter or receiver belongs to
+    return m&&radio(m)?t+" receiver":own?`${t} (${own.title})`:t; };
+  const optional=id=>{ const j=dspI(id), i=M(id,/^htx(\d+)$/), d=S.displays[j>=0?j:i]; if(d) return d.scope==="Optional"; const c=S.cameras[M(id,/^(?:cam|ctx|crx|cap)(\d+)$/)];
+    const k=c?"cam_"+cameraCategory(c):id==="dspx"?"dsp":id.replace(/^(tp|kp)_\d+$/,"$1"); return (S.scope||{})[k]==="Optional"; };
+  const add=(type,a,b,qty,note="",o={})=>{ if(avoip && (a==="core"||b==="core") && type!==CAT) note=[note,b==="core"?"needs an encoder at the switch, confirm":"needs a decoder at the switch, confirm"].filter(Boolean).join(", "); // a network switch has no HDMI or analog jacks
+    rows.push({type,from:name(a),to:name(b),port:"",qty,...reach(a,b),note,opt:optional(a)||(b!=="net"&&optional(b)),...o}); };
+  const CAT="CAT6 (network)", STP="CAT6A shielded (HDBaseT)", LINE="Shielded audio (mic / line)", SPK="Speaker cable (2-conductor)", FIBER="Fiber";
+  const units=id=>{ const m=mic(id), x=extra(id); return Math.max(1,+(m||x||{}).qty||1); };
+  const zones=Math.max(1,+S.audio.zones||1), nSpk=N.spk?N.spk.count:0, powered=/^None/.test(S.audio.amp||"");
+  const needNet=new Set(), onNet=new Set();
+  E.forEach(e=>{ const {a,b}=e; if(!N[a] || (!N[b] && b!=="net")) return;
+    const l=(e.l||"").replace(/\s*[→←].*$/,"").replace(/ · P[\d–]+$/,"").replace(/ ⚠$/,""), port=e.port?"P"+e.port:"", x=extra(a)||extra(b);
+    // connections to another room: one cable, counted in the room that sends it
+    const dl=(S.displays[M(b,/^d(\d+)$/)]||{}).link, sl=(S.sources[M(a,/^s(\d+)$/)]||{}).link, lk=linkOf(dl||sl||(x||{}).link);
+    if(lk){ const via=lk.via, out=dl||(x&&/ to /.test(x.role||"")), type=/^HDBaseT/.test(via)?STP:/^Fiber/.test(via)?FIBER:/^Analog/.test(via)?LINE:CAT;
+      if(/^(Dante|Building network)/.test(via) || /^dec/.test(a)) return; // travels over the network, or already counted up to the decoder
+      const far=N[dl?b:sl?a:"x_"+x.id].title.replace(/^(Network uplink|Audio) (to|from) /,(m,w,d)=>d==="to"?"To ":"From "), here=name(dl?a:sl?b:x&&a==="x_"+x.id?b:a);
+      rows.push({type,from:out?here:far,to:out?far:here,port,qty:out?1:0,len:null,patch:false,note:out?"between rooms":"counted in the sending room's list",opt:false}); return; }
+    if(e.k==="net" || (avoip && e.k==="video" && l==="1 GbE")){ const n=units(a)*(/×2/.test(l)?2:1); onNet.add(a); onNet.add(b);
+      add(x&&/uplink/.test(l)&&/Fiber/.test(x.note)?FIBER:CAT,a,b,n,/PoE\+*/.test(l)?l.match(/PoE\+*/)[0]:"",{port}); return; }
+    if(lineStyle({...e,l})==="netaudio"){ [a,b].forEach(id=>needNet.add(id)); return; }
+    if(e.k==="control"){
+      if(l==="IP"){ needNet.add(b); return; }
+      if(/^tp(_\d+)?$/.test(a)){ needNet.add(a); return; }
+      if(/RS-232/.test(l)) return add("RS-232 serial",a,b,1,l.split(" · ")[0]);
+      if(/^IR/.test(l)) return add("IR emitter",a,b,1,l);
+      if(/^Relay/.test(l)) return add("Relay / contact wire",a,b,1,l);
+      if(l==="contact") return add("Relay / contact wire",a,b,1,"sensor contact");
+      return add("Control cable",a,b,x?units("x_"+x.id):1,"type depends on the model"); }
+    if(e.k==="usb"){
+      if(l==="CAT") return add("CAT6 (USB extender)",a,b,1);
+      if(/^s\d+$/.test(a) && b==="usb" && N["utx"+a.slice(1)]) return; // same cable, already counted through the extender
+      if(l==="USB (Rally Mic Pod)"){ const m2=/Pod 2/.test(N[a].sub||""); return add(m2?"CAT6 (Logitech Link)":"Logitech Mic Pod extension cable",a,b,units(a),"also on the equipment list, order once"); }
+      return add("USB",a,b,mic(a)||x?units(a):1,l==="USB touch"?"touch":l==="USB audio"?"audio":""); }
+    if(e.k==="audio"){
+      if(l==="RF") return;
+      if(mic(b) && /^(USB return|return audio)$/.test(l) && (l==="USB return" || /^2-wire/.test(mic(b).conn||""))) return; // same cable both ways
+      if(l==="USB" || l==="USB/Dante") return add("USB",a,b,mic(a)?units(a):1,l==="USB"?"":"or Dante over the network, depending on the video bar");
+      if(l==="2-wire") return add("2-wire intercom pair",a,b,units(a));
+      if(b==="spk"){ if(powered || a!=="amp") return add(powered?LINE:SPK,a,b,nSpk||zones,powered?"one per powered speaker":"no amplifier in the design, confirm");
+        const low=spkWiring()==="lowz"||l==="low-Z", runs=low?Math.min(nSpk||1e9,lowzChannels()):zones;
+        return add(SPK,a,b,runs,(low?"low-Z":"70 V")+`, ${nSpk?nSpk+" speakers":"speaker count not set"} on ${runs} run${runs>1?"s":""}; add speaker-to-speaker lengths`); }
+      return add(LINE,a,b,mic(a)?units(a):mic(b)?units(b):b==="amp"?(spkWiring()==="lowz"?lowzChannels():zones):x?units("x_"+x.id):1); }
+    // video
+    const t=l==="CAT"||l==="CAT + RS-232"||l==="HDBaseT"?(/^utx/.test(a)?"CAT6 (USB extender)":STP):/^SDI/.test(l)?"SDI coax (RG6)":/^USB-C/.test(l)?"USB-C":!l||/^(HDMI|program out|content|laptop|Video|\?)/.test(l)?"HDMI":l;
+    add(t,a,b,x?units("x_"+x.id):1,l==="CAT + RS-232"?"carries RS-232 too":/program out|content/.test(l)?l:"");
+  });
+  needNet.forEach(id=>{ if(!onNet.has(id) && N[id] && !(extra(id)||{}).link) add(CAT,id,"net",units(id)); });
+  if(N.net && netswQty()>1) rows.push({type:"10G switch uplink (DAC or fiber)",from:name("net"),to:"next switch in the stack",port:"",qty:netswQty()-1,len:null,patch:true,note:"",opt:false});
+  if(+S.infra.midspanQty>0) rows.push({type:CAT,from:"Network switch",to:"Midspan PoE injector",port:"",qty:+S.infra.midspanQty,len:null,patch:true,note:"extra patch, one per injector",opt:false});
+  const order=[...new Set(rows.map(r=>r.type))]; return rows.sort((p,q)=>order.indexOf(p.type)-order.indexOf(q.type));
+}
+function cableTotals(rows){ const t=new Map();
+  rows.forEach(r=>{ if(!r.qty) return; const o=t.get(r.type)||{type:r.type,qty:0,ft:0,patch:0,tbd:0,opt:0}; t.set(r.type,o); o.qty+=r.qty; if(r.patch) o.patch+=r.qty; else if(r.len) o.ft+=r.len*r.qty; else o.tbd+=r.qty; if(r.opt) o.opt+=r.qty; });
+  return [...t.values()]; }
+const cableLen=r=>r.patch?"Short patch":r.len?r.len+" ft":"Measure";
+const cableNote=r=>[r.opt?"optional":"",r.note].filter(Boolean).join(", ");
+const cableSum=o=>[o.ft?o.ft+" ft":"",o.patch?o.patch+" short patch"+(o.patch>1?"es":""):"",o.tbd?o.tbd+" to measure":""].filter(Boolean).join(" + ");
+const CABLE_HELP="Lengths are the distances entered for displays and sources, with no slack added. Dante and IP control share the network cables. Not counted: power cords, the building network uplink and spares.";
+function cableInventory(){ const rows=cableList(); if(!rows.length) return "";
+  const c='class="c"', t=cableTotals(rows);
+  return `<section id="cables"><h3 style="font-size:1rem">Cable inventory</h3><p class="q">${CABLE_HELP}</p>
+  <div style="overflow-x:auto"><table class="bom cab"><tr class="hd"><th>Cable</th><th class="c">Qty</th><th>Length</th></tr>${t.map(o=>`<tr><td><b>${esc(o.type)}</b></td><td ${c}>${o.qty}${o.opt?`<br><span class="q">${o.opt} optional</span>`:""}</td><td class="full" data-h="Length">${cableSum(o)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td ${c}><b>${t.reduce((n,o)=>n+o.qty,0)}</b></td><td></td></tr></table></div>
+  <details><summary>Every cable run</summary><div style="overflow-x:auto"><table class="bom cab"><tr class="hd"><th>Cable</th><th>From</th><th>To</th><th class="c">Qty</th><th>Length (each)</th><th>Notes</th></tr>${rows.map(r=>`<tr><td>${esc(r.type)}</td><td class="full" data-h="From">${esc(r.from)}</td><td class="full" data-h="To">${esc(r.to)}${r.port?" · "+r.port:""}</td><td ${c}>${r.qty||"—"}</td><td class="full" data-h="Length">${cableLen(r)}</td><td class="nt">${esc(cableNote(r))}</td></tr>`).join("")}</table></div></details>
+  <div class="noprint" style="margin-top:.5rem;display:flex;gap:.4rem;flex-wrap:wrap"><button onclick="exportCables()">Download cables (CSV)</button>${P.rooms.length>1?`<button onclick="exportCables(true)">All rooms cables (CSV)</button>`:""}</div></section>`;
+}
+function exportCables(all){ const q=s=>`"${String(s??"").replace(/"/g,'""')}"`, keep=S, kc=P.cur;
+  const lines=[["Room","Cable","From","To","Switch port","Qty","Length each (ft)","Notes"].map(q).join(",")];
+  const room=i=>cableList().forEach(r=>lines.push([roomName(i),r.type,r.from,r.to,r.port,r.qty,r.patch?"short patch":r.len||"measure",cableNote(r)].map(q).join(",")));
+  try{ if(all) P.rooms.forEach((r,i)=>{ S=r.state; P.cur=i; diagram(); room(i); }); else room(kc); } finally { S=keep; P.cur=kc; }
+  dl(new Blob([lines.join("\n")],{type:"text/csv"}),(S.project.name||"av-design")+(all?"-all-rooms":"")+"-cables.csv"); }
 function signalGraph(){
   const IT=items(), has=k=>IT.find(i=>i.key===k);
   const model=k=>{ const i=has(k); if(!i) return ""; const p=pickOf(i); return p?p[0]+" "+p[1]:""; };
@@ -2508,7 +2596,7 @@ function signalGraph(){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
     (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,x.kind==="net"?(/Fiber/.test(x.note)?"SFP uplink":"uplink"):xFn(x,"poe")?"PoE":"LAN"); });
-    link("dspx",port("dsp")||"LAN"); link("audusb",port("audusb")||"PoE · Dante"); link("proc","LAN"); link("avb","stream / control"); link("tp","PoE"); link("sched","PoE");
+    link("dspx",port("dsp")||"LAN"); link("audusb",port("audusb")||"PoE · Dante"); link("proc","LAN"); link("avb","stream / control"); Object.keys(N).filter(id=>/^tp(_\d+)?$/.test(id)).forEach(id=>link(id,"PoE")); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(NET_SRC[x.type]) link("s"+i,NET_SRC[x.type]); });
@@ -2541,7 +2629,7 @@ function signalGraph(){
   const devName=id=>{ let m; if((m=id.match(/^enc(\d+)$/))) return "Encoder · "+(S.sources[+m[1]]||{}).name; if((m=id.match(/^dec(\d+)$/))) return "Decoder · "+(S.displays[+m[1]]||{}).name;
     const n=N[id]; return n?n.title.replace(/ ×\d+/,"").replace(/^DSP · .*/,"DSP"):id; };
   const sw2=[...swEdges.filter(e=>e.k==="video"), ...swEdges.filter(e=>e.k!=="video")];
-  const unitQty=id=>{ let m; if((m=id.match(/^mic(\d+)$/))) return Math.max(1,+(S.audio.mics[+m[1]]||{}).qty||1); if(id==="tp"||id==="kp") return Math.max(1,+S.control.panels||1); return 1; };
+  const unitQty=id=>{ let m; if((m=id.match(/^mic(\d+)$/))) return Math.max(1,+(S.audio.mics[+m[1]]||{}).qty||1); if(id==="tp"||id==="kp") return Math.max(1,+S.control.panels||1); if(/^x_/.test(id)) return Math.max(1,+((S.extras||[]).find(x=>"x_"+x.id===id)||{}).qty||1); return 1; };
   LAST_PORTS=[]; let next=1;
   sw2.forEach(e=>{ const dev=(avoip&&e.a===coreId)?e.b:e.a, q=unitQty(dev), first=next; next+=q;
     e.port=q>1?`${first}–${first+q-1}`:`${first}`;
@@ -3075,6 +3163,20 @@ async function buildPDFBlob(){
     lines.forEach((ls,i)=>ls.forEach((l,j)=>{ x.fillStyle=(i===2&&j>0)||i===4?"#666":"#111"; x.font=(i===2&&j===0)?`600 26px ${FONT}`:`26px ${FONT}`; x.fillText(l,colX[i]+12,y+4+j*34); }));
     y+=rh; x.strokeStyle="#e3e7eb"; x.lineWidth=2; x.beginPath(); x.moveTo(PM,y-6); x.lineTo(PW-PM,y-6); x.stroke();
   });
+  // Cable inventory: totals, then every run
+  const table=(label,cols,rows,bold=0)=>{ const cx=[], cw=cols.map(([,w])=>w*(PW-2*PM)-24); let c0=PM; cols.forEach(([,w])=>{ cx.push(c0); c0+=w*(PW-2*PM); });
+    const hd=()=>{ x.fillStyle="#f0f3f6"; x.fillRect(PM,y,PW-2*PM,52); x.fillStyle="#333"; x.font=`600 26px ${FONT}`; cols.forEach(([t],i)=>x.fillText(t,cx[i]+12,y+12)); y+=62; };
+    if(y+130>PH-PM-40){ x=newPage(); y=head(x,label+" (cont.)"); } hd();
+    rows.forEach((cells,n)=>{ const f=i=>(i===bold?"600 ":"")+`26px ${FONT}`, lines=cells.map((c,i)=>{ x.font=f(i); return wrapText(x,String(c),cw[i]); }), rh=Math.max(...lines.map(l=>l.length))*34+20;
+      if(y+rh>PH-PM-40){ x=newPage(); y=head(x,label+" (cont.)"); hd(); }
+      if(n%2){ x.fillStyle="#fafbfc"; x.fillRect(PM,y-6,PW-2*PM,rh); }
+      x.fillStyle="#111"; lines.forEach((ls,i)=>{ x.font=f(i); ls.forEach((l,j)=>x.fillText(l,cx[i]+12,y+4+j*34)); });
+      y+=rh; x.strokeStyle="#e3e7eb"; x.lineWidth=2; x.beginPath(); x.moveTo(PM,y-6); x.lineTo(PW-PM,y-6); x.stroke(); }); };
+  const cables=cableList();
+  if(cables.length){ x=newPage(); y=head(x,"CABLE INVENTORY"); const t=cableTotals(cables);
+    x.font=`26px ${FONT}`; x.fillStyle="#555"; wrapText(x,CABLE_HELP,PW-2*PM).forEach(l=>{ x.fillText(l,PM,y); y+=34; }); y+=16;
+    table("CABLE INVENTORY",[["Cable",.42],["Qty",.18],["Length",.40]],[...t.map(o=>[o.type,o.qty+(o.opt?` (${o.opt} optional)`:""),cableSum(o)]),["Total",t.reduce((n,o)=>n+o.qty,0),""]]); y+=40;
+    table("CABLE INVENTORY",[["Cable",.22],["From",.21],["To",.23],["Qty",.05],["Length each",.10],["Notes",.19]],cables.map(r=>[r.type,r.from,r.to+(r.port?" · "+r.port:""),r.qty||"—",cableLen(r),cableNote(r)])); }
   // Open items
   const RV=review(), ST=designStatus(RV); const flags=["Design status: "+ST.name+" — "+ST.why,...RV.map(r=>`${r.id} [${r.sev}] ${r.sub}: ${r.text.replace(/<[^>]+>/g,"")}`)].map(t=>t.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"'));
   if(false && flags.length){ // review notes stay in the app, not on the PDF

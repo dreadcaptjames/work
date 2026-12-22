@@ -384,6 +384,56 @@ def test_phone_layout(page):
     assert scope.is_visible()  # stays open after the page redraws
 
 
+def test_cable_inventory(page):
+    check = page.evaluate
+    room(page)
+    rows = lambda: check("cableList()")
+    find = lambda text, a="", b="": [r for r in rows() if text in r["type"] and a in r["from"] and b in r["to"]]
+    # one CAT cable carries HDBaseT and RS-232, and optional displays are marked
+    hdbt = find("HDBaseT")
+    assert [r["qty"] for r in hdbt] == [1, 1], rows()
+    assert all(r["patch"] for r in find("RS-232")) and "RS-232" in hdbt[0]["note"]
+    assert [r["opt"] for r in hdbt] == [False, True]
+    assert find("SDI", "Camera 1")
+    # Dante is on the network cable, never a cable of its own; the analog feed is
+    assert not any("Dante" in r["type"] for r in rows())
+    check("()=>{ S.audio.mics.push({type:'Custom audio device',name:'Wall box',conn:'Dante',qty:2}); render(); }")
+    assert [(r["type"], r["qty"]) for r in find("", "Wall box")] == [("CAT6 (network)", 2)], rows()
+    # a known distance goes on the long leg only
+    check("()=>{ S.displays[0].dist='80'; render(); }")
+    assert find("HDBaseT", "Display 1")[0]["len"] == 80 and find("HDMI", "", "Display 1")[0]["patch"]
+    # every unit is counted, each panel has a port
+    check("()=>{ S.audio.mics[0].qty=3; S.audio.mics.push({type:'Gooseneck',qty:2}); S.control.type='Touch panel'; S.control.panels=3; render(); }")
+    assert find("Shielded audio", "Ceiling array")[0]["qty"] == 3 and find("Shielded audio", "Gooseneck")[0]["qty"] == 2
+    assert len(find("network", "Touch panel")) == 3
+    # drawing choices do not change the list
+    base = rows()
+    for mode in ("Conceptual", "Detailed"):
+        for paths in ("Matching references", "Draw every path"):
+            check("([m,p])=>{ S.view.mode=m; S.view.paths=p; render(); }", [mode, paths])
+            assert rows() == base, (mode, paths)
+    # last section of the sketch step, and in the PDF and CSV
+    assert check("()=>{ const c=document.querySelector('#cables'), b=[...document.querySelectorAll('#view table.bom')][0]; return !!(b.compareDocumentPosition(c)&4) && c.textContent.includes('Every cable run'); }")
+    assert check("""async()=>{ const seen=[], f=CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText=function(t,...a){ seen.push(t); return f.call(this,t,...a); };
+      try{ await buildPDFBlob(); } finally { CanvasRenderingContext2D.prototype.fillText=f; }
+      const at=l=>seen.findIndex(t=>t.startsWith(l)); return at("CABLE INVENTORY")>at("EQUIPMENT LIST") && at("EQUIPMENT LIST")>=0; }""")
+    csv = check("""async()=>{ let b; const k=dl; dl=(x)=>b=x; try{ exportCables(); } finally { dl=k; } return b.text(); }""")
+    assert len(csv.splitlines()) == len(base) + 1 and '"80"' in csv
+
+
+def test_cables_between_rooms(page):
+    check = page.evaluate
+    check("""()=>{ addSource("Room PC"); addDisplay(1); routeAll(true); window.prompt=()=>"Overflow"; addRoom(); addSource("Room PC"); addDisplay(1); routeAll(true);
+      const [f,t]=P.rooms.map(r=>r.id), L=(what,via,src,dst)=>addLink({from:f,to:t,what,via,src,dst,note:""});
+      L("Video + audio","HDBaseT","all","all"); L("Audio","Dante / network audio","program","speakers"); L("Audio","Analog audio","program","speakers"); L("Network (switch uplink)","Fiber (SFP)","",""); }""")
+    per = check("P.rooms.map((r,i)=>{ S=r.state; P.cur=i; diagram(); return cableList().filter(c=>/room/.test(c.note)); })")
+    kinds = [[(r["type"].split(" ")[0], r["qty"]) for r in rows] for rows in per]
+    # each shared cable is bought once, and Dante adds none
+    assert sorted(kinds[0]) == [("CAT6A", 1), ("Fiber", 1), ("Shielded", 1)], per
+    assert sorted(kinds[1]) == [("CAT6A", 0), ("Fiber", 0), ("Shielded", 0)], per
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -423,4 +473,8 @@ if __name__ == "__main__":
         test_step_checkmarks(page)
     with app() as page:
         test_phone_layout(page)
+    with app() as page:
+        test_cable_inventory(page)
+    with app() as page:
+        test_cables_between_rooms(page)
     print("Room routing and export checks passed")
