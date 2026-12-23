@@ -709,6 +709,36 @@ def test_sketch_lines_keep_clear_of_boxes(page):
     assert near["usb"] == 2 and not near["out"], near
 
 
+def test_analog_sources_are_wired(page):
+    check = page.evaluate("""() => {
+      const src=(name,type,o={})=>S.sources.push({id:uid(),name,type,loc:"Equipment rack",audio:true,...o});
+      addDisplay(1); addSource("Room PC");
+      src("Deck","VHS / VCR"); src("Panel","Custom…",{custom:"Aux panel",conn:"Composite",loc:"Lectern",dist:60}); src("Records","Turntable / record player");
+      S.audio.program=true; S.audio.speakers="Ceiling"; S.audio._spkSet=true; S.audio.speakerCount=4; routeAll(true);
+      const edges=()=>signalGraph().E.map(e=>[e.a,e.b,e.l].join("|")), qty=k=>(items().find(i=>i.key===k)||{}).qty||0, text=()=>review().map(r=>r.text);
+      const out={edges:edges(), qty:[qty("phono"),qty("media_scaler")], cables:cableList().map(c=>[c.type,c.from,c.to].join("|")), text:text(), inputs:videoInputs()};
+      go(STEPS.indexOf("Sources")); out.menu=[...document.querySelectorAll('[data-k$=".mediaPath"]')].map(e=>e.value); out.transport=!!document.querySelector('[data-k="sources.3.tx"]');
+      S.picks.media_scaler=NONE; S.picks.phono=NONE; out.off=text().filter(t=>/is set to None/.test(t)); out.offEdges=edges();
+      out.labels=[/^Scaler is set/,/^Phono preamp is set/].map(re=>{ const R=review(), r=R.find(x=>re.test(x.text)), f=gearFixes(r,R)[0]; if(f) applyGearFix(r.id,f.id); return f&&f.label; });
+      out.back=[qty("phono"),qty("media_scaler")];
+      S.picks={}; S.sources[3].mediaPath="Built-in line output"; out.line=edges(); out.linePhono=qty("phono");
+      S.audio.speakers="None"; S.audio.speakerCount=""; out.lost=text().filter(t=>/^Record player/.test(t));
+      return out; }""")
+    e = check["edges"]
+    assert "s1|sc1|Composite + audio" in e and "sc1|core|HDMI + audio" in e, e
+    assert "s2|sc2|Composite + audio" in e and "sc2|tx2|HDMI + audio" in e, e
+    assert "s3|ph3|phono" in e and "ph3|dspx|analog audio" in e, e
+    assert not any(x.startswith("s3|core") for x in e), e
+    assert check["qty"] == [1, 2] and check["inputs"] == 3, check
+    assert "Composite video cable|Deck|Scaler (Deck)" in check["cables"], check["cables"]
+    assert not any("Records isn't routed" in t or t.startswith("Record player") for t in check["text"]), check["text"]
+    assert check["menu"] == ["Composite → HDMI scaler", "Phono → preamp → line audio"] and not check["transport"], check
+    assert len(check["off"]) == 2 and "s1|core|Composite + audio" in check["offEdges"], check
+    assert check["back"] == [1, 2], (check["back"], check["labels"])
+    assert "s3|dspx|analog audio" in check["line"] and check["linePhono"] == 0, check
+    assert check["lost"], check
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -768,4 +798,6 @@ if __name__ == "__main__":
         test_custom_gear_defaults_to_source(page)
     with app() as page:
         test_soundbar_is_wired(page)
+    with app() as page:
+        test_analog_sources_are_wired(page)
     print("Room routing and export checks passed")
