@@ -784,6 +784,35 @@ def test_network_switch_has_enough_ports(page):
     assert result == [], result
 
 
+def test_network_switch_covers_poe_load(page):
+    """The automatic switch can power everything plugged into it, and one that cannot is flagged."""
+    result = page.evaluate("""() => { const bad = [], txt = r => r.text.replace(/<[^>]+>/g, '');
+      const room = (eco, n) => { const s = blank(); P.rooms[P.cur].state = s; S = s; S.infra.eco = eco; S.routing.mode = 'AV over IP';
+        for (let i = 0; i < n; i++) { addSource('Room PC'); addDisplay(1); }
+        S.audio.mics.push({type: 'Ceiling array', qty: 2}); routeAll(true); };
+      const sw = () => items().find(i => i.key === 'netsw');
+      for (const eco of ['auto', 'crestron', 'extron', 'qsys']) for (const n of [1, 3, 4, 6, 9, 12, 16, 18, 24]) {
+        room(eco, n); const it = sw(), m = pickOf(it)[1], sp = SPEC[m]; diagram();
+        const each = eco === 'qsys' ? 45 : 30, load = 2 * n * each, tag = [eco, n, m, 'x' + it.qty, load].join(' ');
+        if (!(sp.budget * it.qty >= load)) bad.push('budget: ' + tag);
+        if (eco === 'qsys' && !(sp.portw >= 45)) bad.push('PoE++ port: ' + tag);
+        if (review().some(r => /undersized.*PoE/.test(txt(r)))) bad.push('automatic pick flagged: ' + tag);
+        if (!/about \\d+ W/.test(it.note)) bad.push('no watts in the note: ' + tag);
+      }
+      // enough ports, not enough watts
+      room('auto', 9); S.picks.netsw = 'Netgear GSM4230P';
+      const r = review().find(r => /GSM4230P .*undersized.*W of PoE load/.test(txt(r)));
+      if (!r) bad.push('hand-picked switch not flagged'); else if (!/applyGearFix/.test(fixButton(r, review()))) bad.push('no fix button');
+      S.infra.midspanQty = 12; if (review().some(r => /GSM4230P .*undersized/.test(txt(r)))) bad.push('injectors not counted');
+      // a custom switch
+      room('auto', 9); S.picks.netsw = CUSTOM; S.custom = {netsw: {brand: 'A', model: 'B', spec: {ports: 48, poe: 48, budget: 300}}};
+      const c = review().find(r => /but only 300 W of PoE budget/.test(txt(r)));
+      if (!c || c.sev !== 'CRITICAL') bad.push('custom switch not flagged'); else if (!/applyGearFix/.test(fixButton(c, review()))) bad.push('no fix button for the custom switch');
+      S.custom.netsw.spec.budget = 1000; if (review().some(r => /W of PoE budget/.test(txt(r)))) bad.push('big custom switch flagged');
+      return bad; }""")
+    assert result == [], result
+
+
 def test_direct_video_runs_clear_of_every_box(page):
     """A source wired straight to a display, or over HDBaseT, is never drawn through a box it does not connect to."""
     hits = page.evaluate("""() => {
@@ -872,4 +901,6 @@ if __name__ == "__main__":
         test_direct_video_runs_clear_of_every_box(page)
     with app() as page:
         test_network_switch_has_enough_ports(page)
+    with app() as page:
+        test_network_switch_covers_poe_load(page)
     print("Room routing and export checks passed")
