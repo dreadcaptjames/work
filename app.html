@@ -874,7 +874,7 @@ function netOk(m,proto){ const s=protos(m); if(!s||proto==="Analog only") return
 const AUDIO_OUT=new Set(["HD-MD2X1-8K","HD-MD4X1-4KZ-E","HD-MD4X2-4KZ-E","HD-PS401","HD-PS402","HD-PS622","IN1604","IN1606","IN1608 xi","DTP3 CrossPoint 42","VS-411X","AT-UHD-SW-510W","AT-OME-PS62"]);
 function noDspAudioPath(){ // where speaker audio comes from when there is no DSP
   const c=items().find(i=>i.key==="core"); if(!c) return {from:"display",ok:false};
-  if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
+  if(hasFix("deembed")) return {from:"core",ok:true,dx:true}; if(blindC("core")) return {from:"core",ok:null}; return {from:"core",ok:AUDIO_OUT.has(pickOf(c)[1])}; }
 const AEC_CAP = {
   "DMP 64 Plus C AT": 6, "DMP 128 Plus C AT": 12,"ANIUSB-MATRIX":"codec","TesiraFORTÉ X 400":4,"TesiraFORTÉ X 800":8,"P300-IMX":8,"Core Nano":"sw","Core 8 Flex":"sw","Core 110f":"sw","Core 24f":"sw","Core 510i":"sw"};
 // Network port by model. Absent = no network connection on that model.
@@ -1266,7 +1266,7 @@ function addSource(t="Laptop (HDMI/USB-C)"){ const k=S.sources.length+1; S.sourc
 function addCamera(q){ const k=S.cameras.length+1; q=q||["Camera","PTZ","Front wall","Whole room"];
   S.cameras.push({id:uid(),name:q[0]+(q[0]==="Camera"?" "+k:""),type:q[1],mount:q[2],purpose:q[3],conn:q[1].startsWith("Video bar")||q[1]==="Fixed wide"?"USB":"IP / NDI",tracking:q[1].startsWith("Intelligent")}); barSpeakerDefault(); save(); render(); }
 function hasBar(){ return S.cameras.some(c=>c.type.startsWith("Video bar")); }
-function del(path,i){ const keys=path.split("."); let o=S; keys.forEach(k=>o=o[k]); o.splice(i,1); save(); render(); }
+function del(path,i){ const keys=path.split("."); let o=S; keys.forEach(k=>o=o[k]); if(path==="cameras") S.extras=(S.extras||[]).filter(x=>!["usbext:"+o[i].id,"camenc:"+o[i].id].includes(x.fix)); o.splice(i,1); save(); render(); }
 function toggleRoute(s,d,v){ S.routes[s+"|"+d]=v; save(); render(); }
 function routeAll(v){ S.sources.forEach(s=>roomDisplays().forEach(d=>S.routes[s.id+"|"+d.id]=v)); save(); render(); }
 function localDisplay(d){ return !d.link && d.role==="Dedicated PC monitor"; }
@@ -1332,16 +1332,16 @@ function checks(){
   { const ns=items().find(i=>i.key==="netsw"), sp=ns&&customSpec(ns); if(sp && typeof LAST_PORTS!=="undefined"){ const need=LAST_PORTS.length, pe=LAST_PORTS.filter(x=>/PoE/i.test(x.label||x.type||"")).length;
     if(sp.poe!==""&&sp.poe!=null && pe>+sp.poe) n.push(`Network switch: ${pe} PoE devices but only ${sp.poe} PoE ports.`); } }
   if(!needsDSP() && items().some(i=>i.key==="amp") && !(S.conf.usbBridge&&(S.audio.dsp==="USB bridge handles it"||usbBridgeIsDsp())) && !micUsbItem()){ const pth=noDspAudioPath();
-    if(pth.from==="core" && pth.ok) n.push("No DSP: speaker audio comes from the switcher's analog audio output straight to the amp — volume is set at the switcher or amp, with no EQ or mic mixing.");
+    if(pth.from==="core" && pth.ok) n.push("No DSP: speaker audio comes from the "+(pth.dx?"HDMI audio de-embedder":"switcher's analog audio output")+" straight to the amp — volume is set at the switcher or amp, with no EQ or mic mixing.");
     else if(pth.from==="core") n.push("No DSP: the amp needs an audio feed — confirm the switcher has an analog audio output, or add an HDMI audio de-embedder (e.g. Extron HAE 100 4K PLUS) between switcher and amp.");
     else n.push("No DSP and no switcher: feed the amp from the display's audio output or an HDMI audio de-embedder, or use the display speakers."); }
   { const pr=audioNet(), dev=audioNetDevices(), forced=S.audio.net&&S.audio.net!=="auto", hub=hubModel();
     if(dev.length && pr!=="Analog only"){
       dev.forEach(([role,m])=>{ const ps=protos(m);
         const lp = forced ? (netOk(m,pr)?pr:null) : (m===hub ? (netOk(m,pr)||[...ps].length?pr:null) : linkProto(m,hub));
-        if(lp){ if(lp==="Dante" && !ps.has("Dante") && ps.has("Dante*")) n.push(`${esc(m)} (${esc(role)}) needs the Q-SYS Software-based Dante license to talk to the Dante gear — 8×8 is included on most Cores; confirm the channel count.`);
+        if(lp){ if(lp==="Dante" && !ps.has("Dante") && ps.has("Dante*") && !hasFix("dantelic")) n.push(`${esc(m)} (${esc(role)}) needs the Q-SYS Software-based Dante license to talk to the Dante gear — 8×8 is included on most Cores; confirm the channel count.`);
           if(!forced && m!==hub && lp!==pr) n.push(`${esc(m)} (${esc(role)}) connects over ${lp}; the DSP bridges it to ${pr}.`);
-          if(lp==="Dante" && hub && m!==hub && (protos(hub)||new Set()).has("Dante*") && !(protos(hub)||new Set()).has("Dante") && !n.some(x=>x.includes("Software-based Dante"))) n.push(`${esc(hub)} needs the Q-SYS Software-based Dante license to receive ${esc(m)} — 8×8 is included on most Cores; confirm the channel count.`);
+          if(lp==="Dante" && !hasFix("dantelic") && hub && m!==hub && (protos(hub)||new Set()).has("Dante*") && !(protos(hub)||new Set()).has("Dante") && !n.some(x=>x.includes("Software-based Dante"))) n.push(`${esc(hub)} needs the Q-SYS Software-based Dante license to receive ${esc(m)} — 8×8 is included on most Cores; confirm the channel count.`);
           return; }
         const fix = pr==="Dante" && ps.has("AES67") ? "it can meet the Dante gear over AES67 — enable AES67 on the Dante devices, or pick a Dante model"
           : ps.has("AVB / Milan") && !ps.has("Dante") ? "Biamp AVB gear needs a TesiraFORTÉ X or TesiraCONNECT TC-5D to bridge AVB ↔ Dante, or pick a "+pr+" model"
@@ -1368,7 +1368,7 @@ function checks(){
   S.sources.forEach(s=>{ if(!routed().some(r=>r[0]===s.id)) n.push(`${esc(s.name)} isn't routed anywhere.`); });
   if(S.conf.farEnd && !S.cameras.length) n.push("Room joins video calls but no cameras are listed.");
   if(S.conf.farEnd && !S.audio.mics.length && !hasBar()) n.push("Room joins video calls but no microphones are listed.");
-  if(S.audio.speech && S.audio.mics.some(m=>m.type==="Ceiling array")) n.push("Speech reinforcement with ceiling mics is prone to feedback — review gain-before-feedback.");
+  if(S.audio.speech && S.audio.mics.some(m=>m.type==="Ceiling array") && !presenterMic()) n.push("Speech reinforcement with ceiling mics is prone to feedback — review gain-before-feedback.");
   if(aecOn()){
     const dsp=needsDSP(), dItem=items().find(i=>i.key==="dsp");
     if(!dsp && !hasBar() && usbBridgeIsDsp()) {} // mic-onboard IntelliMix AEC covers it
@@ -1392,18 +1392,18 @@ function checks(){
   { const cm=S.audio.mics.find(m=>m.type==="Ceiling array"), it=items().find(i=>i.catKey==="mic_ceiling");
     if(cm && it && roomArea()){ const cov=(SPEC[pickOf(it)[1]]||{}).cov; if(cov){ const want=Math.ceil(roomArea()/cov);
       if(false && want>(+cm.qty||1)) n.push(`Ceiling mics: ${roomArea()} sq ft needs about ${want} × ${esc(pickOf(it)[1])} (~${cov} sq ft each) — ${+cm.qty||1} listed.`); } } }
-  if(S.audio.assist) n.push("Assistive listening: confirm ADA receiver quantity for occupancy.");
+  if(S.audio.assist && !hasReceivers()) n.push("Assistive listening: confirm ADA receiver quantity for occupancy.");
   // audio engineering rules
   { const it=items(), has=k=>it.some(i=>i.key===k), a=S.audio, ceil=S.project.ceiling||"Unknown";
     if(has("spk") && a.speakers==="Ceiling" && ceil==="Open / exposed") n.push("[M|Audio] Open ceiling with ceiling speakers — use pendant or surface-mount speakers instead (or confirm a hard lid / back-can mounting).");
-    if(a.mics.some(m=>m.type==="Ceiling array") && /Open|Hard/.test(ceil)) n.push(`[M|Audio] Ceiling mics in a ${ceil.toLowerCase()} ceiling — add the hanging or flush-mount kit, and confirm mounting height (most arrays are rated for ~6–10 ft above talkers).`);
+    if(a.mics.some(m=>m.type==="Ceiling array") && /Open|Hard/.test(ceil) && !hasFix("micmount")) n.push(`[M|Audio] Ceiling mics in a ${ceil.toLowerCase()} ceiling — add the hanging or flush-mount kit, and confirm mounting height (most arrays are rated for ~6–10 ft above talkers).`);
     if(has("spk") && a.speakers==="Ceiling" && ceilH()>14) n.push(`[M|Audio] ${ceilH()} ft ceiling — standard ceiling speakers lose intelligibility this high; consider pendants or a longer-throw ceiling model.`);
     const wl=a.mics.filter(m=>/^Wireless/.test(m.type)).reduce((t,m)=>t+(+m.qty||1),0);
-    if(wl) n.push(`[${wl>4?"M":"L"}|Audio] ${wl} wireless mic channel${wl>1?"s":""} — coordinate frequencies on site${wl>4?"; over 4 channels add antenna distribution and remote antennas":""}.`);
+    const ant=wl>4 && !hasFix("antenna"); if(wl) n.push(`[${ant?"M":"L"}|Audio] ${wl} wireless mic channel${wl>1?"s":""} — coordinate frequencies on site${ant?"; over 4 channels add antenna distribution and remote antennas":""}.`);
     if(has("dsp") && a.mics.reduce((t,m)=>t+(+m.qty||1),0)>1) n.push("[L|Audio] Multiple mics: use the DSP's automixer (gain sharing) so only active talkers are open.");
     if(has("amp") && spkWiring()==="lowz") n.push(`[M|Audio] Low-impedance speakers: confirm the amp has ${lowzChannels()} channel${lowzChannels()>1?"s":""} rated at 4 Ω and keep 70 V taps out of this zone.`);
     if(+a.zones>1 && !needsDSP()) n.push(`[H|Audio] ${a.zones} audio zones but no DSP — zones need a DSP (or a multi-channel amp with its own routing) to set levels per zone.`);
-    if(dispBehavior()==="wall") n.push("[H|Video] Video wall: specify the processor for the wall's tile count, resolution and bezel compensation — it's a placeholder line until chosen.");
+    if(dispBehavior()==="wall" && !customModel("vwp")) n.push("[H|Video] Video wall: specify the processor for the wall's tile count, resolution and bezel compensation — it's a placeholder line until chosen.");
     if(has("proc") && ctlSimple()) n.push("[L|Control] Simple room — check whether the switcher's built-in control or a MediaLink-style keypad can replace the processor.");
     { const c=it.find(i=>i.key==="core"); if(c && c.catKey==="matrix" && S.infra.eco==="crestron" && (S.sources.length>8||needOuts()>8)) n.push(`[M|Video] Crestron's current list has no matrix larger than 8×8 (the DM-MD card frames are discontinued) — for ${S.sources.length}×${needOuts()} use DM NVX (set Switching to AV over IP), or a matrix from another brand.`); }
     { const b=it.find(i=>i.catKey==="cam_bar"); if(b){ const m=pickOf(b)[1]; if(m&&!(SPEC[m]&&SPEC[m].len)) n.push(`[M|Cameras] ${m}: the manufacturer gives no rated room depth — confirm it covers a ${+S.project.length?S.project.length+" ft":"this"} room before specifying.`); } }
@@ -1413,7 +1413,7 @@ function checks(){
     if(tvRemote()){ if(tvRemoteOK()){ n.push(`[M|Video] TV remote control: confirm the display has ${S.sources.length} free HDMI inputs${+S.control.tvInputs?"":` (${tvInputs()} assumed)`} and that each source's cable reaches it (USB-C laptops need a USB-C cable or adapter at the display).`);
         n.push("[L|Audio] Audio comes from the display's speakers, or its audio out to a soundbar/amp — volume is on the TV remote."); }
       else n.push(`[H|Control] TV remote can't switch sources here: ${tvRemoteWhy()} Use auto-switching on the switcher, or add a simple keypad.`); }
-    S.cameras.forEach((c,ci)=>{ const cm=camModel(ci); if(/(^|\b)(L1|UC-CAM-L1)$/.test(cm)) return; if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") ) n.push(`[M|Cameras] ${esc(camName(c))}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
+    S.cameras.forEach((c,ci)=>{ const cm=camModel(ci); if(/(^|\b)(L1|UC-CAM-L1)$/.test(cm)) return; if(c.conn==="USB" && !/Display|Front/i.test(c.mount||"") && !hasFix("usbext:"+c.id)) n.push(`[M|Cameras] ${esc(camName(c))}: USB camera on the ${esc((c.mount||"").toLowerCase()||"wall")} — passive USB tops out around 16 ft (USB 2.0) / 10 ft (USB 3); add a USB extender or active cable to reach the PC or USB bridge.`); });
     if(S.displays.some(d=>d.type==="Interactive display") && !S.sources.some(x=>x.type==="Room PC"||/Laptop/i.test(x.type))) n.push("[M|Video] Interactive display with no PC or laptop listed — touch needs a USB connection back to a computer.");
     S.displays.forEach(d=>{ const mt=mountType(d); if(MOUNT_CAT[mt]&&!mt.startsWith("Projector")&&!+d.size) n.push(`[M|Mounting] ${esc(d.name)}: screen size not set — the mount is sized for a 65" display.`);
       if(mt==="Ceiling"||mt.startsWith("Projector")) n.push(`[M|Mounting] ${esc(d.name)}: ceiling mount — confirm structure above the ceiling and the drop length for the extension column.`);
@@ -1492,18 +1492,168 @@ function camFixes(i){
     S.conf.avBridge=true; S.picks.avb=f.id==="qsys"?"Q-SYS I/O-USB Bridge":"Vaddio EasyIP Mixer";
     if(S.routing.mode==="AV bridge") S.routing.mode="auto";
     cs.forEach(x=>x.target="Auto"); }})); }
+// ---- One-tap gear fixes on the Review list ----
+// Each rule lists gear that could close an item. A fix is only offered after trying it on a copy of the room.
+const hasFix=k=>(S.extras||[]).some(x=>x.fix===k && S.picks["x_"+x.id]!==NONE);
+// ADA 2010 table 219.3: listening receivers for the seat count (0 = seats unknown)
+function adaReceivers(){ const n=+S.project.seats||0; return !n?0:n<=50?2:n<=500?2+Math.ceil((n-50)/25):n<=1000?20+Math.ceil((n-500)/33):n<=2000?35+Math.ceil((n-1000)/50):55+Math.ceil((n-2000)/100); }
+const fixNode=k=>{ const x=(S.extras||[]).find(x=>x.fix===k); return x?"x_"+x.id:""; };
+const hasReceivers=()=>!!adaReceivers() && (S.extras||[]).some(x=>x.fix==="aldrx" && S.picks["x_"+x.id]!==NONE && (+x.qty||1)>=adaReceivers());
+const customModel=k=>S.picks[k]===CUSTOM && !!((S.custom||{})[k]||{}).model;
+const presenterMic=()=>S.audio.mics.some(m=>/^Wireless|Gooseneck/.test(m.type));
+function gearRules(r){
+  const t=r.text, k=reviewTarget(r).k, out=[], add=(label,apply,o={})=>out.push({label,apply,...o});
+  const it=key=>items().find(i=>i.key===key), nm=key=>{ const i=it(key), p=i&&pickOf(i); return p&&p[1]?[p[0],p[1]].filter(Boolean).join(" "):""; };
+  const a_=s=>s&&(/^[AEIO]|^LG|^NEC/.test(s)?"an ":"a ")+s, addNm=(key,tail="")=>()=>{ const n=nm(key); return n&&"Add "+(/speakers$/.test(tail)?n:a_(n))+tail; };
+  const at=(arr,re)=>{ const m=k.match(re); return m?arr[+m[1]]:null; }; // fixes run on a copy first, so apply() looks things up by id
+  const camId=(at(S.cameras,/^cameras\.(\d+)\./)||{}).id, dispId=(at(S.displays,/^displays\.(\d+)\./)||{}).id;
+  const srcId=(at(S.sources,/^sources\.(\d+)\./)||S.sources.find(s=>t.replace(/^Assumed: /,"").startsWith(esc(s.name)+":")||t.startsWith(esc(s.name)+" "))||{}).id;
+  const cam=()=>S.cameras.find(c=>c.id===camId), disp=()=>S.displays.find(d=>d.id===dispId), src=()=>S.sources.find(s=>s.id===srcId);
+  const unpick=(...ks)=>ks.forEach(x=>{ delete S.picks[x]; });
+  const addSrc=(type,loc)=>{ const s={id:uid(),name:type.split(" (")[0]+" "+(S.sources.length+1),type,loc,audio:true}; S.sources.push(s); roomDisplays().forEach(d=>S.routes[s.id+"|"+d.id]=true); };
+  const roomPC=()=>addSrc("Room PC","Equipment rack"), laptop=()=>addSrc("Laptop (HDMI/USB-C)","Table");
+  const addCam=(type,conn,mount="Front wall")=>{ S.cameras.push({id:uid(),name:"Camera "+(S.cameras.length+1),type,mount,purpose:"Whole room",conn,tracking:false}); barSpeakerDefault(); };
+  const bar=()=>addCam("Video bar (camera + mics + speakers)","USB","Display (top/bottom)");
+  const mic=(type,qty=1)=>S.audio.mics.push({type,qty});
+  const extra=(fix,cat,role,brand,model,desc,qty=1)=>{ S.extras=(S.extras||[]).filter(x=>x.fix!==fix); S.extras.push({id:uid(),cat,role,brand,model,desc,qty,note:"",routes:[],fix}); };
+  const custom=(key,brand,model,desc)=>{ S.picks[key]=CUSTOM; S.custom=S.custom||{}; S.custom[key]={...(S.custom[key]||{}),brand,model,desc}; };
+  const mode=m=>{ S.routing.mode=m; unpick("core"); };
+  // other models for a line that have the capacity, smallest first
+  const swap=(key,ok=()=>true,o={})=>{ const i=it(key); if(!i||i.extra||i.catKey==="custom") return; const now=pickOf(i)[1];
+    choices(i.catKey).filter(p=>p[1]!==now && ok(p) && fits(i,p)!==false).sort((a,b)=>(fits(i,a)===null)-(fits(i,b)===null) || (slack(i,a)??99)-(slack(i,b)??99)).slice(0,3).forEach(p=>add("Use "+a_(p[0]+" "+p[1]),()=>{ S.picks[key]=p[0]+" "+p[1]; },o)); };
+  const dsp=()=>{ add(addNm("dsp"),()=>{ S.audio.dsp="auto"; unpick("dsp"); }); add(addNm("dsp"),()=>{ S.audio.dsp="Open-architecture DSP"; unpick("dsp"); }); };
+  const deembed=()=>{ if(it("core")) add("Add an HDMI audio de-embedder (Extron HAE 100 4K PLUS)",()=>extra("deembed","Audio","HDMI audio de-embedder","Extron","HAE 100 4K PLUS","Takes analog audio off the switcher's HDMI output for the room speakers")); };
+  const audioSwitch=()=>{ const n=it("core"); if(n&&!AUDIO_OUT.has(pickOf(n)[1])) swap("core",p=>AUDIO_OUT.has(p[1])); if(!n) ["AV switcher","Presentation switcher"].forEach(m=>add(addNm("core"),()=>mode(m))); };
+  const speakers=(v,label)=>add(label||addNm("spk",v==="Pendant"?" pendant speakers":v==="Ceiling"?" ceiling speakers":""),()=>{ S.audio.speakers=v; S.audio._spkSet=true; unpick("spk"); });
+  const netMode=()=>add("Switch to AV over IP",()=>mode("AV over IP"));
+  const has=re=>re.test(t);
+
+  if(has(/^No displays/) || has(/isn't routed anywhere/)&&!roomDisplays().length){ const id=uid(); add(addNm("disp_"+id),()=>{ S.displays.push({id,name:"Display 1",type:"Flat panel",size:"",res:"4K",loc:"Front of room",dist:""}); S.sources.forEach(s=>S.routes[s.id+"|"+id]=true); }); }
+  if(has(/^No sources/)){ add("Add a laptop connection",laptop); add("Add a room PC",roomPC); }
+  if(has(/no sources routed/)) { if(S.sources.length) add("Connect every source to it",()=>S.sources.forEach(s=>S.routes[s.id+"|"+dispByText()]=true)); [["laptop connection",laptop],["room PC",roomPC]].forEach(([l,f])=>add("Add a "+l,()=>{ f(); S.routes[S.sources.at(-1).id+"|"+dispByText()]=true; })); }
+  if(has(/isn't routed anywhere/)&&srcId&&roomDisplays().length) add("Connect it to every display",()=>roomDisplays().forEach(d=>S.routes[srcId+"|"+d.id]=true));
+  function dispByText(){ return (S.displays.find(d=>t.startsWith(esc(d.name)+" "))||{}).id; }
+
+  // audio
+  if(has(/^No DSP|^AEC: no DSP|^AEC is required|audio zones but no DSP|no path to a mixer|presentation audio feed|^Source audio has no path/) && !has(/Speaker type is set to None/)){
+    if(has(/audio feed|^No DSP and no switcher|^Source audio/)){ deembed(); audioSwitch(); } dsp(); }
+  if(has(/no analog audio output listed/)){ deembed(); audioSwitch(); }
+  if(has(/Speaker type is set to None/)) ["Ceiling","Soundbar"].forEach(v=>speakers(v));
+  if(has(/Software-based Dante license/)) add("Add the Q-SYS Software-based Dante license",()=>extra("dantelic","Audio","Dante license","Q-SYS","Software-based Dante license","Lets the Q-SYS Core exchange audio with Dante devices — confirm the channel count"));
+  if(has(/^Network audio mismatch/)){ const d=audioNetDevices().find(([role,m])=>t.includes(`${esc(m)} (${esc(role)})`)), pr=S.audio.net&&S.audio.net!=="auto"?S.audio.net:null, hub=hubModel();
+    if(d){ if(d[2]&&d[1]!==hub) swap(d[2].key,p=>pr?netOk(p[1],pr):!AUDIO_NET[p[1]]||!!linkProto(p[1],hub)); swap("dsp",p=>pr?netOk(p[1],pr):!!linkProto(d[1],p[1]));
+      choices("dsp_open").filter(p=>AUDIO_NET[p[1]]&&(!pr||netOk(p[1],pr))&&linkProto(d[1],p[1])).slice(0,4).forEach(p=>add("Use "+a_(p[0]+" "+p[1]),()=>{ S.audio.dsp="Open-architecture DSP"; S.picks.dsp=p[0]+" "+p[1]; }));
+      if(pr) add("Match the audio network to the gear",()=>{ S.audio.net="auto"; }); } }
+  if(has(/AEC capacity not listed|AEC channels but|Q-SYS AEC licensing|has no echo cancelling (and|—)/)&&it("dsp")){ swap("dsp",p=>typeof AEC_CAP[p[1]]==="number" && AEC_CAP[p[1]]>=aecChannels());
+    choices("dsp_open").filter(p=>typeof AEC_CAP[p[1]]==="number"&&AEC_CAP[p[1]]>=aecChannels()).slice(0,3).forEach(p=>add("Use "+a_(p[0]+" "+p[1]),()=>{ S.audio.dsp="Open-architecture DSP"; S.picks.dsp=p[0]+" "+p[1]; })); }
+  if(has(/no microphones/)) ["Ceiling array","Table boundary"].forEach(m=>add(()=>addNm("mic"+(S.audio.mics.length-1))(),()=>mic(m)));
+  if(has(/^Speech reinforcement with ceiling mics/)) ["Wireless handheld","Gooseneck"].forEach(m=>add(()=>addNm("mic"+(S.audio.mics.length-1),m==="Gooseneck"?" gooseneck mic for the presenter":" handheld for the presenter")(),()=>mic(m)));
+  if(has(/^Assistive listening/)&&adaReceivers()){ const p=it("ald")&&pickOf(it("ald")), n=adaReceivers();
+    if(p) add(`Add ${n} ${p[0]} receivers`,()=>extra("aldrx","Audio","Assistive listening receivers",p[0],"Receivers for "+p[1],`${n} for ${S.project.seats} seats (ADA table 219.3); some must work with hearing aids (neckloops)`,n)); }
+  if(has(/Open ceiling with ceiling speakers|ceiling speakers lose intelligibility/)) speakers("Pendant");
+  if(has(/^Ceiling mics in a/)){ const n=S.audio.mics.findIndex(m=>m.type==="Ceiling array"), p=it("mic"+n)&&pickOf(it("mic"+n)); if(p) add(`Add a mounting kit for the ${p[1]}`,()=>extra("micmount","Audio","Ceiling mic mounting kit",p[0],"Hanging / flush-mount kit for "+p[1],"Choose the version that suits the ceiling",Math.max(1,S.audio.mics.reduce((q,m)=>q+(m.type==="Ceiling array"?+m.qty||1:0),0)))); }
+  if(has(/add antenna distribution/)){ const n=S.audio.mics.findIndex(m=>/^Wireless/.test(m.type)), p=it("mic"+n)&&pickOf(it("mic"+n)); add("Add antenna distribution + remote antennas",()=>extra("antenna","Audio","Wireless mic antenna distribution",p?p[0]:"","Antenna distribution + remote antennas"+(p?" for "+p[1]:""),"Match the kit to the receivers' frequency band")); }
+  if(has(/^Low-impedance speakers/)) add("Switch to 70 V speakers + amp",()=>{ S.audio.spkWiring="70 V"; unpick("spk","amp"); });
+  if(has(/there's no video bar/)){ add(()=>addNm("cam_cam_bar")(),bar); speakers("Ceiling"); }
+  if(has(/on the bar's speakers alone/)) speakers("Ceiling");
+  if(has(/^Video bar plus/)) speakers("Video bar speakers","Use the video bar's speakers only");
+  if(has(/built-in loudspeaker/)) speakers("None","Use the MXA902's own speaker");
+  if(has(/ANIUSB-C handles one|^ANIUSB-C/)) swap(it("audusb")?"audusb":"usb",p=>p[1]==="ANIUSB-MATRIX");
+  if(has(/MXA902 mics? but/)){ swap("audusb"); dsp(); add("Use a Shure P300-IMX",()=>{ S.audio.dsp="Open-architecture DSP"; S.picks.dsp="Shure P300-IMX"; }); }
+  if(has(/separate USB audio devices/)) add("Use one Shure P300-IMX with plain MXA920 mics",()=>{ S.audio.mics.forEach((m,i)=>{ if(m.type==="Ceiling array") S.picks["mic"+i]="Shure MXA920"; }); S.audio.dsp="Open-architecture DSP"; S.picks.dsp="Shure P300-IMX"; });
+  if(has(/^No amplifier/)) add(addNm("amp"),()=>{ S.audio.amp="Auto"; unpick("amp"); });
+
+  // video
+  if(has(/HDMI set on a/)||has(/cable distance unknown|distance to rack unknown/)) { add("Use HDBaseT extenders",()=>{ (disp()||src()).tx="HDBaseT"; }); if(has(/HDMI set/)) add("Switch to AV over IP",()=>{ (disp()||src()).tx="Auto"; mode("AV over IP"); }); }
+  if(has(/HDBaseT set on a/)) add("Switch to AV over IP",()=>{ (disp()||src()).tx="Auto"; mode("AV over IP"); });
+  if(has(/but the design needs/)){ swap("core"); add(addNm("core"),()=>mode("Matrix switcher")); netMode(); }
+  if(has(/no matrix larger than 8/)) netMode();
+  if(has(/is undersized/)){ const i=items().find(i=>{ const p=!i.extra&&pickOf(i); return p&&t.startsWith(`${esc(p[1])} (${esc(i.role)})`); });
+    if(i){ swap(i.key); if(i.catKey==="dsp_small") choices("dsp_open").slice(0,6).forEach(p=>add("Use "+a_(p[0]+" "+p[1]),()=>{ S.audio.dsp="Open-architecture DSP"; S.picks.dsp=p[0]+" "+p[1]; }));
+      if(i.catKey==="cam_bar"){ add(()=>addNm("mic"+(S.audio.mics.length-1))(),()=>mic("Ceiling array")); add(()=>"Use "+a_(nm("cam_cam_ptz"))+" instead of the bar",()=>{ S.cameras.forEach(c=>{ if(c.type.startsWith("Video bar")){ c.type="PTZ"; c.conn="USB"; } }); if(S.audio.speakers==="Video bar speakers") S.audio.speakers="Ceiling"; if(!S.audio.mics.length) mic("Ceiling array"); }); } } }
+  if(has(/^Network switch: .* PoE ports/)) swap("netsw");
+  if(has(/^Video wall: specify/) && !S.displays.some(d=>d.type==="LED video wall")){ const n=Math.ceil(roomDisplays().length/4)||1; add(`Use ${n>1?n+" × ":"a "}Datapath Fx4`,()=>custom("vwp","Datapath",n>1?`Fx4 (set of ${n})`:"Fx4",`Drives up to 4 displays each; bezel compensation${n>1?"; units cascaded for the wall":""}`)); }
+  if(has(/^Distribution amplifier has only one/)) add("Remove the distribution amp",()=>{ S.routing.da="off"; });
+  if(has(/Interactive display with no PC|dedicated room PC/)) add("Add a room PC",()=>{ roomPC(); const d=disp(); if(d) delete d.pc; });
+  if(has(/no video path/)) add("Set switching back to automatic",()=>mode("auto"));
+
+  if(has(/encoder or decoder is missing/)){ add("Add the encoders and decoders",()=>{ unpick("enc","dec"); S.sources.forEach(s=>{ if(!roomDisplays().some(d=>S.routes[s.id+"|"+d.id])) roomDisplays().forEach(d=>S.routes[s.id+"|"+d.id]=true); }); });
+    ["AV switcher","Matrix switcher"].forEach(m=>add(()=>{ const n=nm("core"); return n&&"Use "+a_(n)+" instead"; },()=>mode(m))); }
+  if(has(/no source has Carries audio ticked/)) add("Carry audio from every source",()=>S.sources.forEach(s=>s.audio=true));
+
+  // cameras and calls
+  if(has(/requires a camera encoder/)&&camId){ const p=it("enc")&&pickOf(it("enc"))||choices("avoip_enc")[0]; if(p) add(`Add ${a_(p[0]+" "+p[1])} for the camera`,()=>extra("camenc:"+camId,"Cameras","Camera encoder · "+camName(cam()),p[0],p[1],p[2])); }
+  if(has(/No camera assigned to a conferencing host/)) S.cameras.length ? add("Connect the cameras to the computer by USB",()=>S.cameras.forEach(c=>{ c.conn="USB"; c.target="Auto"; })) : ["PTZ","Video bar"].forEach(v=>add(()=>addNm(v==="PTZ"?"cam_cam_ptz":"cam_cam_bar")(),()=>v==="PTZ"?addCam("PTZ","USB"):bar()));
+  if(has(/^Missing USB audio connection/)){ add("Add a room PC",roomPC); add("Add a laptop connection",laptop); }
+  if(has(/call audio hosts differ/)){ add("Use the same computer for camera and audio",()=>{ S.conf.audioHost="Auto"; S.cameras.forEach(c=>{ if(["Room PC","Guest laptop","Both hosts"].includes(c.target)) c.target="Auto"; }); }); add("Add a USB host switch for both computers",()=>{ S.conf.audioHost="Both hosts"; S.cameras.forEach(c=>{ if(["Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c))) c.target="Both hosts"; }); }); }
+  if(has(/but no cameras/)){ add(()=>addNm("cam_cam_ptz")(),()=>addCam("PTZ","USB")); add(()=>addNm("cam_cam_bar")(),bar); }
+  if(has(/no rated room depth/)) swap("cam_cam_bar",p=>SPEC[p[1]]&&SPEC[p[1]].len);
+  if(has(/can't reach|on the network only/)&&camId) camFixes(S.cameras.findIndex(c=>c.id===camId)).forEach(f=>add(f.label,()=>camFixes(S.cameras.findIndex(c=>c.id===camId)).find(x=>x.id===f.id).apply(),{cam:f.id}));
+  if(has(/on the network only/)&&camId&&cam().conn!=="IP / NDI") add("Connect the camera to the computer by USB",()=>{ const c=cam(); c.conn="USB"; c.target="Auto"; });
+  if(has(/USB camera on the/)&&camId){ const p=choices("usb_ext")[0]; add("Add "+a_(p[0]+" "+p[1]),()=>extra("usbext:"+camId,"Cameras","USB extender · "+camName(cam()),p[0],p[1],p[2])); }
+  if(has(/AV bridge has no camera/)){ if(!S.cameras.length||!isBridgeCore()) add(()=>addNm("cam_cam_ptz")(),()=>addCam("PTZ","HDMI")); if(S.cameras.length) add("Connect the cameras by HDMI",()=>S.cameras.forEach(c=>{ if(!c.type.startsWith("Video bar")){ c.conn="HDMI"; c.target="Auto"; } })); }
+  if(has(/requires .* output and USB capture/)&&camId){ const sdi=captureInput(cam())==="SDI"; add(`Add an INOGENI ${sdi?"SDI2USB3":"4K2USB3"}`,()=>custom("cap_"+camId,"INOGENI",sdi?"SDI2USB3":"4K2USB3",(sdi?"SDI":"HDMI")+" to USB 3.0 capture, standard webcam driver (UVC)")); }
+  if(has(/no complete .* path to/)&&camId){ add(addNm("avb"),()=>{ const c=cam(); if(c.conn==="USB") c.conn="HDMI"; c.target="Auto"; S.conf.avBridge=true; unpick("avb"); }); add("Connect the camera by USB",()=>{ const c=cam(); c.conn="USB"; c.target="Auto"; }); add("Add a room PC",roomPC); add("Add a laptop connection",laptop); }
+  if(has(/confirm an SDI camera/)&&camId) add("Connect the camera by HDMI",()=>{ cam().conn="HDMI"; });
+  if(has(/^Missing call audio host/)){ if(/laptop/i.test(t)) add("Add a laptop connection",laptop); add("Add a room PC",roomPC); add("Add a laptop connection",laptop); }
+  if(has(/no guest laptop/)) add("Add a laptop connection",laptop);
+  if(has(/^No DSP USB return/)) add("Use the Shure ANIUSB-MATRIX for call audio",()=>{ S.audio.dsp="Open-architecture DSP"; S.picks.dsp="Shure ANIUSB-MATRIX"; });
+
+  // control
+  if(has(/TV remote can't switch|^Combine\/separate room modes/)){ add(()=>addNm("kp")(),()=>{ S.control.type="Button keypad"; unpick("kp","proc"); }); add(()=>addNm("tp")(),()=>{ S.control.type="Touch panel"; unpick("tp","proc"); }); }
+  if(has(/^TV remote control: confirm/)) add(addNm("core"),()=>{ S.control.type="Auto-switching only"; unpick("core"); });
+  if(has(/^Simple room/)) add(()=>{ const n=nm("kp"); return n&&!it("proc")&&"Use "+a_(n)+" instead of the processor"; },()=>{ S.control.type="Button keypad"; S.picks.proc=NONE; unpick("kp"); });
+  if(has(/needs a processor|two relay outputs/)){ unpickProc(); swap("proc",p=>((SPEC[p[1]]||{}).relay||0)>=ctlNeeds().relay); }
+  function unpickProc(){ add(addNm("proc"),()=>unpick("proc")); ["Touch panel","Button keypad"].forEach(v=>add(()=>{ const n=nm("proc"), u=nm(v==="Touch panel"?"tp":"kp"); return n&&u&&`Add ${a_(n)} + ${u}`; },()=>{ S.control.type=v; unpick("proc","tp","kp"); })); }
+  if(has(/needs a network for IP/)) add(addNm("netsw"),()=>{ unpick("netsw"); });
+
+  // calls need a computer: where the room has none, the same gear is offered together with one
+  if(S.conf.farEnd && !S.sources.some(s=>/^(Laptop|Room PC)/.test(s.type)) && /call|conferencing|no cameras|no microphones|camera feeding|can't reach|path to|USB|^AEC|^No DSP/.test(t))
+    out.filter(f=>typeof f.label==="function" || !/room PC|laptop/i.test(f.label)).slice(0,5).forEach(f=>add(()=>{ const n=typeof f.label==="function"?f.label():f.label; return n&&n+" + a room PC"; },()=>{ f.apply(); roomPC(); },{pair:true}));
+
+  // anything taken out of the design that this item depends on
+  if(!r.confirm) allItems().filter(i=>S.picks[i.key]===NONE).slice(0,8).forEach(i=>add(()=>{ const n=nm(i.key); return "Put back the "+(n||i.role); },()=>unpick(i.key),{back:true}));
+  return out.map((f,i)=>({id:"g"+i,rule:t,...f}));
+}
+// Items that ask someone to confirm something; a fix may leave one of these behind
+const CHECK_ON_SITE=/distance unknown|compatible spare|USB capture\. Confirm|Confirm which computer|Confirm audio-only/;
+// Try a fix on a copy of the room: the item must go, without making anything else worse
+function tryFix(r,f,R){
+  const real=S, ports=LAST_PORTS, bad=(L,s)=>L.filter(x=>x.sev===s && !x.confirm && !CHECK_ON_SITE.test(x.text)).length, own=x=>!r.confirm && !CHECK_ON_SITE.test(r.text) && r.sev===x?1:0;
+  let label=null; S=JSON.parse(JSON.stringify(real)); _hubKey=null;
+  try{ f.apply(); label=typeof f.label==="function"?f.label():f.label;
+    if(label){ const after=review(), same=x=>x.sub===r.sub && x.sev===r.sev && x.text.replace(/<[^>]+>/g,"").slice(-40)===r.text.slice(-40);
+      if(after.some(x=>x.text===r.text) || after.filter(same).length>=R.filter(same).length
+        || bad(after,"CRITICAL")>bad(R,"CRITICAL")-own("CRITICAL") || (r.sev!=="CRITICAL" && bad(after,"HIGH")>bad(R,"HIGH")-own("HIGH"))) label=null; }
+  }catch(e){ label=null; } finally{ S=real; LAST_PORTS=ports; _hubKey=null; }
+  return label; }
+let _fxSig=null,_fxMap=new Map();
+function gearFixes(r,R){
+  const sig=JSON.stringify([S,P.links,P.cur])+"|"+_catVer; if(sig!==_fxSig){ _fxSig=sig; _fxMap=new Map(); }
+  if(_fxMap.has(r.text)) return _fxMap.get(r.text);
+  const out=[]; for(const f of gearRules(r)){ if(out.length===2 || (f.back||f.pair)&&out.length) break;
+    const label=tryFix(r,f,R); if(label && !out.some(x=>x.label===label)) out.push({...f,label}); }
+  _fxMap.set(r.text,out); return out; }
 // Apply a fix in place, with an Undo that puts back only what the fix changed
 let _fixUndo=null, _fixTimer=0;
-function applyCamFix(camId,id){
-  const f=camFixes(S.cameras.findIndex(c=>c.id===camId)).find(x=>x.id===id); if(!f) return;
-  const room=S, grab=()=>({conf:{...room.conf},picks:{...room.picks},mode:room.routing.mode,cams:room.cameras.map(c=>({c,conn:c.conn,target:c.target}))}), was=grab();
-  f.apply(); const now=grab();
-  _fixUndo=()=>{ if(S!==room) return;
-    ["conf","picks"].forEach(k=>new Set([...Object.keys(was[k]),...Object.keys(now[k])]).forEach(x=>{ if(was[k][x]===now[k][x]) return; if(was[k][x]===undefined) delete room[k][x]; else room[k][x]=was[k][x]; }));
-    if(was.mode!==now.mode) room.routing.mode=was.mode;
-    was.cams.forEach((w,i)=>{ if(w.conn!==now.cams[i].conn) w.c.conn=w.conn; if(w.target!==now.cams[i].target) w.c.target=w.target; }); };
-  save(); render(); fixToast({mixer:"EasyIP Mixer added.",qsys:"Q-SYS I/O-USB Bridge added.",hdmi:"Switched to HDMI."}[f.id]); }
-function undoFix(){ if(_fixUndo) _fixUndo(); _fixUndo=null; fixToast(""); save(); render(); }
+const sameJSON=(a,b)=>JSON.stringify(a)===JSON.stringify(b), copyJSON=x=>x===undefined?x:JSON.parse(JSON.stringify(x)), isObj=x=>!!x && typeof x==="object" && !Array.isArray(x);
+function unpatch(cur,was,now){ new Set([...Object.keys(was),...Object.keys(now)]).forEach(k=>{ const a=was[k], b=now[k]; if(sameJSON(a,b)) return;
+  if(isObj(a)&&isObj(b)&&isObj(cur[k])) unpatch(cur[k],a,b);
+  else if(Array.isArray(a)&&Array.isArray(b)&&Array.isArray(cur[k])) unpatchList(cur[k],a,b);
+  else if(a===undefined) delete cur[k]; else cur[k]=copyJSON(a); }); }
+function unpatchList(cur,was,now){
+  if([...was,...now].every(x=>isObj(x)&&x.id)){ const ids=L=>new Map(L.map(x=>[x.id,x])), w=ids(was), n=ids(now);
+    for(let i=cur.length-1;i>=0;i--){ const id=cur[i].id; if(n.has(id)&&!w.has(id)) cur.splice(i,1); else if(n.has(id)&&w.has(id)) unpatch(cur[i],w.get(id),n.get(id)); }
+    was.forEach((x,i)=>{ if(!n.has(x.id)) cur.splice(i,0,copyJSON(x)); }); return; }
+  if(now.length>was.length) cur.splice(was.length,now.length-was.length);
+  was.forEach((x,i)=>{ if(i>=now.length) cur.push(copyJSON(x)); else if(!sameJSON(x,now[i])){ if(isObj(x)&&isObj(cur[i])) unpatch(cur[i],x,now[i]); else cur[i]=copyJSON(x); } }); }
+function applyFix(f,done){ const room=S, was=copyJSON(S); f.apply(); _hubKey=null; save(); render(); review(); const now=copyJSON(S);
+  _fixUndo=()=>{ if(S===room) unpatch(room,was,now); }; fixToast(done); }
+function applyCamFix(camId,id){ const f=camFixes(S.cameras.findIndex(c=>c.id===camId)).find(x=>x.id===id);
+  if(f) applyFix(f,{mixer:"EasyIP Mixer added.",qsys:"Q-SYS I/O-USB Bridge added.",hdmi:"Switched to HDMI."}[id]); }
+function applyGearFix(rid,id){ const R=review(), r=R.find(x=>x.id===rid), f=r&&gearFixes(r,R).find(x=>x.id===id); if(!f) return;
+  applyFix(f,"Done: "+f.label.replace(/^\w/,c=>c.toLowerCase())+"."); }
+function undoFix(){ if(_fixUndo) _fixUndo(); _fixUndo=null; _hubKey=null; fixToast(""); save(); render(); }
 function fixToast(t){ clearTimeout(_fixTimer); document.getElementById("fixtoast")?.remove(); if(!t) return;
   const el=document.createElement("div"); el.id="fixtoast"; el.className="noprint"; el.setAttribute("role","status");
   el.innerHTML=`<span>${esc(t)}</span><button class="sm" onclick="undoFix()">Undo</button>`; document.body.append(el);
@@ -1566,7 +1716,7 @@ function pathChecks(){
     const netIn=ip&&onNet?["avb","usb"].filter(b=>N[b] && takesNetCam(b,c) && E.some(e=>e.a===b && e.b==="net")):[];
     const callOk=b=>!S.conf.farEnd || (laptop?hostList(audioTarget()):[pc]).every(h=>h&&usbTo(b,h));
     let ok;
-    if(t==="Room video" && coreId && avoip)
+    if(t==="Room video" && coreId && avoip && !hasFix("camenc:"+c.id))
       issue("Cameras",name+" requires a camera encoder for AV over IP. Specify it before ordering.");
     if(t==="Network stream") ok=ip && onNet;
     else if(ip && t!=="Room video") ok=t==="AV bridge"?netIn.includes("avb") && callOk("avb"):hostList(t).every(h=>netIn.some(b=>usbTo(b,h)));
@@ -1581,7 +1731,7 @@ function pathChecks(){
     else if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(hostName(t))+". Check host, connection, bridge and capture equipment.");
     if(!has("cam_"+cameraCategory(c))) issue("Cameras",name+" is excluded from equipment. Set the camera to OFE if provided by the owner.");
     if(c.conn==="SDI" && !needsCapture(c)) issue("Cameras",name+" · confirm an SDI camera model and matching input format.","H");
-    if(ok && needsCapture(c)) issue("Cameras",name+" requires "+input+" output and USB capture. Confirm camera format, converter, cable reach and available host USB ports.","H");
+    if(ok && needsCapture(c) && !customModel("cap_"+c.id)) issue("Cameras",name+" requires "+input+" output and USB capture. Confirm camera format, converter, cable reach and available host USB ports.","H");
     if(ok && ip && t==="AV bridge" && S.picks.avb===CUSTOM) issue("Cameras",name+": confirm the custom AV bridge accepts this camera's network video.","H");
     if(ok && !ip && ["Room video","AV bridge"].includes(t)) issue("Cameras",name+" needs a compatible spare "+input+" input. Verify the selected device or add conversion.","H");
     if(c.conn==="HDBaseT" && (!has("camrx") || (!camNativeHdbt(c)&&!has("camtx")))) issue("Cameras",name+" is missing required camera extension equipment.");
@@ -1602,7 +1752,7 @@ function pathChecks(){
     if(S.cameras.some(c=>["Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c)) && cameraTarget(c)!==t)) issue("Audio","Camera and call audio hosts differ. Confirm which computer runs each call.","H");
     if(dspId && host(t)!==dspId && !E.some(e=>e.l==="USB audio" && (e.a===host(t)||e.b===host(t)))) issue("Audio","Missing USB audio connection to "+esc(t)+".");
   }
-  const noFeed=S.audio.program && N.spk && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a)) && N[e.b]);
+  const noFeed=S.audio.program && N.spk && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a) || (S.extras||[]).some(x=>x.fix==="deembed" && e.a==="x_"+x.id)) && N[e.b]);
   if(noFeed) issue("Audio","No presentation audio feed is shown to the room sound system. Confirm de-embedding or a separate audio return.","H");
   if(S.audio.program && S.sources.length){
     const end=N.spk?"spk":mxa902Speaker()?"mic"+mxa902MicIndex():null, none=S.audio.speakers==="None" && !end;
@@ -1639,7 +1789,7 @@ const SEVCLR={CRITICAL:"#c0392b",HIGH:"#d35400",MEDIUM:"#b7950b",LOW:"#7f8c8d"};
 function reviewHTML(R){ R=R||review(); const st=designStatus(R);
   const head=`<div class="note"><b>Design status: ${st.name}</b> — ${esc(st.why)}</div>`;
   if(!R.length) return head;
-  return head+R.map(r=>`<div class="note warn rvitem"><span class="sev" style="background:${SEVCLR[r.sev]}">${r.sev}</span> <span class="q">${r.id} · ${esc(r.sub)}${r.confirm?" · needs your confirmation":""}${r.blocks?" · blocks validation":""}</span><div>${r.text}</div>${fixButton(r)}</div>`).join(""); }
+  return head+R.map(r=>`<div class="note warn rvitem"><span class="sev" style="background:${SEVCLR[r.sev]}">${r.sev}</span> <span class="q">${r.id} · ${esc(r.sub)}${r.confirm?" · needs your confirmation":""}${r.blocks?" · blocks validation":""}</span><div>${r.text}</div>${fixButton(r,R)}</div>`).join(""); }
 // Short status for steps that aren't Review: the full list lives in one place
 function reviewSummary(){ const R=review(), st=designStatus(R);
   return `<div class="note rvsum"><div><b>Design status: ${st.name}</b> — ${esc(st.why)}</div>${R.length?`<button class="sm" onclick="goFix(STEPS.indexOf('Review'),'','openitems')">See ${R.length} open item${R.length>1?"s":""} →</button>`:""}</div>`; }
@@ -1675,8 +1825,8 @@ function reviewTarget(r){
   if(/^Devices to control/.test(t)) return to("Control","control.com");
   if(/TV remote/.test(t)) return to("Control","control.type");
   return to({Audio:"Audio",Cameras:"Cameras",Network:"Infrastructure",Control:"Control",Room:"Project",Mounting:"Displays"}[r.sub]||"Routing"); }
-function fixButton(r){ const g=reviewTarget(r), m=/can't reach|on the network only/.test(r.text)&&g.k.match(/^cameras\.(\d+)\.target$/);
-  const fx=m?camFixes(+m[1]).map(f=>`<button class="sm noprint rvfix" onclick="applyCamFix('${esc(S.cameras[+m[1]].id)}','${f.id}')">${f.label}</button>`).join(""):"";
+function fixButton(r,R){ const g=reviewTarget(r), cam=g.k.match(/^cameras\.(\d+)\./);
+  const fx=gearFixes(r,R).map(f=>`<button class="sm noprint rvfix" onclick="${f.cam?`applyCamFix('${esc(S.cameras[+cam[1]].id)}','${f.cam}')`:`applyGearFix('${r.id}','${f.id}')`}">${esc(f.label)}</button>`).join("");
   return fx+`<button class="sm noprint rvgo" onclick="goFix(${g.step},'${g.k}')">Go to ${STEPS[g.step]} →</button>`; }
 function goFix(i,k,id){ go(i);
   const el=id?document.getElementById(id):k&&document.querySelector(`#view [data-k="${CSS.escape(k)}"]`); if(!el) return;
@@ -2313,7 +2463,8 @@ function zoneLayout(N,E,o){
     else if(/^(srx|urx|wrx)\d+$/.test(id)||id==="usb"||id==="avb") put(id,2,"rack",rackLabel,"C");
     else if(["core","da","dspx","audusb","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^x_/.test(id)){ const x=(S.extras||[]).find(e=>"x_"+e.id===id)||{};
-      if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
+      if(/^(usbext|camenc):/.test(x.fix||"")) put(id,2,"rack",rackLabel,"C"); // on the way in from its camera
+      else if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
     else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
     else if((m=id.match(/^(?:rx|dec)(\d+)$/))){ const l=(S.displays[+m[1]]||{}).loc||"Front of room"; put(id,5,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
@@ -2617,9 +2768,10 @@ function signalGraph(){
       edge(from,"crx"+i,"video","HDBaseT"); from="crx"+i;
     }
     if(c.conn==="IP / NDI"){ const w=POE_DEV[camPoeModel(c)]; edge(id,"net","net",(w===""?"LAN":w||"PoE")+" · IP/NDI"); }
-    else if(c.conn==="USB") edge(id,host(dest),"usb","USB");
+    else if(c.conn==="USB"){ const ux=fixNode("usbext:"+c.id); if(hasFix("usbext:"+c.id)){ edge(id,ux,"usb","USB"); edge(ux,host(dest),"usb","USB"); } else edge(id,host(dest),"usb","USB"); }
     else if(needsCapture(c)){
       if(N["cap"+i]){ edge(from,"cap"+i,"video",captureInput(c)); edge("cap"+i,host(dest),"usb","USB capture"); }
+    } else if(avoip && dest==="Room video" && hasFix("camenc:"+c.id)){ const ex=fixNode("camenc:"+c.id); edge(from,ex,"video",captureInput(c)); edge(ex,coreId,"video","1 GbE");
     } else if(dest==="Room video" || dest==="AV bridge"){
       edge(from,dest==="Room video"?coreId:N.avb?"avb":isBridgeCore()?coreId:null,"video",captureInput(c));
     }
@@ -2642,7 +2794,7 @@ function signalGraph(){
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","analog program audio"+audioFrom());
   if(!dspId && N.amp){ const pth=noDspAudioPath();
-    if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)"+audioFrom():"audio · needs de-embedder ⚠");
+    if(pth.dx) {} else if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)"+audioFrom():"audio · needs de-embedder ⚠");
     else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
   if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante speaker return":"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
@@ -2671,6 +2823,7 @@ function signalGraph(){
     if(xFn(x,"usb") && pc>=0) edge(id,"s"+pc,"usb","USB"); });
   (S.extras||[]).forEach(x=>{
     const from="x_"+x.id;
+    if(x.fix==="deembed" && N[from]){ edge(coreId,from,"video","HDMI"); if(!dspId) edge(from,N.amp?"amp":N.audusb?"audusb":null,"audio","analog (de-embedded)"+audioFrom()); }
     (x.routes||[]).forEach(r=>{
       if(!r.target || !N[r.target]) return;
       const kind={Control:"control",Audio:"audio",USB:"usb",Video:"video",Network:"net"}[r.signal]||"control";

@@ -511,6 +511,46 @@ def test_carries_audio(page):
     assert len(w) == 1 and w[0][:2] == ["Audio", "audio.speakers"] and "Laptop, Wireless" in w[0][2], w
 
 
+def test_open_items_offer_gear(page):
+    room(page)
+    page.evaluate("""() => {
+      Object.assign(S.project, {seats: '60', ceiling: 'Open / exposed'});
+      S.audio.assist = true;
+      S.audio.mics = [{type: 'Ceiling array', qty: 1}];
+      S.sources = []; S.routes = {};
+      S.cameras = [{id: 'rear', name: 'Rear', type: 'PTZ', mount: 'Rear wall', purpose: 'Whole room', conn: 'USB', target: 'Auto'}];
+      S.conf.farEnd = true; S.audio.dsp = 'Not needed';
+      save(); go(STEPS.indexOf('Review'));
+    }""")
+    # every offered fix must clear its own item, and Undo must put the room back
+    tried = page.evaluate("""() => {
+      const bad = [], sort = x => Array.isArray(x) ? x.map(sort) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sort(x[k])])) : x;
+      const snap = () => { const c = JSON.parse(JSON.stringify(S)); delete c.visited; return JSON.stringify(sort(c)); };
+      review(); const R = review(), before = snap(); let n = 0;
+      R.forEach(r => gearFixes(r, R).forEach(f => {
+        n++; f.cam ? applyCamFix(S.cameras[0].id, f.cam) : applyGearFix(r.id, f.id);
+        if (review().some(x => x.text === r.text)) bad.push('stays: ' + f.label);
+        undoFix(); review();
+        if (snap() !== before) bad.push('undo: ' + f.label);
+      }));
+      const labels = R.flatMap(r => gearFixes(r, R).map(f => f.label));
+      return {n, bad, labels};
+    }""")
+    assert tried["n"] >= 6 and not tried["bad"], tried
+    for want in ("laptop", "USB", "receivers", "mounting kit"):
+        assert any(want in x for x in tried["labels"]), (want, tried["labels"])
+    # the extender is drawn between the camera and the computer, and leaves with the camera
+    page.evaluate("""() => { addSource('Room PC'); const r = review().find(x => /USB camera on the/.test(x.text));
+      applyGearFix(r.id, gearFixes(r, review())[0].id); }""")
+    assert page.evaluate("S.extras.filter(x => x.fix === 'usbext:rear').length") == 1
+    pairs = page.evaluate("signalGraph().E.filter(e => e.k === 'usb').map(e => [e.a, e.b])")
+    ext = "x_" + page.evaluate("S.extras.find(x => x.fix === 'usbext:rear').id")
+    pc = "s" + str(page.evaluate("S.sources.findIndex(x => x.type === 'Room PC')"))
+    assert ["cam0", ext] in pairs and [ext, pc] in pairs and ["cam0", pc] not in pairs, pairs
+    page.evaluate("del('cameras', 0)")
+    assert page.evaluate("S.extras.length") == 0
+
+
 def test_network_cameras_reach_a_computer(page):
     room(page)
     check = page.evaluate
@@ -617,4 +657,6 @@ if __name__ == "__main__":
         test_carries_audio(page)
     with app() as page:
         test_network_cameras_reach_a_computer(page)
+    with app() as page:
+        test_open_items_offer_gear(page)
     print("Room routing and export checks passed")
