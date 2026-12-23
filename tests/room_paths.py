@@ -125,8 +125,43 @@ def test_other_routes(page):
 
 def test_custom_routes(page):
     page.evaluate("addSource('Room PC'); addDisplay(); addExtra(); S.extras[0].role='Lighting button station'; S.extras[0].routes=[{direction:'To custom item',signal:'Control',target:'proc'}]; go(10)")
-    assert page.evaluate("signalGraph().E.some(e=>e.a.startsWith('x_') && e.b==='proc' && e.k==='control')")
+    assert page.evaluate("signalGraph().E.some(e=>e.a==='proc' && e.b.startsWith('x_') && e.k==='control')")
     assert page.evaluate("document.querySelector('.custom-routes') !== null")
+
+
+def test_custom_gear_defaults_to_source(page):
+    check = page.evaluate
+    room = """addSource('Laptop'); addDisplay(); S.audio.speakers='Ceiling'; S.audio._spkSet=true; routeAll(true);"""
+    check(room + "addExtra(); S.extras[0].role='Record player'; go(7)")
+    x = "x_" + check("S.extras[0].id")
+    edges = check("signalGraph().E.map(e=>[e.a,e.b,e.k])")
+    for want in ([x, "dspx", "audio"], ["dspx", "amp", "audio"], ["amp", "spk", "audio"]):
+        assert want in edges, (want, edges)
+    pos = check("(diagram(), Object.fromEntries(Object.entries(LAST_LAYOUT.N).map(([k,n])=>[k,n.x])))")
+    assert pos[x] < pos["dspx"] < pos["spk"], pos
+    assert check("cableList().some(c=>c.from==='Record player' && /DSP/.test(c.to))")
+    assert check("allItems().some(i=>i.key==='phono')")
+    assert not check("review().some(r=>/^Custom/.test(r.text))")
+    # a person's own choices win over the guess
+    check("S.extras[0].fn={audio:false}")
+    assert not check(f"signalGraph().E.some(e=>e.a==='{x}')")
+    assert check("review().some(r=>/^Custom source isn't connected/.test(r.text) && r.sub==='Custom gear')")
+    check("S.extras[0].fn={audio:true}; S.extras[0].flow='dest'")
+    assert check(f"signalGraph().E.some(e=>e.a==='dspx' && e.b==='{x}')")
+    pos = check("(diagram(), Object.fromEntries(Object.entries(LAST_LAYOUT.N).map(([k,n])=>[k,n.x])))")
+    assert pos[x] > pos["dspx"], pos
+    # other gear lands where it belongs, and gear the app adds itself stays put
+    flow = lambda js: check(f"xFlow({{cat:'Source',routes:[],{js}}})")
+    assert flow("role:'Mystery box'") == flow("role:'Nintendo Switch'") == "source"
+    assert flow("role:'Subwoofer'") == flow("role:'Projector'") == "dest"
+    assert flow("role:'Network switch'") == flow("role:'Extender',fix:'usbext:a'") == "mid"
+    # typing the name in the form updates the ticks
+    check("S.extras=[]; addExtra(); go(7)")
+    page.fill("[data-k='extras.0.role']", "Turntable")
+    page.press("[data-k='extras.0.role']", "Tab")
+    page.wait_for_function("document.querySelector(\"[data-k='extras.0.fn.audio']\").checked")
+    page.select_option("[data-k='extras.0.flow']", "dest")
+    assert check("S.extras[0].flow") == "dest"
 
 
 def test_custom_route_controls(page):
@@ -711,4 +746,6 @@ if __name__ == "__main__":
         test_easyip_cameras_on_hdmi_offer_the_mixer(page)
     with app() as page:
         test_sketch_lines_keep_clear_of_boxes(page)
+    with app() as page:
+        test_custom_gear_defaults_to_source(page)
     print("Room routing and export checks passed")

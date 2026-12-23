@@ -770,7 +770,7 @@ function analogMics(){ return S.audio.mics.filter(m=>!NET_MICS.test(m.type) && !
 // What the design asks of a catalog line: {spec key: [needed amount, label]}
 function needs(it){
   const k=it.catKey, len=+S.project.length||0, seats=+S.project.seats||0, r={};
-  if(k==="dsp_open"||k==="dsp_small"){ const am=analogMics(); r.ain=[am,`${am} analog mic input${am==1?"":"s"}`]; const ap=items0Amp(); const z=Math.max(1,+S.audio.zones||1); r.aout=[ap&&NETPORT[ap]?1:Math.max(2,z),ap&&NETPORT[ap]?"program output (network amp)":z>1?`${z} speaker zones`:"amp + program outputs"]; }
+  if(k==="dsp_open"||k==="dsp_small"){ const am=analogMics(); const ln=2*xQty(audioExtras()); r.ain=[am+ln,ln?`${am+ln} analog inputs (${am} mic + ${ln} line)`:`${am} analog mic input${am==1?"":"s"}`]; const ap=items0Amp(); const z=Math.max(1,+S.audio.zones||1); r.aout=[ap&&NETPORT[ap]?1:Math.max(2,z),ap&&NETPORT[ap]?"program output (network amp)":z>1?`${z} speaker zones`:"amp + program outputs"]; }
   if(k==="mic_ceiling" && roomArea()){ const q=+(S.audio.mics.find(m=>m.type==="Ceiling array")||{}).qty||1; r.cov=[Math.ceil(roomArea()/q),`${roomArea()} sq ft ÷ ${q} unit${q>1?"s":""}`]; }
   if((k==="cam_bar"||k==="vc_teams") && len){ // add-on table/ceiling mics cover the far end (~11.5 ft radius each), so the bar only has to reach the near part of the room
     const ext=S.audio.mics.some(m=>/Table boundary|Ceiling array/.test(m.type)), need=ext?Math.max(0,len-11):len;
@@ -1191,9 +1191,9 @@ Control(){
   const list=allItems().filter(it=>it.extra);
   const rows=list.map(it=>{
     const x=it.extra, i=S.extras.indexOf(x), f=(k,label,type="text",cls="")=>`<div><label>${label}</label><input class="${cls}" type="${type}" ${type==="number"?'min="1"':''} data-k="extras.${i}.${k}" data-rc="1" value="${esc(x[k]??"")}"></div>`;
-    return `<div class="item custom-gear-item"><div class="custom-gear-main"><div><label>Category</label><select data-k="extras.${i}.cat" data-rc="1">${opts(["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"],x.cat)}</select></div>${f("role","Custom gear name","text","extra-role")}${f("brand","Brand")}${f("model","Model")}${f("desc","Description")}${f("qty","Quantity","number")}</div><div class="custom-gear-notes">${f("note","Notes")}</div><div class="custom-gear-flags"><span class="q">Quick connection behavior</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}</div><div class="custom-routes">${customRouteHeader(x,i)}${customRouteFields(x,i)}</div><div class="custom-gear-actions"><button class="sm" onclick="delExtra('${x.id}')">Remove gear</button></div></div>`;
+    return `<div class="item custom-gear-item"><div class="custom-gear-main"><div><label>Category</label><select data-k="extras.${i}.cat" data-rc="1">${opts(["Display","Video","Source","Audio","Cameras","Control","Network","Infrastructure","Other"],x.cat)}</select></div><div><label>Signal direction</label>${xFlowSel(x,i)}</div>${f("role","Custom gear name","text","extra-role")}${f("brand","Brand")}${f("model","Model")}${f("desc","Description")}${f("qty","Quantity","number")}</div><div class="custom-gear-notes">${f("note","Notes")}</div><div class="custom-gear-flags"><span class="q">Quick connection behavior</span>${xFnBoxes(x,i)}</div><div class="custom-routes">${customRouteHeader(x,i)}${customRouteFields(x,i)}</div><div class="custom-gear-actions"><button class="sm" onclick="delExtra('${x.id}')">Remove gear</button></div></div>`;
   }).join("");
-  return `<h2>Custom gear</h2><p class="q">Add project-specific equipment and route its signals to the rest of the design.</p>${rows||'<div class="empty">No custom gear added.</div>'}<div class="addrow"><button onclick="addExtra()">＋ Add custom gear</button></div>`;
+  return `<h2>Custom gear</h2><p class="q">Add project-specific equipment and route its signals to the rest of the design. New gear starts as a source, on the left of the sketch. Change its signal direction if it receives signal instead.</p>${rows||'<div class="empty">No custom gear added.</div>'}<div class="addrow"><button onclick="addExtra()">＋ Add custom gear</button></div>`;
 },
 Infrastructure(){
   const f=S.infra;
@@ -1293,7 +1293,7 @@ const dispGroups=()=>Math.max(1,Math.min(roomDisplays().length,+S.routing.groups
 function needOuts(){ const b=dispBehavior(), nD=roomDisplays().length; return b==="indep"||b==="switch"?nD:b==="groups"?dispGroups():b==="wall"?1:nD; }
 function indepFeeds(){ const b=dispBehavior(); return b==="indep"||b==="switch"?roomDisplays().length:b==="groups"?dispGroups():1; }
 function videoInputs(){
-  return S.sources.length+S.cameras.filter(c=>cameraTarget(c)==="Room video" && ["HDMI","SDI"].includes(captureInput(c))).length;
+  return S.sources.length+xQty(videoExtras())+S.cameras.filter(c=>cameraTarget(c)==="Room video" && ["HDMI","SDI"].includes(captureInput(c))).length;
 }
 function recommendCore(){
   const nS=videoInputs(), nD=roomDisplays().length, maxDist=Math.max(0,...roomDisplays().map(d=>+d.dist||0), ...S.sources.map(x=>+x.dist||0));
@@ -1541,10 +1541,10 @@ function gearRules(r){
   function dispByText(){ return (S.displays.find(d=>t.startsWith(esc(d.name)+" "))||{}).id; }
 
   // audio
-  if(has(/^No DSP|^AEC: no DSP|^AEC is required|audio zones but no DSP|no path to a mixer|presentation audio feed|^Source audio has no path/) && !has(/Speaker type is set to None/)){
+  if(has(/^No DSP|^AEC: no DSP|^AEC is required|audio zones but no DSP|no path to a mixer|presentation audio feed|^Source audio has no path|^Custom audio gear/) && !has(/Speaker type is set to/)){
     if(has(/audio feed|^No DSP and no switcher|^Source audio/)){ deembed(); audioSwitch(); } dsp(); }
   if(has(/no analog audio output listed/)){ deembed(); audioSwitch(); }
-  if(has(/Speaker type is set to None/)) ["Ceiling","Soundbar"].forEach(v=>speakers(v));
+  if(has(/Speaker type is set to/)) ["Ceiling","Soundbar"].forEach(v=>speakers(v));
   if(has(/Software-based Dante license/)) add("Add the Q-SYS Software-based Dante license",()=>extra("dantelic","Audio","Dante license","Q-SYS","Software-based Dante license","Lets the Q-SYS Core exchange audio with Dante devices — confirm the channel count"));
   if(has(/^Network audio mismatch/)){ const d=audioNetDevices().find(([role,m])=>t.includes(`${esc(m)} (${esc(role)})`)), pr=S.audio.net&&S.audio.net!=="auto"?S.audio.net:null, hub=hubModel();
     if(d){ if(d[2]&&d[1]!==hub) swap(d[2].key,p=>pr?netOk(p[1],pr):!AUDIO_NET[p[1]]||!!linkProto(p[1],hub)); swap("dsp",p=>pr?netOk(p[1],pr):!!linkProto(d[1],p[1]));
@@ -1760,13 +1760,17 @@ function pathChecks(){
     if(S.cameras.some(c=>["Room PC","Guest laptop","Both hosts"].includes(cameraTarget(c)) && cameraTarget(c)!==t)) issue("Audio","Camera and call audio hosts differ. Confirm which computer runs each call.","H");
     if(dspId && host(t)!==dspId && !E.some(e=>e.l==="USB audio" && (e.a===host(t)||e.b===host(t)))) issue("Audio","Missing USB audio connection to "+esc(t)+".");
   }
-  const noFeed=S.audio.program && N.spk && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a) || (S.extras||[]).some(x=>x.fix==="deembed" && e.a==="x_"+x.id)) && N[e.b]);
+  { const end=N.spk?"spk":mxa902Speaker()?"mic"+mxa902MicIndex():null, lost=audioExtras().filter(x=>!end || !reaches("x_"+x.id,end,e=>e.k==="audio"||video(e)));
+    const loose=(S.extras||[]).filter(x=>S.picks["x_"+x.id]!==NONE && xFlow(x)==="source" && !E.some(e=>e.a==="x_"+x.id||e.b==="x_"+x.id));
+    const un=loose.filter(x=>!lost.includes(x)); if(un.length) issue("Custom gear",`Custom source isn't connected to anything: ${un.map(x=>esc(x.role||"Custom item")).join(", ")}. Tick what it sends under Custom gear.`);
+    if(lost.length) issue("Audio",`Custom audio gear has no path to the room speakers: ${lost.map(x=>esc(x.role||"Custom item")).join(", ")}. `+(end?"Add a DSP or mixer for it to plug into.":`Speaker type is set to ${esc(S.audio.speakers||"None")}. `+(/None/.test(S.audio.speakers||"None")?"Choose room speakers.":"Choose separate room speakers, or confirm those speakers have an audio input it can plug into.")),end||/None/.test(S.audio.speakers||"None")?"H":"M"); }
+  const noFeed=S.audio.program && N.spk && (S.sources.length || !audioExtras().length) && !E.some(e=>e.k==="audio" && (e.a===coreId || /^d[0-9]+$/.test(e.a) || (S.extras||[]).some(x=>x.fix==="deembed" && e.a==="x_"+x.id)) && N[e.b]);
   if(noFeed) issue("Audio","No presentation audio feed is shown to the room sound system. Confirm de-embedding or a separate audio return.","H");
   if(S.audio.program && S.sources.length){
     const end=N.spk?"spk":mxa902Speaker()?"mic"+mxa902MicIndex():null, none=S.audio.speakers==="None" && !end;
     const heard=id=>reaches(id,end,e=>video(e)||e.k==="audio"||e.k==="usb"&&e.b===coreId) || E.some(e=>e.k==="usb" && e.l==="USB audio" && e.a===dspId && e.b===id && reaches(dspId,end,x=>x.k==="audio"));
     const lost=noFeed?[]:audioSources().filter(x=>none || end && !heard("s"+S.sources.indexOf(x)));
-    if(!S.sources.some(x=>x.audio)) issue("Audio","Program audio is on, but no source has Carries audio ticked. Tick it on each source people should hear, or turn program audio off.","M");
+    if(!S.sources.some(x=>x.audio) && !audioExtras().length) issue("Audio","Program audio is on, but no source has Carries audio ticked. Tick it on each source people should hear, or turn program audio off.","M");
     else if(lost.length) issue("Audio",`Source audio has no path to the room speakers: ${lost.map(x=>esc(x.name)).join(", ")}. `+(none?"Speaker type is set to None. Choose speakers, or turn program audio off.":"Route it through a switcher with an audio output, or add an HDMI audio de-embedder."),none?"M":"H");
   }
   if(needsSelector() && !N.hosts) issue("Cameras","Two hosts require a USB selector. Restore it or assign peripherals to a single host.");
@@ -1805,6 +1809,7 @@ function reviewSummary(){ const R=review(), st=designStatus(R);
 function reviewTarget(r){
   const t=r.text.replace(/^Assumed: /,""), to=(name,k="")=>({step:STEPS.indexOf(name),k});
   const named=arr=>arr.findIndex(o=>{ const n=esc(o.name); return n && t.startsWith(n) && !/^[\w]/.test(t.slice(n.length)); });
+  if(/^Custom source/.test(t)) return to("Custom gear");
   if(/isn't routed|has no sources routed|no video path/.test(t)) return to("Routing");
   if(/^No displays/.test(t)) return to("Displays");
   if(/^No sources/.test(t)) return to("Sources");
@@ -1824,6 +1829,7 @@ function reviewTarget(r){
   if(/^AEC is on|no microphones/.test(t)) return to("Audio");
   if(/no cameras/.test(t)) return to("Cameras");
   if(/^Program audio is on/.test(t)) return to("Sources","sources.0.audio");
+  if(/^Custom audio gear/.test(t)) return /Speaker type is set/.test(t)?to("Audio","audio.speakers"):to("Audio","audio.dsp");
   if(/^Source audio has no path/.test(t)) return /set to None/.test(t)?to("Audio","audio.speakers"):to("Routing");
   if(/^AV bridge has no camera/.test(t)) return to("Cameras","conf.avBridge");
   if(/^Distribution amplifier has only/.test(t)) return to("Routing","routing.da");
@@ -1921,9 +1927,12 @@ function needsDSP(){
   // uses only MXA902 units for mic + speaker coverage, no external DSP is
   // required; mixed microphones or separately selected speakers still need
   // the normal DSP evaluation below.
-  if(onlyMxa902()) return null;
+  // Custom audio gear (a record player, say) needs an analog way into the room speakers.
+  const line=audioExtras().length && (mxa902Speaker() || +a.speakerCount>0 || !["Display speakers only","Video bar speakers","None"].includes(a.speakers));
+  if(onlyMxa902() && !line) return null;
   if(aecOn() && a.mics.length) return "Open-architecture DSP";
   if(a.mics.length || a.speech) return hasBar()&&!a.mics.length?"Built into codec/bar":"Open-architecture DSP";
+  if(line) return "Small fixed DSP";
   if(hasBar() && !a.mics.length) return null;
   if(mxa902Speaker() && kitMics()) return null; // the bar's own processing; room speakers (if any) run from its audio out to the amp
   if(a.program && (+a.speakerCount>0 || !["Display speakers only","Video bar speakers","None"].includes(a.speakers))) return "Small fixed DSP";
@@ -1984,6 +1993,7 @@ function items0(){
     if(s.type==="Turntable / record player" && /^Phono/.test(path)) mediaCounts.phono=(mediaCounts.phono||0)+1;
     if(/Composite|S-Video|Component/.test(path)) mediaCounts.scaler=(mediaCounts.scaler||0)+1;
   });
+  { const n=xQty(audioExtras().filter(x=>xFn(x,"phono"))); if(n) mediaCounts.phono=(mediaCounts.phono||0)+n; }
   if(mediaCounts.phono) add("phono","Audio","Phono preamp","custom",mediaCounts.phono,"Turntable RIAA preamp; line-level output to the audio system");
   if(mediaCounts.scaler) add("media_scaler","Video","Analog video scaler / converter","custom",mediaCounts.scaler,"Convert composite, S-Video, or component to HDMI before the AV switcher; verify format and HDCP");
   Object.entries(sc).forEach(([k,q])=>add("src_"+k,"Source",{pc:"Room PC",player:"Media player",iptv:"IPTV / STB",doccam:"Document camera",wireless:"Wireless presentation"}[k],k,q));
@@ -2263,7 +2273,39 @@ const XFN=[["vsrc","Sends video to the switcher"],["vdst","Receives video (displ
 // Cameras like the RoboSHOT HDBT models send HDBaseT themselves: they only need a receiver
 function camNativeHdbt(c){ const k={"PTZ":"cam_ptz","Fixed wide":"cam_fixed","Intelligent / auto-framing":"cam_intel","Video bar (camera + mics + speakers)":"cam_bar"}[c.type];
   if(!k) return false; const key="cam_"+k; if(blindC(key)) return false; const p=pickOf({key,catKey:k}); if(S.picks[key]===CUSTOM) return !!(customSpec({key,catKey:k})||{}).hdbt; return !!p && /HDBT|HDBaseT/.test(p[1]+" "+p[2]); }
-function xFn(x,k){ return !!(x.fn&&x.fn[k]); }
+// Which way signal goes: most custom gear feeds the system, so "source" is the answer unless something says otherwise
+const XFLOW=[["source","Source (sends)"],["dest","Destination (receives)"],["mid","In between (rack / control)"]];
+const XAUDIO=/record player|turntable|phono|vinyl|\bcd\b|cassette|tape deck|\btuner|\bradio\b|karaoke|jukebox|\bdj\b|music|\bmp3\b|\bipod\b|audio player|keyboard|guitar|piano|\bmic/i;
+const XVIDEO=/gam(e|ing) console|xbox|playstation|nintendo|apple tv|roku|chromecast|blu-?ray|\bdvd\b|\bvcr\b|\bvhs\b|laserdisc|media player|set-?top|cable box|\blaptop\b|\bcomputer\b|\bpc\b|camcorder|microscope|document camera/i;
+const XHEARS=/speaker|subwoofer|headphone|assistive|hearing|\brecorder\b/i, XSEES=/projector|\bmonitor\b|\bdisplay\b|\btv\b(?! ?(box|tuner))|video wall|encoder|\brecorder\b/i, XRACK=/amplifier|\bamp\b|processor|\bdsp\b|mixer|mixing|switch(er)?\b|extender|\brack\b|shelf|\bups\b|power|relay|sensor|keypad|button|lighting|thermostat|occupancy/i;
+const xName=x=>[x.role,x.model,x.desc].filter(Boolean).join(" ");
+function xFlow(x){
+  if(x.link||x.fix) return "mid"; if(x.flow) return x.flow;
+  const f=x.fn||{}, takesVideo=(x.routes||[]).some(r=>r.signal==="Video" && r.direction!=="From custom item");
+  if(f.vsrc) return f.vdst?"mid":"source"; if(f.vdst||takesVideo||x.cat==="Display") return "dest";
+  if(["Control","Network","Infrastructure"].includes(x.cat)) return "mid";
+  const t=x.role||xName(x), known=XAUDIO.test(t)||XVIDEO.test(t);
+  if(XRACK.test(t)&&!known) return "mid"; if(XHEARS.test(t)||XSEES.test(t)&&!known) return "dest";
+  return !f.audio && (f.ctl||f.net||f.poe) && !xGuess(x) ? "mid" : "source"; }
+// What a source most likely sends, from its category and name; the checkboxes override it
+function xGuess(x){ const t=[x.role,x.brand,x.model,x.desc].filter(Boolean).join(" "); return x.cat==="Audio"||XAUDIO.test(t)?"audio":x.cat==="Video"||XVIDEO.test(t)?"vsrc":""; }
+function xFn(x,k){ const fl=xFlow(x);
+  if(x.flow && (fl==="source"&&k==="vdst" || fl==="dest"&&k==="vsrc")) return false;
+  if(x.fn && x.fn[k]!==undefined) return !!x.fn[k];
+  if(k==="phono") return xSendsAudio(x) && /record player|turntable|phono|vinyl/i.test(`${x.role} ${x.model} ${x.desc}`) && !/pre-?amp/i.test(`${x.role} ${x.desc}`);
+  if(x.link||x.fix||!["audio","vsrc","vdst"].includes(k)||(x.routes||[]).some(r=>r.target&&/^(Audio|Video|USB)$/.test(r.signal))) return false;
+  if(fl==="dest") return k==="vdst" ? x.cat==="Display"||x.cat!=="Audio"&&XSEES.test(xName(x)) : k==="audio" && x.cat!=="Display"&&x.cat!=="Video"&&XHEARS.test(xName(x))&&!XSEES.test(xName(x))||k==="audio"&&x.cat==="Audio";
+  return fl==="source" && xGuess(x)===k && !(x.fn && (x.fn.audio||x.fn.vsrc||x.fn.usb)); }
+const xOut=(x,r)=>r.direction==="From custom item" || xFlow(x)==="source" && /^(Audio|Video)$/.test(r.signal||""); // a source only ever sends sound and picture
+function xSendsAudio(x){ return xFlow(x)==="source" && (xFn(x,"audio") || (x.routes||[]).some(r=>r.signal==="Audio"&&r.target)); }
+const audioExtras=()=>(S.extras||[]).filter(x=>S.picks["x_"+x.id]!==NONE && xSendsAudio(x));
+const videoExtras=()=>(S.extras||[]).filter(x=>S.picks["x_"+x.id]!==NONE && xFn(x,"vsrc"));
+const xQty=L=>L.reduce((n,x)=>n+Math.max(1,+x.qty||1),0);
+function xFlowSel(x,i){ return `<select aria-label="Signal direction" data-k="extras.${i}.flow" data-rc="1">${optsPairs(XFLOW,xFlow(x))}</select>`; }
+function xFnBoxes(x,i){ const fl=xFlow(x), say={audio:fl==="source"?"Sends audio to the DSP":fl==="dest"?"Receives audio from the DSP":""};
+  const L=XFN.filter(([k])=>!(fl==="source"&&k==="vdst"||fl==="dest"&&k==="vsrc")); if(xSendsAudio(x)) L.push(["phono","Needs a phono preamp"]);
+  return L.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${say[k]||l}</label>`).join("")
+    +(!XFN.some(([k])=>xFn(x,k)) && !(x.routes||[]).some(r=>r.target)?`<span class="q" style="margin:.3rem 0 0;display:block">Not connected yet. Tick what it ${fl==="source"?"sends":fl==="dest"?"receives":"does"} so the sketch can wire it.</span>`:""); }
 function routeTargets(self){
   const out=[['','Choose a connection']];
   S.sources.forEach((x,i)=>out.push([`s${i}`,`Source · ${x.name}`]));
@@ -2280,9 +2322,9 @@ function customRouteFields(x,i){
   return routes.map((r,n)=>`<div class="custom-route"><div class="custom-route-head"><b>Connection ${n+1}</b><button class="sm" type="button" onclick="removeExtraRoute(${i},${n})">Remove</button></div>${sel('Direction',`extras.${i}.routes.${n}.direction`,['To custom item','From custom item'],r.direction||'To custom item',true)}${sel('Signal',`extras.${i}.routes.${n}.signal`,['Control','Audio','USB','Video','Network'],r.signal||'Control',true)}<div><label>Endpoint</label><select data-k="extras.${i}.routes.${n}.target" data-rerender="1"><option value="">Choose a connection</option>${optsPairs(routeTargets(x).slice(1),r.target||'')}</select></div></div>`).join('');
 }
 function customRouteHeader(x,i){ const full=(x.routes||[]).length>=3; return `<div class="custom-routes-title"><b>Explicit connections</b><button class="sm" type="button" onclick="addExtraRoute(${i})" ${full?"disabled":""}>＋ Add connection</button></div>`; }
-function addExtraRoute(i){ const x=S.extras[i]; if(!x) return; x.routes=x.routes||[]; if(x.routes.length>=3) return; x.routes.push({direction:'To custom item',signal:'Control',target:''}); save(); render(); }
+function addExtraRoute(i){ const x=S.extras[i]; if(!x) return; x.routes=x.routes||[]; if(x.routes.length>=3) return; x.routes.push(xFlow(x)==="source"?{direction:'From custom item',signal:'Audio',target:''}:{direction:'To custom item',signal:'Control',target:''}); save(); render(); }
 function removeExtraRoute(i,n){ const x=S.extras[i]; if(!x||!x.routes) return; x.routes.splice(n,1); save(); render(); }
-function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Other",role:"",brand:"",model:"",desc:"",qty:1,note:"",routes:[]}); save(); render();
+function addExtra(){ S.extras=S.extras||[]; S.extras.push({id:uid(),cat:"Source",role:"",brand:"",model:"",desc:"",qty:1,note:"",routes:[]}); save(); render();
   setTimeout(()=>{ const el=document.querySelectorAll(".extra-role"); el.length&&el[el.length-1].focus(); },50); }
 function delExtra(id){ S.extras=S.extras.filter(x=>x.id!==id); save(); render(); }
 
@@ -2326,7 +2368,7 @@ function bom(){
       <td class="itm">${f("role","Item (e.g. Rack fan)","extra-role")}<div class="cust">${f("brand","Brand")}${f("model","Model")}</div>${f("desc","Description (optional)")}</td>
       <td class="c qty"><input type="number" inputmode="decimal" min="1" data-k="extras.${i}.qty" data-rc="1" value="${esc(x.qty)}" style="width:4.5rem;text-align:center"></td>
       <td class="nt">${f("note","Notes")}<button class="sm noprint" onclick="delExtra('${x.id}')" style="margin-top:.3rem">Remove</button></td></tr>
-      <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${XFN.map(([k,l])=>`<label class="xf"><input type="checkbox" data-k="extras.${i}.fn.${k}" data-rc="1" ${xFn(x,k)?"checked":""}> ${l}</label>`).join("")}<div class="custom-routes">${customRouteHeader(x,i)}${customRouteFields(x,i)}</div></td></tr>`; }
+      <tr class="xrow xfn noprint"><td></td><td colspan="3"><span class="q" style="margin:0 .5rem 0 0;font-size:.78rem">What it does (draws its connections):</span>${xFlowSel(x,i)} ${xFnBoxes(x,i)}<div class="custom-routes">${customRouteHeader(x,i)}${customRouteFields(x,i)}</div></td></tr>`; }
     if(S.picks[it.key]===NONE) return `<tr style="opacity:.55"><td class="cat">${it.cat}</td><td class="itm"><b>${esc(it.role)}</b><br><select class="noprint-sel" onchange="setPick('${it.key}',this.value)"><option value="${NONE}" selected>None — not in this design</option><option value="">Put it back (auto pick)</option></select></td><td class="c qty">—</td><td class="nt q">Removed from the sketch and equipment list</td></tr>`;
     const ch=choices(it.catKey), p=pickOf(it), isC=S.picks[it.key]===CUSTOM;
     const sel=ch.length?`<select class="noprint-sel" aria-label="Model for ${esc(it.role)}" onchange="setPick('${it.key}',this.value)">${p?.[1]==="SDI camera TBD"?'<option value="" selected>SDI camera TBD</option>':""}${ch.map(c=>{const v=c[0]+" "+c[1];return `<option value="${esc(v)}" ${!isC&&p&&v===p[0]+" "+p[1]?"selected":""}>${esc((FAV.has(c[1])?"★ ":"")+v+fitTag(it,c))}</option>`}).join("")}<option value="${CUSTOM}" ${isC?"selected":""}>Custom…</option><option value="${NONE}">None — not in this design</option></select>`:"";
@@ -2472,7 +2514,7 @@ function zoneLayout(N,E,o){
     else if(["core","da","dspx","audusb","proc","net"].includes(id)) put(id,3,"rack",rackLabel,"C");
     else if(/^x_/.test(id)){ const x=(S.extras||[]).find(e=>"x_"+e.id===id)||{};
       if(/^(usbext|camenc):/.test(x.fix||"")) put(id,2,"rack",rackLabel,"C"); // on the way in from its camera
-      else if(xFn(x,"vsrc")&&!xFn(x,"vdst")) L0(id,0,"custom","Sources · custom"); else if(xFn(x,"vdst")&&!xFn(x,"vsrc")) put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
+      else if(xFlow(x)==="source") L0(id,0,"custom","Sources · custom"); else if(xFlow(x)==="dest") put(id,6,"R:custom","Destinations · custom","R"); else put(id,4,"rack",rackLabel,"C"); }
     else if(/^htx\d+$/.test(id)||id==="amp") put(id,4,"rack",rackLabel,"C");
     // ---- last column: destinations ----
     else if((m=id.match(/^(?:rx|dec)(\d+)$/))){ const l=(S.displays[+m[1]]||{}).loc||"Front of room"; put(id,5,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
@@ -2820,14 +2862,16 @@ function signalGraph(){
   C[4].push({id:"rack",title:S.infra.rackLoc+" rack",sub:model("rack")+(S.infra.network?" · "+S.infra.network:""),kind:"ctl"});
   band("CONTROL & NETWORK",C);
   const X=[[],[],[],[],[]];
-  (S.extras||[]).forEach((x,i)=>X[i%5].push({id:"x_"+x.id,title:(x.role||"Custom item")+((+x.qty||1)>1?" ×"+x.qty:""),sub:[x.brand,x.model].filter(Boolean).join(" "),kind:"ctl"}));
+  (S.extras||[]).forEach((x,i)=>X[i%5].push({id:"x_"+x.id,title:(x.role||"Custom item")+((+x.qty||1)>1?" ×"+x.qty:""),sub:[x.brand,x.model].filter(Boolean).join(" "),kind:{source:"src",dest:"dsp"}[xFlow(x)]||"ctl"}));
   band("OTHER EQUIPMENT",X);
   const netId=N.net?"net":null;
   ["tp","kp"].forEach(k=>{ const q=Math.max(1,+((has(k)||{}).qty)||1); for(let i=0;i<q;i++) edge(q===1?k:`${k}_${i}`,N.proc?"proc":null,"control",""); });
   edge("occ",N.proc?"proc":null,"control","contact");
   (S.extras||[]).forEach(x=>{ const id="x_"+x.id, pc=S.sources.findIndex(z=>z.type==="Room PC");
-    if(xFn(x,"vsrc")) edge(id,coreId,"video","HDMI"); if(xFn(x,"vdst")) edge(coreId,id,"video","HDMI");
-    if(xFn(x,"audio")) edge(id,dspId,"audio","audio"); if(xFn(x,"ctl")) edge(N.proc?"proc":null,id,"control","");
+    if(xFn(x,"vsrc")) edge(id,coreId||(N.d0?"d0":null),"video","HDMI"); if(xFn(x,"vdst")) edge(coreId,id,"video","HDMI");
+    if(xFn(x,"audio")){ const fl=xFlow(x); // no DSP: a source still needs an analog way in
+      if(fl==="dest") edge(dspId,id,"audio","analog audio");
+      else edge(id,dspId||(fl==="source"?(N.audusb?"audusb":N.amp?"amp":null):null),"audio",fl==="source"?"analog audio"+(xFn(x,"phono")?" · via phono preamp":""):"audio"); } if(xFn(x,"ctl")) edge(N.proc?"proc":null,id,"control","");
     if(xFn(x,"usb") && pc>=0) edge(id,"s"+pc,"usb","USB"); });
   (S.extras||[]).forEach(x=>{
     const from="x_"+x.id;
@@ -2835,8 +2879,8 @@ function signalGraph(){
     (x.routes||[]).forEach(r=>{
       if(!r.target || !N[r.target]) return;
       const kind={Control:"control",Audio:"audio",USB:"usb",Video:"video",Network:"net"}[r.signal]||"control";
-      if(r.direction==="From custom item") edge(r.target,from,kind,r.signal||kind);
-      else edge(from,r.target,kind,r.signal||kind);
+      if(xOut(x,r)) edge(from,r.target,kind,r.signal||kind);
+      else edge(r.target,from,kind,r.signal||kind);
     });
   });
   const assigned=controls().filter(x=>N[x.id] && !(avoip && x.id==="core"));
