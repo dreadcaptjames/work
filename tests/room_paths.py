@@ -511,6 +511,63 @@ def test_carries_audio(page):
     assert len(w) == 1 and w[0][:2] == ["Audio", "audio.speakers"] and "Laptop, Wireless" in w[0][2], w
 
 
+def test_network_cameras_reach_a_computer(page):
+    room(page)
+    check = page.evaluate
+    # A laptop room with two EasyIP cameras, a USB bridge and a plain switcher
+    check("""() => {
+      Object.assign(S.sources[0],{type:'Laptop (HDMI/USB-C)',name:'Laptop'}); S.sources.length=1;
+      addSource('Wireless presentation'); S.displays.length=1; S.displays[0].role='Main presentation'; S.cameras=[]; addCamera(); addCamera();
+      S.cameras.forEach((c,i)=>Object.assign(c,{name:['Presenter','Audience'][i],target:'Guest laptop'}));
+      S.picks={cam_cam_ptz:'Vaddio EasyIP 20',core:'Crestron HD-PS401'}; S.routing.mode='auto'; S.routes={};
+      Object.assign(S.conf,{farEnd:true,usbBridge:true,avBridge:false,audioHost:'Auto'}); routeAll(true); go(9); }""")
+    cam = lambda: check("review().filter(r=>/^(Presenter|Audience) /.test(r.text)&&r.sub==='Cameras'&&/can.t reach|has no complete|network only/.test(r.text)).map(r=>[r.sev,r.text])")
+    edges = lambda: check("LAST_LAYOUT.E.map(e=>[e.a,e.b,e.l])")
+    before = check("JSON.stringify([S.conf,S.picks,S.cameras,S.routing])")
+    w = cam()
+    assert len(w) == 2 and all(x[0] == "CRITICAL" for x in w), w
+    assert "can't reach Laptop: the USB bridge can't take network video" in w[0][1] and "add an EasyIP Mixer, or switch the cameras to HDMI" in w[0][1], w
+    core = check("pickOf(items().find(i=>i.key==='core'))[1]")
+    # one tap: the mixer goes in, both cameras clear, and the switcher stays
+    page.locator(".rvitem", has_text="Presenter can't reach").get_by_role("button", name="Add an EasyIP Mixer").click()
+    assert not cam(), cam()
+    assert check("pickOf(items().find(i=>i.key==='avb'))[1]") == "EasyIP Mixer"
+    assert core == "HD-PS401" and check("pickOf(items().find(i=>i.key==='core'))[1]") == core
+    assert not check("review().filter(r=>/AV bridge has no camera|undersized|spare IP/.test(r.text)).map(r=>r.text)")
+    check("go(10)")
+    e = edges()
+    for want in (["cam0", "net", None], ["avb", "net", "IP camera video"], ["avb", "usb", "USB camera"], ["s0", "usb", "USB"]):
+        assert any(x[0] == want[0] and x[1] == want[1] and want[2] in (None, x[2]) for x in e), (want, e)
+    assert not any(x[0] == "avb" and x[1] == "core" for x in e)
+    # undo restores exactly what was there, and keeps edits made since
+    check("S.project.name='Kept'")
+    page.locator("#fixtoast button").click()
+    assert check("JSON.stringify([S.conf,S.picks,S.cameras,S.routing])") == before and check("S.project.name") == "Kept"
+    assert len(cam()) == 2
+    # the other button
+    check("go(9)")
+    page.locator(".rvitem", has_text="Audience can't reach").get_by_role("button", name="Switch cameras to HDMI").click()
+    assert not cam() and check("S.cameras.every(c=>c.conn==='HDMI')")
+    page.locator("#fixtoast button").click()
+    # cameras without HDMI are never told to use it; Q-SYS cameras get the Q-SYS bridge
+    fixes = lambda: check("camFixes(0).map(f=>f.id)")
+    check("S.picks.cam_cam_ptz='Vaddio EasyIP 10',render()"); assert fixes() == ["mixer"]
+    check("S.picks.cam_cam_ptz='Q-SYS NC-12x80',render()"); assert fixes() == ["qsys", "hdmi"]
+    check("applyCamFix(S.cameras[0].id,'qsys')"); assert not cam() and check("!S.conf.avBridge")
+    check("undoFix(),S.picks.cam_cam_ptz='Panasonic AW-UE80',render()")
+    assert check("camFixes(0)[0].label") == "Change to EasyIP cameras + EasyIP Mixer"
+    check("applyCamFix(S.cameras[0].id,'mixer')"); assert not cam()
+    # a bridge that takes only HDMI is still flagged
+    check("undoFix(),S.picks.cam_cam_ptz='Vaddio EasyIP 20',S.conf.avBridge=true,S.picks.avb='Vaddio AV Bridge 2x1',render()")
+    assert len(cam()) == 2 and "AV Bridge 2x1 can't take network video" in cam()[0][1], cam()
+    # HDMI cameras into an AV bridge reach a laptop as well as a room PC
+    check("delete S.picks.avb,S.cameras.forEach(c=>{c.conn='HDMI';c.target='AV bridge'}),S.conf.usbBridge=false,render()")
+    assert not cam(), cam()
+    # with no laptop, the bridge feeds the room PC even if the USB bridge is on
+    check("S.sources[0].type='Room PC',S.conf.usbBridge=true,render()")
+    assert not cam(), cam()
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -558,4 +615,6 @@ if __name__ == "__main__":
         test_equipment_matches_the_room(page)
     with app() as page:
         test_carries_audio(page)
+    with app() as page:
+        test_network_cameras_reach_a_computer(page)
     print("Room routing and export checks passed")

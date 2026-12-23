@@ -166,9 +166,10 @@ main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 .catdlg .box{background:var(--bg);background-image:linear-gradient(var(--panel),var(--panel));color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.45);border:1px solid var(--line);border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:1rem 1.2rem}
 .catdlg table{width:100%;border-collapse:collapse;font-size:.85rem}.catdlg td,.catdlg th{text-align:left;padding:.3rem .4rem;border-bottom:1px solid var(--line)}.catdlg .row{display:flex;gap:.4rem;flex-wrap:wrap;margin:.7rem 0}
 .catdlg h3{margin:0 0 .5rem}.catdlg .q{color:var(--mute);font-size:.88rem}.catdlg th{color:var(--mute);font-weight:600}.catdlg .sheetbox{margin:.6rem 0;padding:.5rem .7rem;border:1px solid var(--line);border-radius:10px}.catdlg .cspec{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem}.catdlg .cf{display:flex;flex-direction:column;font-size:.72rem;color:var(--mute);gap:.15rem;flex:1 1 10rem}.catdlg .chips{display:flex;flex-wrap:wrap;gap:.3rem}.catdlg .chip{border:1px solid var(--line);border-radius:999px;padding:.15rem .55rem;font-size:.78rem}.catdlg select,.catdlg input{max-width:100%}.catdlg details{font-size:.8rem;color:var(--mute)}
-.rvitem .sev{display:inline-block;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:.05rem .4rem;border-radius:4px;vertical-align:1px}.rvitem>div{margin-top:.2rem}.rvgo{margin-top:.4rem}.rvsum{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;justify-content:space-between}#openitems{scroll-margin-top:5rem}
+.rvitem .sev{display:inline-block;color:#fff;font-size:.68rem;font-weight:700;letter-spacing:.04em;padding:.05rem .4rem;border-radius:4px;vertical-align:1px}.rvitem>div{margin-top:.2rem}.rvgo{margin-top:.4rem}.rvfix{margin:.4rem .4rem 0 0;background:var(--accent,#1f6feb);border-color:transparent;color:#fff}.rvsum{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;justify-content:space-between}#openitems{scroll-margin-top:5rem}
 .flash{animation:flash 1.8s ease-out}@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--acc2)}100%{box-shadow:0 0 0 0 transparent}}
 .grid+.help{margin-top:.3rem}.help{font-size:.8rem}
+#fixtoast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 14px;border-radius:10px;background:#1f2d3d;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 </style>
 <script src="themes.js"></script>
 <script src="catalog-import.js"></script>
@@ -806,7 +807,7 @@ function tvRemoteWhy(){ const nS=videoInputs(), nD=roomDisplays().length;
   if(nS>S.sources.length) return "A camera is assigned to room video. Use a video switcher.";
   if(nD>1) return `${nD} displays — a TV remote only switches its own screen.`;
   if(nS>tvInputs()) return `${nS} sources but the display has ${tvInputs()} HDMI inputs${+S.control.tvInputs?"":" (assumed)"}.`;
-  if(S.conf.avBridge) return "Capture/streaming needs the sources to pass through an AV bridge.";
+  if(S.conf.avBridge && !netBridge()) return "Capture/streaming needs the sources to pass through an AV bridge.";
   return ""; }
 const tvRemoteOK=()=>tvRemote() && S.sources.length>=1 && !tvRemoteWhy();
 function displayFields(d,i){
@@ -1307,7 +1308,7 @@ function recommendCore(){
     if(nD<=1){ name="Direct connection"; why="One source to one display — no switcher needed (an extender if the run is long)."; }
     else if(beh==="wall"){ name="Direct connection"; why="One source into the video wall processor — no switcher needed."; }
     else { name="Distribution amp"; why=`One source to ${nD} displays showing the same picture — a distribution amp, no switcher.`+asm; } }
-  else if(S.conf.avBridge && feeds<=1 && nD<=2){ name="AV bridge"; why="Capture/streaming is needed and every display shows the same thing — one AV bridge switches sources and cameras, feeds the display, and sends USB/stream out."+asm; }
+  else if(S.conf.avBridge && !netBridge() && feeds<=1 && nD<=2){ name="AV bridge"; why="Capture/streaming is needed and every display shows the same thing — one AV bridge switches sources and cameras, feeds the display, and sends USB/stream out."+asm; }
   else if(feeds<=1 && nS<=8 && !ext){ name="AV switcher"; why=`${nS} sources, ${nD>1?`${nD} displays showing the same content`:"one display"}, all within HDMI distance of the rack — a simple AV switcher${nD>2?" plus a distribution amp":""}.`+asm; }
   else if(feeds<=1){ name="Presentation switcher"; why=`${nS} sources to ${nD>1?`${nD} displays showing the same content`:"one display"}${ext?" with long runs":""} — a presentation switcher with built-in extension${nD>2?", plus a distribution amp":""}.`+asm; }
   else { name=`Matrix switcher (${Math.max(4,nextSize(nS))}×${Math.max(2,nextSize(feeds))})`; why=beh==="groups"?`${feeds} display groups each need their own content — a matrix with one output per group, and a distribution amp per group.`:beh==="switch"?"Displays switch between mirrored and independent — a matrix lets each display take its own source or all the same.":"Displays show independent content — a matrix lets any source go to any display."; }
@@ -1457,9 +1458,59 @@ function classify(t){ const m=t.match(/^\[(C|H|M|L)\|([^\]]+)\] /); if(m) return
     :/confirm|license|feedback|needs|should|add /i.test(t)?"MEDIUM":"LOW";
   const sub=/speaker|amp\b|amplif|DSP|AEC|mic|audio|Dante|AES67|AVB|Q-LAN|echo/i.test(t)?"Audio":/camera/i.test(t)?"Cameras":(/network|PoE|VLAN/i.test(t)||/\bIT\b/.test(t))?"Network":/processor|touch|keypad|control|RS-232|relay|IR\b/i.test(t)?"Control":"Video";
   return {sev,sub,text:t}; }
+// ---- Bridges that take camera video from the network and hand a computer a USB webcam ----
+const NETCAM={"EasyIP Mixer":/^EasyIP \d/,"I/O-USB Bridge":/^NC-\d/}, NET_CAM_MAX=4;
+const IP_ONLY_CAM=/^EasyIP (10|30)$/; // no HDMI connector
+function camPick(c){ const k=cameraCategory(c); return k?pickOf({key:"cam_"+k,catKey:k})[1]:""; }
+const bridgeModel=key=>pickOf({key,catKey:key==="usb"?"usb_bridge":"av_bridge"})[1];
+// A custom AV bridge is taken at the designer's word (the review asks to confirm it)
+function takesNetCam(key,c){ if(c.conn!=="IP / NDI" || S.picks[key]===NONE) return false;
+  if(S.picks[key]===CUSTOM) return key==="avb";
+  const re=NETCAM[bridgeModel(key)]; return !!re && re.test(camPick(c)); }
+const ipCams=()=>S.cameras.filter(c=>c.conn==="IP / NDI" && !["Network stream","Room video"].includes(c.target));
+// The bridge model that suits every network camera in the room, or null
+function netBridgeModel(){ const cs=ipCams(); return cs.length?Object.keys(NETCAM).find(m=>cs.every(c=>NETCAM[m].test(camPick(c))))||null:null; }
+// The AV bridge is fed over the network, so it sits beside the room's switcher instead of replacing it
+function netBridge(){ return !!S.conf.avBridge && S.routing.mode!=="AV bridge" && ipCams().length>0
+  && !S.cameras.some(c=>!["USB","IP / NDI"].includes(c.conn) && ["Auto","AV bridge",undefined,""].includes(c.target))
+  && (S.picks.avb===CUSTOM || !!netBridgeModel()); }
+// Fixes offered on a review item for a network camera no computer can see
+function camFixes(i){
+  const c=S.cameras[i]; if(!c || c.conn!=="IP / NDI") return [];
+  const out=[], cs=[...new Set([...ipCams(),c])], many=cs.length>1, fam=m=>cs.every(x=>NETCAM[m].test(camPick(x)));
+  const swap={cam_ptz:"EasyIP 20",cam_fixed:"EasyIP 30"};
+  if(c.target!=="Room video" && cs.length<=NET_CAM_MAX && !S.cameras.some(x=>!["USB","IP / NDI"].includes(x.conn))){
+    if(fam("I/O-USB Bridge")) out.push({id:"qsys",label:"Use a Q-SYS I/O-USB Bridge",text:"use a Q-SYS I/O-USB Bridge"});
+    else if(fam("EasyIP Mixer")) out.push({id:"mixer",label:"Add an EasyIP Mixer",text:"add an EasyIP Mixer"});
+    else if(cs.every(x=>NETCAM["EasyIP Mixer"].test(camPick(x)) || swap[cameraCategory(x)]))
+      out.push({id:"mixer",label:`Change to EasyIP camera${many?"s":""} + EasyIP Mixer`,text:`change to EasyIP camera${many?"s":""} with an EasyIP Mixer`}); }
+  if(!cs.some(x=>IP_ONLY_CAM.test(camPick(x)))) out.push({id:"hdmi",label:`Switch camera${many?"s":""} to HDMI`,text:`switch the camera${many?"s":""} to HDMI`});
+  return out.map(f=>({...f,apply:()=>{
+    if(f.id==="hdmi"){ cs.forEach(x=>{ x.conn="HDMI"; if(x.target==="Network stream") x.target="Auto"; }); return; }
+    if(f.id==="qsys" && S.conf.usbBridge){ S.picks.usb="Q-SYS I/O-USB Bridge"; cs.forEach(x=>x.target="Guest laptop"); return; }
+    if(f.id==="mixer") cs.forEach(x=>{ if(!NETCAM["EasyIP Mixer"].test(camPick(x))){ const k=cameraCategory(x); S.picks["cam_"+k]="Vaddio "+swap[k]; } });
+    S.conf.avBridge=true; S.picks.avb=f.id==="qsys"?"Q-SYS I/O-USB Bridge":"Vaddio EasyIP Mixer";
+    if(S.routing.mode==="AV bridge") S.routing.mode="auto";
+    cs.forEach(x=>x.target="Auto"); }})); }
+// Apply a fix in place, with an Undo that puts back only what the fix changed
+let _fixUndo=null, _fixTimer=0;
+function applyCamFix(camId,id){
+  const f=camFixes(S.cameras.findIndex(c=>c.id===camId)).find(x=>x.id===id); if(!f) return;
+  const room=S, grab=()=>({conf:{...room.conf},picks:{...room.picks},mode:room.routing.mode,cams:room.cameras.map(c=>({c,conn:c.conn,target:c.target}))}), was=grab();
+  f.apply(); const now=grab();
+  _fixUndo=()=>{ if(S!==room) return;
+    ["conf","picks"].forEach(k=>new Set([...Object.keys(was[k]),...Object.keys(now[k])]).forEach(x=>{ if(was[k][x]===now[k][x]) return; if(was[k][x]===undefined) delete room[k][x]; else room[k][x]=was[k][x]; }));
+    if(was.mode!==now.mode) room.routing.mode=was.mode;
+    was.cams.forEach((w,i)=>{ if(w.conn!==now.cams[i].conn) w.c.conn=w.conn; if(w.target!==now.cams[i].target) w.c.target=w.target; }); };
+  save(); render(); fixToast({mixer:"EasyIP Mixer added.",qsys:"Q-SYS I/O-USB Bridge added.",hdmi:"Switched to HDMI."}[f.id]); }
+function undoFix(){ if(_fixUndo) _fixUndo(); _fixUndo=null; fixToast(""); save(); render(); }
+function fixToast(t){ clearTimeout(_fixTimer); document.getElementById("fixtoast")?.remove(); if(!t) return;
+  const el=document.createElement("div"); el.id="fixtoast"; el.className="noprint"; el.setAttribute("role","status");
+  el.innerHTML=`<span>${esc(t)}</span><button class="sm" onclick="undoFix()">Undo</button>`; document.body.append(el);
+  _fixTimer=setTimeout(()=>{ el.remove(); _fixUndo=null; },12000); }
 function cameraTarget(c){
   if(c.target && c.target!=="Auto") return c.target;
-  if(c.conn==="IP / NDI") return "Network stream";
+  if(c.conn==="IP / NDI") return netBridge()?"AV bridge":S.conf.usbBridge&&takesNetCam("usb",c)?"Guest laptop":"Network stream";
   if(c.conn!=="USB" && S.conf.avBridge) return "AV bridge";
   if(S.conf.usbBridge) return "Guest laptop";
   if(S.conf.farEnd || c.conn==="USB") return S.sources.some(s=>s.type==="Room PC")?"Room PC":"Guest laptop";
@@ -1508,21 +1559,33 @@ function pathChecks(){
     const bridge=N.avb?"avb":isBridgeCore()?coreId:null;
     const toVideo=e=>video(e) && e.a!==coreId;
     const capture=e=>toVideo(e)||usbVideo(e);
+    const ip=c.conn==="IP / NDI";
+    // does a computer get USB video from this bridge, directly or through the USB bridge its cable plugs into?
+    const usbTo=(b,h)=>reaches(b,h,usbVideo) || h===laptop && reaches(b,"usb",usbVideo) && E.some(e=>e.a===h && e.b==="usb" && e.k==="usb");
+    const onNet=N.net && E.some(e=>e.a===id && e.b==="net");
+    const netIn=ip&&onNet?["avb","usb"].filter(b=>N[b] && takesNetCam(b,c) && E.some(e=>e.a===b && e.b==="net")):[];
+    const callOk=b=>!S.conf.farEnd || (laptop?hostList(audioTarget()):[pc]).every(h=>h&&usbTo(b,h));
     let ok;
     if(t==="Room video" && coreId && avoip)
       issue("Cameras",name+" requires a camera encoder for AV over IP. Specify it before ordering.");
-    if(t==="Network stream") ok=c.conn==="IP / NDI" && N.net && E.some(e=>e.a===id && e.b==="net");
+    if(t==="Network stream") ok=ip && onNet;
+    else if(ip && t!=="Room video") ok=t==="AV bridge"?netIn.includes("avb") && callOk("avb"):hostList(t).every(h=>netIn.some(b=>usbTo(b,h)));
     else if(t==="Room video") ok=reaches(id,coreId,toVideo);
-    else if(t==="AV bridge") ok=reaches(id,bridge,toVideo) && (!S.conf.farEnd || reaches(bridge,pc,usbVideo));
+    else if(t==="AV bridge") ok=reaches(id,bridge,toVideo) && callOk(bridge);
     else ok=hostList(t).every(h=>reaches(id,h,capture) ||
       (h===laptop && reaches(id,"usb",capture) && E.some(e=>e.a===h && e.b==="usb" && e.k==="usb")));
-    if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(hostName(t))+". Check host, connection, bridge and capture equipment.");
+    const fixes=ip?camFixes(i).map(f=>f.text).join(", or "):"";
+    if(!ok && ip && !netIn.length) issue("Cameras",name+" can't reach "+(t==="AV bridge"?"a computer":t==="Room video"?"the room displays":esc(hostName(t)))+": "
+      +(t==="Room video"?"the video switcher can't take network video":bridge?`the ${esc(pickOf(has(N.avb?"avb":"core"))[1])} can't take network video from this camera`:N.usb?"the USB bridge can't take network video":t==="AV bridge"?"the AV bridge is off":"a computer can't use network video as a webcam on its own")+"."
+      +(fixes?" To fix it, "+fixes+".":""));
+    else if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(hostName(t))+". Check host, connection, bridge and capture equipment.");
     if(!has("cam_"+cameraCategory(c))) issue("Cameras",name+" is excluded from equipment. Set the camera to OFE if provided by the owner.");
     if(c.conn==="SDI" && !needsCapture(c)) issue("Cameras",name+" · confirm an SDI camera model and matching input format.","H");
     if(ok && needsCapture(c)) issue("Cameras",name+" requires "+input+" output and USB capture. Confirm camera format, converter, cable reach and available host USB ports.","H");
-    if(ok && ["Room video","AV bridge"].includes(t)) issue("Cameras",name+" needs a compatible spare "+input+" input. Verify the selected device or add conversion.","H");
+    if(ok && ip && t==="AV bridge" && S.picks.avb===CUSTOM) issue("Cameras",name+": confirm the custom AV bridge accepts this camera's network video.","H");
+    if(ok && !ip && ["Room video","AV bridge"].includes(t)) issue("Cameras",name+" needs a compatible spare "+input+" input. Verify the selected device or add conversion.","H");
     if(c.conn==="HDBaseT" && (!has("camrx") || (!camNativeHdbt(c)&&!has("camtx")))) issue("Cameras",name+" is missing required camera extension equipment.");
-    if(t==="Network stream" && S.conf.farEnd) issue("Cameras",name+" is on the network only. Confirm a conferencing decoder or virtual camera.","H");
+    if(t==="Network stream" && S.conf.farEnd) issue("Cameras",name+" is on the network only, so call software can't use it as a webcam. "+(fixes?fixes[0].toUpperCase()+fixes.slice(1)+", or confirm":"Confirm")+" a conferencing decoder or virtual camera.","H");
   });
   if(S.conf.farEnd){
     const t=audioTarget();
@@ -1591,7 +1654,7 @@ function reviewTarget(r){
   let i=named(S.displays);
   if(i>=0) return r.sub==="Control"?to("Control",`displays.${i}.controlMode`):to("Displays",`displays.${i}.`+(/screen size/.test(t)?"size":/ceiling mount/.test(t)?"mount":/dedicated room PC/.test(t)?"pc":/excluded from equipment/.test(t)?"scope":"dist"));
   i=named(S.cameras.map(c=>({name:camName(c)})));
-  if(i>=0) return r.sub==="Control"?to("Control",`cameras.${i}.controlMode`):to("Cameras",`cameras.${i}.`+(/path to|on the network only/.test(t)?"target":"conn"));
+  if(i>=0) return r.sub==="Control"?to("Control",`cameras.${i}.controlMode`):to("Cameras",`cameras.${i}.`+(/path to|can't reach|on the network only/.test(t)?"target":"conn"));
   i=named(S.sources);
   if(i>=0) return to("Sources",`sources.${i}.dist`);
   if(/^Room length/.test(t)) return to("Project","project.length");
@@ -1612,7 +1675,9 @@ function reviewTarget(r){
   if(/^Devices to control/.test(t)) return to("Control","control.com");
   if(/TV remote/.test(t)) return to("Control","control.type");
   return to({Audio:"Audio",Cameras:"Cameras",Network:"Infrastructure",Control:"Control",Room:"Project",Mounting:"Displays"}[r.sub]||"Routing"); }
-function fixButton(r){ const g=reviewTarget(r); return `<button class="sm noprint rvgo" onclick="goFix(${g.step},'${g.k}')">Go to ${STEPS[g.step]} →</button>`; }
+function fixButton(r){ const g=reviewTarget(r), m=/can't reach|on the network only/.test(r.text)&&g.k.match(/^cameras\.(\d+)\.target$/);
+  const fx=m?camFixes(+m[1]).map(f=>`<button class="sm noprint rvfix" onclick="applyCamFix('${esc(S.cameras[+m[1]].id)}','${f.id}')">${f.label}</button>`).join(""):"";
+  return fx+`<button class="sm noprint rvgo" onclick="goFix(${g.step},'${g.k}')">Go to ${STEPS[g.step]} →</button>`; }
 function goFix(i,k,id){ go(i);
   const el=id?document.getElementById(id):k&&document.querySelector(`#view [data-k="${CSS.escape(k)}"]`); if(!el) return;
   el.scrollIntoView({block:id?"start":"center"}); if(id) return;
@@ -1812,7 +1877,7 @@ function items0(){
     if(/^Rally Camera$|^Rally AI Camera/.test(host)) ra("rally_cmt","Cameras","Rally camera wall mount","Rally camera wall mount",1,"Logitech Rally wall mount — above or below the display at eye level");
   }
   if(S.conf.usbBridge) add("usb","Cameras","USB bridge","usb_bridge",1,"laptop ↔ room cameras/mics");
-  if(S.conf.avBridge && !isBridgeCore()) add("avb","Cameras","AV bridge","av_bridge",1,"camera switching + audio mix → USB / stream / record");
+  if(S.conf.avBridge && !isBridgeCore()) add("avb","Cameras","AV bridge","av_bridge",1,netBridge()?"network cameras → USB webcam for calls":"camera switching + audio mix → USB / stream / record");
   // Control
   const t=S.control.type;
   if(t==="Touch panel") add("tp","Control","Touch panel","touch",+S.control.panels||1);
@@ -2017,6 +2082,7 @@ function pickOf0(it){
     ch=ch.filter(p=>/\bSDI\b/i.test(p[1]+" "+p[2]));
     if(!ch.length) return ["","SDI camera TBD","Confirm SDI output and video format before ordering.","*"];
   }
+  if(it.key==="avb" && netBridge() && netBridgeModel()) ch=ch.filter(p=>p[1]===netBridgeModel());
   const eco=S.infra.eco||"auto", ecoPen=p=>eco==="auto"?(p[3]==="qsys"?1:0):p[3]!==eco&&p[3]!=="*"?2:p[3]==="*"?1:0; // Q-SYS gear needs a Q-SYS Core, so only default to it when Q-SYS is chosen
   const ok=ch.filter(p=>fits(it,p)===true);
   if(ok.some(p=>slack(it,p)!=null)){ // capacity is known: smallest unit that does the job, preferred brand first
@@ -2559,10 +2625,12 @@ function signalGraph(){
     }
     if(c.type.startsWith("Video bar") && dspId && !N.audusb) edge(id,dspId,"audio","USB/Dante");
   });
-  if(isBridgeCore() && coreId){ const pc=S.sources.findIndex(x=>x.type==="Room PC"); if(pc>=0) edge(coreId,"s"+pc,"usb","USB capture"); }
-  if(N.avb){ if(coreId) edge("avb",coreId,"video","program out"); if(dspId) edge(dspId,"avb","audio","room mix");
+  // the bridge's USB goes to whichever computer runs the calls
+  const netAvb=N.avb && netBridge(), avbHost=laptop&&(S.conf.farEnd||S.conf.usbBridge||netAvb)?host(audioTarget()):pc;
+  if(isBridgeCore() && coreId) edge(coreId,avbHost,"usb","USB capture");
+  if(N.avb){ if(coreId && !netAvb) edge("avb",coreId,"video","program out"); if(dspId && !(netAvb && (S.conf.farEnd||N.usb))) edge(dspId,"avb","audio","room mix"); // the DSP's own USB already carries call audio
     if(S.conf.avContent && coreId) edge(coreId,"avb","video","content");
-    if(pcIdx>=0) edge("avb","s"+pcIdx,"usb","USB capture"); }
+    edge("avb",avbHost,"usb",netAvb?"USB camera":"USB capture"); }
   if(N.usb && dspId && !usbHub && (!S.conf.farEnd || audioTarget()==="Guest laptop")) edge("usb",dspId,"usb","USB audio");
   { const k=kitMics(); if(k) S.audio.mics.forEach((m,i)=>{ if(MIC_KITS.has(k[i])) edge("mic"+i,pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null,"usb","USB (ANIUSB-MATRIX)"); }); }
   // BYOD: each laptop's USB cable to the USB bridge
@@ -2634,7 +2702,7 @@ function signalGraph(){
     const link=(id,l)=>{ if(N[id] && id!==netId) edge(id,netId,"net",l); };
     if(coreId && !avoip){ const p=port("core"); if(p) link("core",p); }
     (S.extras||[]).forEach(x=>{ if(xFn(x,"net")||xFn(x,"poe")) link("x_"+x.id,x.kind==="net"?(/Fiber/.test(x.note)?"SFP uplink":"uplink"):xFn(x,"poe")?"PoE":"LAN"); });
-    link("dspx",port("dsp")||"LAN"); link("audusb",port("audusb")||"PoE · Dante"); link("proc","LAN"); link("avb","stream / control"); Object.keys(N).filter(id=>/^tp(_\d+)?$/.test(id)).forEach(id=>link(id,"PoE")); link("sched","PoE");
+    link("dspx",port("dsp")||"LAN"); link("audusb",port("audusb")||"PoE · Dante"); link("proc","LAN"); link("avb",netBridge()?"IP camera video":"stream / control"); if(N.usb && S.cameras.some(c=>takesNetCam("usb",c))) link("usb","IP camera video"); Object.keys(N).filter(id=>/^tp(_\d+)?$/.test(id)).forEach(id=>link(id,"PoE")); link("sched","PoE");
     if(N.amp && port("amp")) link("amp",port("amp"));
     S.audio.mics.forEach((m,i)=>{ const p=m.type==="Custom audio device"?(m.conn==="Dante"?"Dante":null):port("mic"+i); if(p) link("mic"+i,p); });
     S.sources.forEach((x,i)=>{ if(!NET_SRC[x.type]) return; const w=x.type==="Wireless presentation"&&has("src_wireless")&&!blindC("src_wireless")?POE_DEV[poeModel(pickOf(has("src_wireless"))[1])]:""; link("s"+i,(w?w+" · ":"")+NET_SRC[x.type]); });
