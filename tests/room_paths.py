@@ -164,6 +164,24 @@ def test_custom_gear_defaults_to_source(page):
     assert check("S.extras[0].flow") == "dest"
 
 
+def test_soundbar_is_wired(page):
+    check = page.evaluate
+    check("addSource('Laptop'); addSource('Room PC'); addDisplay(); S.audio.speakers='Soundbar'; S.audio._spkSet=true; routeAll(true); addExtra(); S.extras[0].role='Record player'; go(10)")
+    edges = check("signalGraph().E.map(e=>[e.a,e.b,e.k,e.l])")
+    assert ["dspx", "spk", "audio", "analog"] in edges, edges
+    assert not any("amp" in e[:2] for e in edges), edges
+    assert check("allItems().some(i=>i.key==='sbar' && +i.qty===1)")
+    rows = check("cableList().filter(c=>c.to==='Soundbar').map(c=>[c.type,c.from,c.qty])")
+    assert rows == [["Shielded audio (mic / line)", "DSP", 1]], rows
+    assert not check("review().some(r=>/^Custom audio gear|no path from|No presentation audio/.test(r.text))")
+    # without a DSP it is still fed, once
+    check("S.extras=[]; S.audio.dsp='Not needed'; go(10)")
+    assert check("signalGraph().E.filter(e=>e.b==='spk' && e.k==='audio').length") == 1
+    # leaving it out, or picking other speakers, takes it away
+    check("S.audio.speakers='Display speakers only'")
+    assert not check("signalGraph().N.spk") and not check("allItems().some(i=>i.key==='sbar')")
+
+
 def test_custom_route_controls(page):
     check = page.evaluate
     check("go(7); addExtra()")
@@ -748,4 +766,6 @@ if __name__ == "__main__":
         test_sketch_lines_keep_clear_of_boxes(page)
     with app() as page:
         test_custom_gear_defaults_to_source(page)
+    with app() as page:
+        test_soundbar_is_wired(page)
     print("Room routing and export checks passed")

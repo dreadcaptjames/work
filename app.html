@@ -1544,7 +1544,7 @@ function gearRules(r){
   if(has(/^No DSP|^AEC: no DSP|^AEC is required|audio zones but no DSP|no path to a mixer|presentation audio feed|^Source audio has no path|^Custom audio gear/) && !has(/Speaker type is set to/)){
     if(has(/audio feed|^No DSP and no switcher|^Source audio/)){ deembed(); audioSwitch(); } dsp(); }
   if(has(/no analog audio output listed/)){ deembed(); audioSwitch(); }
-  if(has(/Speaker type is set to/)) ["Ceiling","Soundbar"].forEach(v=>speakers(v));
+  if(has(/Speaker type is set to/)) { speakers("Ceiling"); if(S.audio.speakers!=="Soundbar") speakers("Soundbar","Add a soundbar"); }
   if(has(/Software-based Dante license/)) add("Add the Q-SYS Software-based Dante license",()=>extra("dantelic","Audio","Dante license","Q-SYS","Software-based Dante license","Lets the Q-SYS Core exchange audio with Dante devices — confirm the channel count"));
   if(has(/^Network audio mismatch/)){ const d=audioNetDevices().find(([role,m])=>t.includes(`${esc(m)} (${esc(role)})`)), pr=S.audio.net&&S.audio.net!=="auto"?S.audio.net:null, hub=hubModel();
     if(d){ if(d[2]&&d[1]!==hub) swap(d[2].key,p=>pr?netOk(p[1],pr):!AUDIO_NET[p[1]]||!!linkProto(p[1],hub)); swap("dsp",p=>pr?netOk(p[1],pr):!!linkProto(d[1],p[1]));
@@ -2012,6 +2012,7 @@ function items0(){
     const amp=ampSize(nSpk), pm=pickOf({key:"amp",catKey:"amp"})[1], aw=AMPW[pm], need=ampNeedW();
     if((a.amp||"Auto")==="Auto") add("amp","Audio","Amplifier","amp",aw&&nSpk?Math.max(1,Math.ceil(need/aw)):amp.qty,amp.note+(aw&&nSpk?` · ${pm} ≈ ${aw} W`:""));
   }
+  if(a.speakers==="Soundbar" && !mxa902Speaker()) add("sbar","Audio","Soundbar","custom",+a.speakerCount||1,"powered soundbar with an analog line input; confirm the input type");
   if(a.assist) add("ald","Audio","Assistive listening","ald",1,"qty receivers per ADA occupancy table");
   // Cameras: one line per camera type (qty), each with its own model picker
   const camGroups={}; S.cameras.forEach(c=>{ (camGroups[c.type]=camGroups[c.type]||[]).push(c); });
@@ -2115,7 +2116,7 @@ function hdbtPlan(core,L){
 // Ceiling speakers: edge-to-edge spacing ≈ 2 × (ceiling height − 4 ft seated ear height), for ~90° coverage
 function ceilH(){ return +S.project.height||9; }
 function spkSpacing(){ return Math.max(6,2*(ceilH()-4)); }
-function spkEstimate(){ const L=+S.project.length, W=+S.project.width; if(!(L&&W)) return 0; const t=S.audio.speakers;
+function spkEstimate(){ const L=+S.project.length, W=+S.project.width; if(!(L&&W)) return 0; const t=S.audio.speakers; if(t==="Soundbar") return 0;
   if(t==="Ceiling"){ const sp=spkSpacing(); return Math.max(2,Math.ceil(L/sp)*Math.ceil(W/sp)); }
   if(t==="Line array / PA") return 2;
   return Math.max(2,2*Math.ceil(L/30)); } // wall/pendant pairs every ~30 ft of depth
@@ -2523,7 +2524,7 @@ function zoneLayout(N,E,o){
       L0(id,1,"local-"+(pc?.id||id),"Dedicated monitors · "+(pc?.name||"PC needed"));
     }
     else if(/^d\d+$/.test(id)){ const l=(S.displays[+id.slice(1)]||{}).loc||"Front of room"; put(id,6,"R:disp:"+l,"Displays · "+l.toLowerCase(),"R"); }
-    else if(id==="spk") put(id,6,"R:spk",S.audio.speakers==="Ceiling"?"Speakers · ceiling":"Speakers · room","R");
+    else if(id==="spk") put(id,6,"R:spk",S.audio.speakers==="Ceiling"?"Speakers · ceiling":S.audio.speakers==="Soundbar"?"Speakers · soundbar":"Speakers · room","R");
     else if(id==="screen") put(id,6,"R:screen","Screen / lift","R");
     else if(id==="ald") put(id,6,"R:ald","Assistive listening","R");
     else put(id,4,"rack",rackLabel,"C");
@@ -2628,7 +2629,7 @@ function cableList(){
     rows.push({type,from:name(a),to:name(b),port:"",qty,...reach(a,b),note,opt:optional(a)||(b!=="net"&&optional(b)),...o}); };
   const CAT="CAT6 (network)", STP="CAT6A shielded (HDBaseT)", LINE="Shielded audio (mic / line)", SPK="Speaker cable (2-conductor)", FIBER="Fiber";
   const units=id=>{ const m=mic(id), x=extra(id); return Math.max(1,+(m||x||{}).qty||1); };
-  const zones=Math.max(1,+S.audio.zones||1), nSpk=N.spk?N.spk.count:0, powered=/^None/.test(S.audio.amp||"");
+  const zones=Math.max(1,+S.audio.zones||1), nSpk=N.spk?N.spk.count:0, bar=!!N.spk&&N.spk.kind!=="spk", powered=bar||/^None/.test(S.audio.amp||"");
   const needNet=new Set(), onNet=new Set();
   E.forEach(e=>{ const {a,b}=e; if(!N[a] || (!N[b] && b!=="net")) return;
     const l=(e.l||"").replace(/\s*[→←].*$/,"").replace(/ · P[\d–]+$/,"").replace(/ ⚠$/,""), port=e.port?"P"+e.port:"", x=extra(a)||extra(b);
@@ -2659,7 +2660,7 @@ function cableList(){
       if(mic(b) && /^(USB return|return audio)$/.test(l) && (l==="USB return" || /^2-wire/.test(mic(b).conn||""))) return; // same cable both ways
       if(l==="USB" || l==="USB/Dante") return add("USB",a,b,mic(a)?units(a):1,l==="USB"?"":"or Dante over the network, depending on the video bar");
       if(l==="2-wire") return add("2-wire intercom pair",a,b,units(a));
-      if(b==="spk"){ if(powered || a!=="amp") return add(powered?LINE:SPK,a,b,nSpk||zones,powered?"one per powered speaker":"no amplifier in the design, confirm");
+      if(b==="spk"){ if(powered || a!=="amp") return add(powered?LINE:SPK,a,b,nSpk||zones,bar?"line level into the soundbar":powered?"one per powered speaker":"no amplifier in the design, confirm");
         const low=spkWiring()==="lowz"||l==="low-Z", runs=low?Math.min(nSpk||1e9,lowzChannels()):zones;
         return add(SPK,a,b,runs,(low?"low-Z":"70 V")+`, ${nSpk?nSpk+" speakers":"speaker count not set"} on ${runs} run${runs>1?"s":""}; add speaker-to-speaker lengths`); }
       return add(LINE,a,b,mic(a)?units(a):mic(b)?units(b):b==="amp"?(spkWiring()==="lowz"?lowzChannels():zones):x?units("x_"+x.id):1); }
@@ -2787,6 +2788,7 @@ function signalGraph(){
   if(has("amp")) A[3].push({id:"amp",title:`Amplifier ×${has("amp").qty}`,sub:model("amp"),kind:"aud"});
   if(has("spk")){ const q=has("spk").qty, n=Number.isFinite(+q)&&+q>0?+q:0, per=7, rowsS=Math.max(1,Math.ceil(n/per));
     A[4].push({id:"spk",title:`Speakers ×${n||"TBD"}`,sub:model("spk"),kind:"spk",h:34+rowsS*26,count:n,per}); }
+  if(has("sbar")){ const q=Math.max(1,+has("sbar").qty||1); A[4].push({id:"spk",title:"Soundbar"+(q>1?` ×${q}`:""),sub:customModel("sbar")?model("sbar"):"powered · model TBD",kind:"aud",count:q}); }
   if(has("ald")) A[4].push({id:"ald",title:"Assistive listening",sub:model("ald"),kind:"aud"});
   S.cameras.forEach((c,i)=>{ if(has("cap_"+c.id)) A[1].push({id:"cap"+i,title:"Camera-to-USB converter",sub:customModel("cap_"+c.id)?model("cap_"+c.id):"Model not chosen",kind:"conf"}); });
   if(has("hostswitch")) A[2].push({id:"hosts",title:"USB selector",sub:"One active host",kind:"conf"});
@@ -2843,10 +2845,11 @@ function signalGraph(){
   S.displays.forEach((d,j)=>{ if(d.type==="Interactive display"){ const h=pcIdx>=0?"s"+pcIdx:lapIdx>=0?"s"+lapIdx:null; edge("d"+j,h,"usb","USB touch"); } });
   if(N.usb && coreId) edge("usb",coreId,"video","laptop");
   if(dspId && !usbHub && coreId && S.audio.program) edge(coreId,dspId,"audio","analog program audio"+audioFrom());
-  if(!dspId && N.amp){ const pth=noDspAudioPath();
-    if(pth.dx) {} else if(pth.from==="core" && coreId) edge(coreId,"amp","audio",pth.ok?"analog (de-embedded)"+audioFrom():"audio · needs de-embedder ⚠");
-    else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,"amp","audio","display audio out ⚠"); } }
-  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante speaker return":"");
+  const spkIn=N.amp?"amp":has("sbar")?"spk":null; // what plugs into the room speakers: an amp, or a powered soundbar
+  if(!dspId && spkIn && (N.amp || S.audio.program)){ const pth=noDspAudioPath();
+    if(pth.dx) {} else if(pth.from==="core" && coreId) edge(coreId,spkIn,"audio",pth.ok?"analog (de-embedded)"+audioFrom():"audio · needs de-embedder ⚠");
+    else { const d=S.displays.findIndex(x=>!localDisplay(x) && routed().some(r=>r[1]===x.id)); if(d>=0) edge("d"+d,spkIn,"audio",N.amp?"display audio out ⚠":"display audio out"); } }
+  if(dspId) edge(dspId,N.amp?"amp":N.spk?"spk":mxa902Speaker()?`mic${mxa902MicIndex()}`:null,"audio",N.amp?(netLbl("amp")||(/Dante|Q-LAN/.test(port("amp")||"")?(port("amp").includes("Q-LAN")?"Q-LAN":"Dante"):"analog")):mxa902Speaker()?"Dante speaker return":has("sbar")?"analog":"");
   if(N.amp) edge("amp","spk","audio",S.audio.speakers==="Line array / PA"?"low-Z":"70 V");
   if(dspId && N.ald) edge(dspId,"ald","audio","");
 
@@ -2871,11 +2874,11 @@ function signalGraph(){
     if(xFn(x,"vsrc")) edge(id,coreId||(N.d0?"d0":null),"video","HDMI"); if(xFn(x,"vdst")) edge(coreId,id,"video","HDMI");
     if(xFn(x,"audio")){ const fl=xFlow(x); // no DSP: a source still needs an analog way in
       if(fl==="dest") edge(dspId,id,"audio","analog audio");
-      else edge(id,dspId||(fl==="source"?(N.audusb?"audusb":N.amp?"amp":null):null),"audio",fl==="source"?"analog audio"+(xFn(x,"phono")?" · via phono preamp":""):"audio"); } if(xFn(x,"ctl")) edge(N.proc?"proc":null,id,"control","");
+      else edge(id,dspId||(fl==="source"?(N.audusb?"audusb":spkIn):null),"audio",fl==="source"?"analog audio"+(xFn(x,"phono")?" · via phono preamp":""):"audio"); } if(xFn(x,"ctl")) edge(N.proc?"proc":null,id,"control","");
     if(xFn(x,"usb") && pc>=0) edge(id,"s"+pc,"usb","USB"); });
   (S.extras||[]).forEach(x=>{
     const from="x_"+x.id;
-    if(x.fix==="deembed" && N[from]){ edge(coreId,from,"video","HDMI"); if(!dspId) edge(from,N.amp?"amp":N.audusb?"audusb":null,"audio","analog (de-embedded)"+audioFrom()); }
+    if(x.fix==="deembed" && N[from]){ edge(coreId,from,"video","HDMI"); if(!dspId) edge(from,spkIn?spkIn:N.audusb?"audusb":null,"audio","analog (de-embedded)"+audioFrom()); }
     (x.routes||[]).forEach(r=>{
       if(!r.target || !N[r.target]) return;
       const kind={Control:"control",Audio:"audio",USB:"usb",Video:"video",Network:"net"}[r.signal]||"control";
