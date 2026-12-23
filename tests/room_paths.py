@@ -760,6 +760,30 @@ def test_av_over_ip_everything_on_the_switch_is_encoded_or_decoded(page):
     assert result["cam"] and result["feed"] and result["open"] == 0, result
 
 
+def test_network_switch_has_enough_ports(page):
+    result = page.evaluate("""() => { const bad = [];
+      for (const eco of ['auto', 'crestron', 'extron']) for (const mode of ['AV over IP', 'Auto']) for (const n of [1, 3, 5, 8, 14, 24]) {
+        const s = blank(); P.rooms[P.cur].state = s; S = s; S.infra.eco = eco; S.routing.mode = mode;
+        for (let i = 0; i < n; i++) { addSource('Room PC'); addDisplay(1); }
+        S.audio.mics.push({type: 'Ceiling array', qty: 2}); routeAll(true);
+        // the equipment list is read before any sketch is drawn, then the first sketch must show the same model
+        const it = items().find(i => i.key === 'netsw'), m = pickOf(it)[1], sp = SPEC[m], svg = diagram();
+        const ports = LAST_PORTS.length, poe = LAST_PORTS.filter(p => /PoE/.test(p.type) || /^(enc|dec|xe_|xd_)/.test(p.dev)).length;
+        const tag = [eco, mode, n, m, 'x' + it.qty, ports, poe].join(' ');
+        if (!(sp.ports * it.qty >= ports)) bad.push('ports: ' + tag);
+        if (!(sp.poe * it.qty >= poe)) bad.push('PoE: ' + tag);
+        if (!svg.includes(m)) bad.push('sketch shows another model: ' + tag);
+        if (pickOf(items().find(i => i.key === 'netsw'))[1] !== m) bad.push('changes after drawing: ' + tag);
+      }
+      // a switch chosen by hand that is too small is flagged
+      const s = blank(); P.rooms[P.cur].state = s; S = s; S.routing.mode = 'AV over IP';
+      for (let i = 0; i < 8; i++) { addSource('Room PC'); addDisplay(1); } routeAll(true);
+      S.picks.netsw = 'Crestron CEN-SWPOE-10';
+      if (!review().some(r => /CEN-SWPOE-10.*undersized/.test(r.text.replace(/<[^>]+>/g, '')))) bad.push('small hand-picked switch not flagged');
+      return bad; }""")
+    assert result == [], result
+
+
 def test_direct_video_runs_clear_of_every_box(page):
     """A source wired straight to a display, or over HDBaseT, is never drawn through a box it does not connect to."""
     hits = page.evaluate("""() => {
@@ -846,4 +870,6 @@ if __name__ == "__main__":
         test_av_over_ip_everything_on_the_switch_is_encoded_or_decoded(page)
     with app() as page:
         test_direct_video_runs_clear_of_every_box(page)
+    with app() as page:
+        test_network_switch_has_enough_ports(page)
     print("Room routing and export checks passed")

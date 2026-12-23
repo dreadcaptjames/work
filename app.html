@@ -772,7 +772,7 @@ const SPEC = {
   "Rally Camera":{zoom:15},"NC-12x80":{zoom:12},"NC-20x60":{zoom:20},"1 Beyond i12":{zoom:12},"1 Beyond i20":{zoom:20},"RoboSHOT 12E HDBT":{zoom:12},"RoboSHOT 30E HDBT":{zoom:30},"RoboSHOT 30E-M":{zoom:30},"PrimeSHOT 20 HDMI":{zoom:20},"EasyIP 10":{zoom:10},"EasyIP 20":{zoom:20},
   "AV Bridge Mini":{vin:1},"AV Bridge Nano":{vin:1},"AV Bridge 2x1":{vin:2},"EasyIP Mixer":{vin:4},"AV Bridge MatrixMIX":{vin:8},"I/O-USB Bridge":{vin:2},
   "RoboSHOT 20 UHD":{zoom:20},"AW-UE40":{zoom:24},"AW-UE80":{zoom:20},"SRG-X400":{zoom:20},"CAM520 Pro3":{zoom:18},"L1":{zoom:0},
-  "CEN-SWPOE-10":{ports:8},"CEN-SWPOE-ULTRA-12":{ports:10},"ClickShare C-10":{seats:6},"ClickShare CX-20":{seats:8},"ClickShare CX-30":{seats:14},"ClickShare CX-50 Gen 2":{seats:40}
+  "CEN-SWPOE-10":{ports:8,poe:8},"CEN-SWPOE-ULTRA-12":{ports:10,poe:8},"ClickShare C-10":{seats:6},"ClickShare CX-20":{seats:8},"ClickShare CX-30":{seats:14},"ClickShare CX-50 Gen 2":{seats:40}
 };
 const roomArea=()=>(+S.project.length||0)*(+S.project.width||0);
 const NET_MICS=/Ceiling array/;
@@ -787,7 +787,7 @@ function needs(it){
     if(need) r.len=[need,ext?`${len} ft room depth, less ~11 ft covered by the add-on mics`:`${len} ft room depth`]; }
   if(k==="cam_ptz" && len){ const z=len<=20?0:len<=35?12:20; if(z) r.zoom=[z,`${len} ft to the far seats`]; }
   if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined" && LAST_PORTS.length){ const n=LAST_PORTS.length, q=netswQty(), per=Math.ceil(n/q), need=Math.max(per+2,Math.ceil(per*1.2)); r.ports=[need,`${n} network devices${q>1?` over ${q} switches`:""} + ~20% spare`]; }
-  if(k==="avoip_switch" && typeof LAST_PORTS!=="undefined"){ const pe=LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length; if(pe) r.poe=[pe,`${pe} PoE device${pe>1?"s":""}`]; }
+  if(k==="avoip_switch"){ const pe=poePorts(), q=netswQty(); if(pe) r.poe=[Math.ceil(pe/q),`${pe} PoE device${pe>1?"s":""}`]; }
   if(k==="av_bridge"){ const v=S.cameras.filter(c=>c.conn!=="USB").length+(S.conf.avContent?1:0); if(v) r.vin=[v,`${v} video input${v>1?"s":""}`]; }
   if(k==="wireless" && seats) r.seats=[seats,`${seats} seats`];
   if(/^mount_(fixed|tilt|ceiling)$/.test(k)){ const d=S.displays.find(x=>"mount_"+x.id===it.key); const sz=+(d&&d.size)||65; r.dmax=[sz,`${sz}" screen`]; }
@@ -798,6 +798,9 @@ const c2fn=()=>[S.control.presets&&"camera presets",S.control.screen&&"screen/li
 const spkMap0={"Ceiling":1,"Pendant":1,"Wall-mount":1,"Line array / PA":1};
 // What the control processor has to drive (CTL rules): typed counts + things the design implies
 // big AV-over-IP systems: split across stacked switches (≤ 40 devices each, leaving spare ports on 48-port units)
+// switch ports that have to supply PoE: anything marked PoE, plus AV over IP encoders and decoders
+const poePort=x=>/PoE/i.test(x.type||"")||/^(enc|dec|xe_|xd_)/.test(x.dev||"");
+function poePorts(){ return typeof LAST_PORTS!=="undefined"?LAST_PORTS.filter(poePort).length:0; }
 function netswQty(){ const n=typeof LAST_PORTS!=="undefined"?LAST_PORTS.length:0; return n>40?Math.ceil(n/40):1; }
 // ---- Display mounts: type from the display and where it goes, model from the screen size ----
 const MOUNTS=["Auto","Wall — fixed","Wall — tilt","Wall — articulating","Ceiling","Projector ceiling mount","Cart / floor stand","Table / furniture","By others / existing"];
@@ -1339,7 +1342,7 @@ function transport(dist){ dist=+dist||0; if(!dist) return "?"; if(dist<=25) retu
 
 function checks(){
   const n=[];
-  { const ns=items().find(i=>i.key==="netsw"), sp=ns&&customSpec(ns); if(sp && typeof LAST_PORTS!=="undefined"){ const need=LAST_PORTS.length, pe=LAST_PORTS.filter(x=>/PoE/i.test(x.label||x.type||"")).length;
+  { const ns=items().find(i=>i.key==="netsw"), sp=ns&&customSpec(ns); if(sp && typeof LAST_PORTS!=="undefined"){ const pe=Math.ceil(poePorts()/netswQty());
     if(sp.poe!==""&&sp.poe!=null && pe>+sp.poe) n.push(`Network switch: ${pe} PoE devices but only ${sp.poe} PoE ports.`); } }
   if(!needsDSP() && items().some(i=>i.key==="amp") && !(S.conf.usbBridge&&(S.audio.dsp==="USB bridge handles it"||usbBridgeIsDsp())) && !micUsbItem()){ const pth=noDspAudioPath();
     if(pth.from==="core" && pth.ok) n.push("No DSP: speaker audio comes from the "+(pth.dx?"HDMI audio de-embedder":"switcher's analog audio output")+" straight to the amp — volume is set at the switcher or amp, with no EQ or mic mixing.");
@@ -1645,7 +1648,7 @@ function tryFix(r,f,R){
     if(label){ const after=review(), same=x=>x.sub===r.sub && x.sev===r.sev && x.text.replace(/<[^>]+>/g,"").slice(-40)===r.text.slice(-40);
       if(after.some(x=>x.text===r.text) || after.filter(same).length>=R.filter(same).length
         || bad(after,"CRITICAL")>bad(R,"CRITICAL")-own("CRITICAL") || (r.sev!=="CRITICAL" && bad(after,"HIGH")>bad(R,"HIGH")-own("HIGH"))) label=null; }
-  }catch(e){ label=null; } finally{ S=real; LAST_PORTS=ports; _hubKey=null; }
+  }catch(e){ label=null; } finally{ S=real; LAST_PORTS=ports; _ptSig=null; _hubKey=null; }
   return label; }
 let _fxSig=null,_fxMap=new Map();
 function gearFixes(r,R){
@@ -1971,7 +1974,11 @@ let _itSig=null,_itVal=null;
 const NONE="__none__";
 // items(): what's in the design. Lines set to "None" on the Sketch step drop out of the sketch, BOM export and checks.
 function items(){ return allItems().filter(i=>S.picks[i.key]!==NONE); }
-function allItems(){ const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),LAST_PORTS])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
+// The network switch is sized from the sketch's port list, so number the ports again whenever the room has changed
+let _ptSig=null,_ptBusy=false;
+function freshPorts(){ if(_ptBusy||typeof LAST_PORTS==="undefined") return; const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id)])+"|"+_catVer; if(sig===_ptSig) return;
+  _ptBusy=true; try{ signalGraph(); _ptSig=sig; } finally{ _ptBusy=false; } }
+function allItems(){ freshPorts(); const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),LAST_PORTS])+"|"+_catVer; if(sig===_itSig) return _itVal.map(x=>({...x})); const v=items0(); _itSig=sig; _itVal=v; return v.map(x=>({...x})); }
 function items0(){
   const L=[], add=(key,cat,role,catKey,qty,note="")=>{ if(qty>0||qty==="TBD") L.push({key,cat,role,catKey,qty,note}); };
   const core0=recommendCore().name, avoip=core0.startsWith("AV over IP"), noCore=!avoip&&S.picks.core===NONE, core=noCore?"Direct connection":core0, direct=core.startsWith("Direct");
@@ -2090,7 +2097,7 @@ function items0(){
   if(+S.infra.midspanQty>0) add("midspan","Network","Midspan PoE injector(s)","custom",+S.infra.midspanQty,`${S.infra.midspanType||"PoE+"} · one per powered endpoint; data in / data + power out · verify wattage and voltage`);
   add("rack","Infrastructure",S.infra.rackLoc+" rack","rack",1,S.infra.network);
   const nsw0=L.find(i=>i.key==="netsw"); if(nsw0 && netswQty()>1){ nsw0.qty=netswQty(); nsw0.note+=` · ${nsw0.qty} switches stacked/linked over 10G uplinks`; }
-  const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note+=` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
+  const nsw=L.find(i=>i.key==="netsw"); if(nsw && LAST_PORTS.length) nsw.note=nsw.note.replace(/\d+\+ PoE ports/,`${LAST_PORTS.length} ports in use (${poePorts()} PoE)`)+` · Port schedule: `+LAST_PORTS.map(p=>`P${p.p} ${p.name}`).join("; ");
   (S.extras||[]).forEach(x=>L.push({key:"x_"+x.id,cat:x.link?"Tie line":x.cat||"Other",role:x.role||"Custom item",catKey:"",qty:+x.qty||1,note:x.link?(x.note||"")+(x.kind==="net"?" — trunk between room switches (tag the AV VLANs; fiber needs matching SFPs)":" — tie line between rooms (cable/network only)"):x.note||"",extra:x}));
   return L;
 }
@@ -2264,7 +2271,8 @@ function registerCustom(it,m){ const sp=customSpec(it); if(!sp) return; const n=
 let _pkSig=null, _pkCache=new Map();
 function pickOf(it){
   if(it.extra||it.catKey==="custom"||S.picks[it.key]===CUSTOM) return pickOf0(it);
-  const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+LAST_PORTS.filter(x=>/PoE/i.test((x.label||"")+" "+(x.type||""))).length:0])+"|"+_catVer; if(sig!==_pkSig){ _pkSig=sig; _pkCache=new Map(); }
+  if(it.catKey==="avoip_switch") freshPorts();
+  const sig=JSON.stringify([S,P.links,P.cur,P.rooms.map(r=>r.id),typeof LAST_PORTS!=="undefined"?LAST_PORTS.length+":"+poePorts():0])+"|"+_catVer; if(sig!==_pkSig){ _pkSig=sig; _pkCache=new Map(); }
   const k=it.key+"|"+it.catKey+"|"+it.qty; if(_pkCache.has(k)) return _pkCache.get(k);
   const r=pickOf0(it); _pkCache.set(k,r); return r; }
 function pickOf0(it){
@@ -3009,7 +3017,7 @@ function signalGraph(){
     if(e.k==="video") e.l=`${e.l} · P${e.port}`;
     const base=devName(dev);
     for(let u=0;u<q;u++) LAST_PORTS.push({p:first+u,dev,name:q>1?`${base} ${u+1}`:base,type:e.k==="video"?"1 GbE":(e.l||"LAN")}); });
-  const ports=LAST_PORTS.length, poe=LAST_PORTS.filter(p=>/PoE/.test(p.type)||/^(enc|dec|xe_|xd_)/.test(p.dev)).length;
+  const ports=LAST_PORTS.length, poe=poePorts();
   if(swNode && ports) swNode.sub=`${ports} ports${poe?` (${poe} PoE)`:""} · `+swNode.sub.replace(/^same switch: /,"");
   return {N,E,host,pc,laptop,coreId,dspId,assigned,avoip,bw,bh,gap,smap,has,HB};
 }
