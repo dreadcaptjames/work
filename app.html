@@ -2426,7 +2426,7 @@ let LAST_PORTS=[];
 let LAST_LAYOUT=null, LCOLS={cx:[],CWD:[]};
 // ---------- Location-zone layout (inspired by as-built field-device sheets) ----------
 // Columns: 0 source/field-in · 1 at-source Tx/enc · 2 rack-in · 3 rack core blocks · 4 rack-out · 5 at-display Rx/dec · 6 field devices
-const PITCH=14, BR0=16; // px between neighbouring lines · first line beside a box
+const PITCH=14, BR0=16, CLEAR=7; // px between neighbouring lines · first line beside a box · least gap between a line and a box it passes
 // two boxes in one column with another between them: the line has to go around, beside the column
 const bracketed=(N,A,B)=>{ const lo=Math.min(A.y,B.y), hi=Math.max(A.y,B.y); return Object.values(N).some(n=>n.col===A.col && n!==A && n!==B && n.y>lo && n.y<hi); };
 function zoneLayout(N,E,o){
@@ -3040,9 +3040,10 @@ function diagram(){
       if(p.r===q.r||p.o!==q.o||Math.abs(p.k-q.k)>1.5||Math.min(p.b,q.b)-Math.max(p.a,q.a)<=3) continue; n++; out.add(p.r); out.add(q.r); }
     // a line drawn through a device box reads as if it passes through that device — weigh it heavily
     const boxes=Object.values(N).filter(b=>b.x!==undefined&&b.kind!=="core");
+    // and one skimming its edge (or its network tag) reads as attached to it, so keep CLEAR px away
     sg.forEach(p=>boxes.forEach(b=>{ if(b===p.r.A||b===p.r.B) return; const h=b.h||bh;
-      const hit=p.o==="h"?(p.k>b.y+2&&p.k<b.y+h-2&&Math.min(p.b,b.x+b.w)-Math.max(p.a,b.x)>4):(p.k>b.x+2&&p.k<b.x+b.w-2&&Math.min(p.b,b.y+h)-Math.max(p.a,b.y)>4);
-      if(hit){ n+=4; out.add(p.r); } }));
+      const over=m=>p.o==="h"?(p.k>b.y-m&&p.k<b.y+h+(tags[b.id]&&m>0?Math.max(m,17):m)&&Math.min(p.b,b.x+b.w)-Math.max(p.a,b.x)>4):(p.k>b.x-m&&p.k<b.x+b.w+m&&Math.min(p.b,b.y+h)-Math.max(p.a,b.y)>4);
+      if(over(-2)){ n+=4; out.add(p.r); } else if(over(CLEAR)){ n+=2; out.add(p.r); } }));
     return {n,rs:[...out]}; };
   // turn near the source unless turning near the far end clears a box or saves crossings
   allocate();
@@ -3053,14 +3054,17 @@ function diagram(){
       if(c2<c){ c=c2; better=true; } else r.legAt=was; }
     allocate(); }
   // last resort: slide a connection point along its box until its run is clear
-  for(let it=0,c=clashes(); it<12 && c.n; it++){
+  const SLIDE=[5,9,14,18,...Array.from({length:18},(_,i)=>24+i*6)].flatMap(d=>[d,-d]); // nearest first; tall boxes are searched further
+  for(let it=0,c=clashes(); it<20 && c.n; it++){
     let improved=false;
     for(const r of c.rs){ if(r.mode!=="h") continue;
       for(const end of ["y2","y1"]){ const n=end==="y1"?r.A:r.B; if(n.anchor) continue;
-        const y0=r[end];
-        for(const d of [9,-9,18,-18,27,-27,36,-36]){ const y=y0+d; if(y<n.y+8||y>n.y+n.h-8) continue;
-          r[end]=y; allocate(); const c2=clashes(); if(c2.n<c.n){ c=c2; improved=true; break; } }
-        if(improved) break; r[end]=y0; allocate(); }
+        const y0=r[end], leg=r.legAt;
+        for(const d of n.h>bh+1?SLIDE:SLIDE.slice(0,8)){ const y=y0+d; if(y<n.y+8||y>n.y+n.h-8) continue;
+          r[end]=y; // turning at the other end can be what clears the boxes
+          for(const at of Math.abs(r.A.col-r.B.col)<2?[leg]:[leg,leg==="src"?"tgt":"src"]){ r.legAt=at; allocate(); const c2=clashes(); if(c2.n<c.n){ c=c2; improved=true; break; } }
+          if(improved) break; }
+        if(improved) break; r[end]=y0; r.legAt=leg; allocate(); }
       if(improved) break; }
     if(!improved) break;
   }

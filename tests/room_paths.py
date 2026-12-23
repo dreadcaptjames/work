@@ -639,6 +639,23 @@ def test_network_cameras_reach_a_computer(page):
     assert not cam(), cam()
 
 
+def test_sketch_lines_keep_clear_of_boxes(page):
+    # laptop far from the rack, ceiling cameras and wireless mics: USB lines used to skim the HDBaseT and receiver boxes
+    near = page.evaluate("""() => {
+      Object.assign(S.project,{name:'Test',roomType:'Boardroom',length:40,width:30,seats:14});
+      addSource();S.sources[0].name='Laptop';S.sources[0].dist=40;addSource('Wireless presentation');Object.assign(S.sources[1],{name:'Wireless',loc:'Ceiling',dist:40});addDisplay(1);Object.assign(S.displays[0],{type:'Projector',dist:60});addCamera();addCamera();S.cameras.forEach((c,i)=>{c.conn='HDBaseT';c.mount='Ceiling';c.dist=40;c.name=i?'Audience Camera':'Presenter Camera';c.loc='Ceiling'});
+      S.audio.mics.push({type:'Gooseneck',qty:1},{type:'Wireless lav',qty:1},{type:'Wireless handheld',qty:2});S.audio.program=true;S.audio.dsp='Open-architecture DSP';S.picks.dsp='Biamp TesiraFORTÉ X 800';S.picks.avbridge='Vaddio AV Bridge MatrixMIX';S.audio.speakers='Ceiling';S.audio._spkSet=true;S.conf.farEnd=true;S.conf.avBridge=true;S.routing.mode='AV bridge';S.control.type='Touch panel';S.control.panels=2;S.control.screen=true;S.infra.rackLoc='Credenza';routeAll(true);
+      diagram(); const L = LAST_LAYOUT, out = [];
+      L.routes.forEach(r => { for (let j = 1; j < r.pts.length; j++) {
+        const [a, b] = r.pts[j-1], [c, d] = r.pts[j];
+        Object.values(L.N).forEach(n => { if (n.kind === "spk" || n.id === r.a || n.id === r.b) return;
+          if (Math.max(a, c) > n.x - 6 && Math.min(a, c) < n.x + n.w + 6 && Math.max(b, d) > n.y - 6 && Math.min(b, d) < n.y + n.h + 6) out.push(`${r.a}>${r.b} at ${n.id}`); });
+      } });
+      return {out, usb: L.routes.filter(r => /^(core|dspx)$/.test(r.a) && r.b === "s0").length};
+    }""")
+    assert near["usb"] == 2 and not near["out"], near
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -692,4 +709,6 @@ if __name__ == "__main__":
         test_open_items_offer_gear(page)
     with app() as page:
         test_easyip_cameras_on_hdmi_offer_the_mixer(page)
+    with app() as page:
+        test_sketch_lines_keep_clear_of_boxes(page)
     print("Room routing and export checks passed")
