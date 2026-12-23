@@ -61,7 +61,7 @@ def test_room(page):
     assert check("needOuts()===2 && daDisplays()===2 && ctlNeeds().com===2")
     assert check("videoInputs()===2 && needOuts()===2 && roomDisplays().length===2")
     assert check("scopeOf(items().find(it=>it.key==='hdrx'))==='1 base + 1 optional'")
-    assert check("items().some(it=>it.role==='SDI to USB capture')")
+    assert check("items().some(it=>it.role==='Camera-to-USB converter (SDI)')")
     assert check("!pathChecks().some(x=>x.startsWith('[C'))"), check("pathChecks()")
     assert check("LAST_LAYOUT.E.some(e=>e.a==='cap0' && e.b==='s0' && e.ref)")
     assert check("LAST_LAYOUT.E.some(e=>e.a==='s0' && e.b==='d2')")
@@ -551,6 +551,37 @@ def test_open_items_offer_gear(page):
     assert page.evaluate("S.extras.length") == 0
 
 
+def test_easyip_cameras_on_hdmi_offer_the_mixer(page):
+    room(page)
+    page.evaluate("""() => {
+      Object.assign(S.sources[0], {type: 'Laptop (HDMI/USB-C)', name: 'Laptop'}); S.sources.length = 1;
+      S.cameras = ['Presenter', 'Audience'].map((name, i) => ({id: 'c' + i, name, type: 'PTZ', mount: 'Ceiling', purpose: 'Whole room', conn: 'HDMI', target: 'Auto'}));
+      S.picks.cam_cam_ptz = 'Vaddio EasyIP 20'; S.conf.farEnd = true; S.conf.usbBridge = S.conf.avBridge = false;
+      save(); render(); review();
+    }""")
+    check = page.evaluate
+    offers = "review().filter(r=>/camera-to-USB converter/.test(r.text)).map(r=>gearFixes(r,review()).map(f=>f.label))"
+    caps = "signalGraph().N.filter ? signalGraph().N.filter(n=>/^cap/.test(n.id)) : Object.values(signalGraph().N).filter(n=>/^cap/.test(n.id))"
+    assert check(offers) == [["Use an EasyIP Mixer instead", "Add an INOGENI 4K2USB3"]] * 2, check(offers)
+    assert [(n["title"], n["sub"]) for n in check(caps)] == [("Camera-to-USB converter", "Model not chosen")] * 2
+    fix = """i => { const R = review(), r = R.find(r => /camera-to-USB converter/.test(r.text)); applyGearFix(r.id, gearFixes(r, R)[i].id); }"""
+    # choosing a converter names it on the sketch
+    check(fix, 1)
+    assert "INOGENI 4K2USB3" in [n["sub"] for n in check(caps)]
+    check("undoFix()")
+    # the mixer replaces both converters and feeds the laptop
+    check(fix, 0)
+    assert check(caps) == [] and check(offers) == []
+    assert check("pickOf(items().find(i=>i.key==='avb'))[1]") == "EasyIP Mixer"
+    assert check("signalGraph().E.some(e=>e.a==='avb' && e.b==='s0' && e.k==='usb')")
+    assert not check("pathChecks().some(x=>x.startsWith('[C|Cameras'))"), check("pathChecks()")
+    check("undoFix()")
+    assert len(check(caps)) == 2 and check("S.cameras.every(c=>c.conn==='HDMI') && !S.conf.avBridge")
+    # other cameras can't feed the mixer
+    check("S.picks.cam_cam_ptz = 'Vaddio PrimeSHOT 20 HDMI'; save(); render()")
+    assert all("Mixer" not in x for o in check(offers) for x in o)
+
+
 def test_network_cameras_reach_a_computer(page):
     room(page)
     check = page.evaluate
@@ -659,4 +690,6 @@ if __name__ == "__main__":
         test_network_cameras_reach_a_computer(page)
     with app() as page:
         test_open_items_offer_gear(page)
+    with app() as page:
+        test_easyip_cameras_on_hdmi_offer_the_mixer(page)
     print("Room routing and export checks passed")

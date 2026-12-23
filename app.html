@@ -1492,6 +1492,12 @@ function camFixes(i){
     S.conf.avBridge=true; S.picks.avb=f.id==="qsys"?"Q-SYS I/O-USB Bridge":"Vaddio EasyIP Mixer";
     if(S.routing.mode==="AV bridge") S.routing.mode="auto";
     cs.forEach(x=>x.target="Auto"); }})); }
+// Every camera a computer needs as a webcam is an EasyIP camera: one EasyIP Mixer can replace the HDMI-to-USB converters
+function mixerInstead(){ const cs=S.cameras.filter(c=>c.conn!=="USB"), cap=cs.filter(needsCapture);
+  return cap.length>0 && cs.length<=NET_CAM_MAX && !S.conf.avBridge && cs.every(c=>NETCAM["EasyIP Mixer"].test(camPick(c)))
+    && cs.every(c=>c.conn==="IP / NDI"?["Auto","AV bridge",undefined,""].includes(c.target):needsCapture(c) && cameraTarget(c)===audioTarget() && audioTarget()!=="Both hosts"); }
+function useMixer(){ S.cameras.filter(c=>c.conn!=="USB").forEach(c=>{ const k="cam_"+cameraCategory(c), m=camPick(c); if(S.picks[k]!==CUSTOM) S.picks[k]="Vaddio "+m; c.conn="IP / NDI"; c.target="Auto"; });
+  S.conf.avBridge=true; S.picks.avb="Vaddio EasyIP Mixer"; if(S.routing.mode==="AV bridge") S.routing.mode="auto"; }
 // ---- One-tap gear fixes on the Review list ----
 // Each rule lists gear that could close an item. A fix is only offered after trying it on a copy of the room.
 const hasFix=k=>(S.extras||[]).some(x=>x.fix===k && S.picks["x_"+x.id]!==NONE);
@@ -1592,7 +1598,8 @@ function gearRules(r){
   if(has(/on the network only/)&&camId&&cam().conn!=="IP / NDI") add("Connect the camera to the computer by USB",()=>{ const c=cam(); c.conn="USB"; c.target="Auto"; });
   if(has(/USB camera on the/)&&camId){ const p=choices("usb_ext")[0]; add("Add "+a_(p[0]+" "+p[1]),()=>extra("usbext:"+camId,"Cameras","USB extender · "+camName(cam()),p[0],p[1],p[2])); }
   if(has(/AV bridge has no camera/)){ if(!S.cameras.length||!isBridgeCore()) add(()=>addNm("cam_cam_ptz")(),()=>addCam("PTZ","HDMI")); if(S.cameras.length) add("Connect the cameras by HDMI",()=>S.cameras.forEach(c=>{ if(!c.type.startsWith("Video bar")){ c.conn="HDMI"; c.target="Auto"; } })); }
-  if(has(/requires .* output and USB capture/)&&camId){ const sdi=captureInput(cam())==="SDI"; add(`Add an INOGENI ${sdi?"SDI2USB3":"4K2USB3"}`,()=>custom("cap_"+camId,"INOGENI",sdi?"SDI2USB3":"4K2USB3",(sdi?"SDI":"HDMI")+" to USB 3.0 capture, standard webcam driver (UVC)")); }
+  if(has(/needs a camera-to-USB converter/)&&mixerInstead()) add("Use an EasyIP Mixer instead",useMixer);
+  if(has(/needs a camera-to-USB converter/)&&camId){ const sdi=captureInput(cam())==="SDI"; add(`Add an INOGENI ${sdi?"SDI2USB3":"4K2USB3"}`,()=>custom("cap_"+camId,"INOGENI",sdi?"SDI2USB3":"4K2USB3",(sdi?"SDI":"HDMI")+" to USB 3.0 capture, standard webcam driver (UVC)")); }
   if(has(/no complete .* path to/)&&camId){ add(addNm("avb"),()=>{ const c=cam(); if(c.conn==="USB") c.conn="HDMI"; c.target="Auto"; S.conf.avBridge=true; unpick("avb"); }); add("Connect the camera by USB",()=>{ const c=cam(); c.conn="USB"; c.target="Auto"; }); add("Add a room PC",roomPC); add("Add a laptop connection",laptop); }
   if(has(/confirm an SDI camera/)&&camId) add("Connect the camera by HDMI",()=>{ cam().conn="HDMI"; });
   if(has(/^Missing call audio host/)){ if(/laptop/i.test(t)) add("Add a laptop connection",laptop); add("Add a room PC",roomPC); add("Add a laptop connection",laptop); }
@@ -1616,7 +1623,7 @@ function gearRules(r){
   return out.map((f,i)=>({id:"g"+i,rule:t,...f}));
 }
 // Items that ask someone to confirm something; a fix may leave one of these behind
-const CHECK_ON_SITE=/distance unknown|compatible spare|USB capture\. Confirm|Confirm which computer|Confirm audio-only/;
+const CHECK_ON_SITE=/distance unknown|compatible spare|needs a camera-to-USB converter|Confirm which computer|Confirm audio-only/;
 // Try a fix on a copy of the room: the item must go, without making anything else worse
 function tryFix(r,f,R){
   const real=S, ports=LAST_PORTS, bad=(L,s)=>L.filter(x=>x.sev===s && !x.confirm && !CHECK_ON_SITE.test(x.text)).length, own=x=>!r.confirm && !CHECK_ON_SITE.test(r.text) && r.sev===x?1:0;
@@ -1731,7 +1738,8 @@ function pathChecks(){
     else if(!ok) issue("Cameras",name+" has no complete "+esc(c.conn)+" path to "+esc(hostName(t))+". Check host, connection, bridge and capture equipment.");
     if(!has("cam_"+cameraCategory(c))) issue("Cameras",name+" is excluded from equipment. Set the camera to OFE if provided by the owner.");
     if(c.conn==="SDI" && !needsCapture(c)) issue("Cameras",name+" · confirm an SDI camera model and matching input format.","H");
-    if(ok && needsCapture(c) && !customModel("cap_"+c.id)) issue("Cameras",name+" requires "+input+" output and USB capture. Confirm camera format, converter, cable reach and available host USB ports.","H");
+    if(ok && needsCapture(c) && !customModel("cap_"+c.id)) issue("Cameras",name+" needs a camera-to-USB converter ("+input+" in) and no model is chosen. Confirm camera format, cable reach and available host USB ports."
+      +(mixerInstead()?" Or use one EasyIP Mixer: it takes up to 4 EasyIP cameras over the network and gives the computer one USB camera, showing one switched or combined picture.":""),"H");
     if(ok && ip && t==="AV bridge" && S.picks.avb===CUSTOM) issue("Cameras",name+": confirm the custom AV bridge accepts this camera's network video.","H");
     if(ok && !ip && ["Room video","AV bridge"].includes(t)) issue("Cameras",name+" needs a compatible spare "+input+" input. Verify the selected device or add conversion.","H");
     if(c.conn==="HDBaseT" && (!has("camrx") || (!camNativeHdbt(c)&&!has("camtx")))) issue("Cameras",name+" is missing required camera extension equipment.");
@@ -2002,7 +2010,7 @@ function items0(){
     if(hc.length-nat.length) add("camtx","Cameras","HDBaseT transmitter (camera)","hdbt_tx",hc.length-nat.length,"at the camera; HDMI from camera");
     if(hc.length) add("camrx","Cameras","HDBaseT receiver (camera)","hdbt_rx",hc.length,nat.length?"at the rack; camera has built-in HDBaseT out":"at the rack; HDMI into switcher"); }
   S.cameras.forEach(c=>{
-    if(needsCapture(c)) add("cap_"+c.id,"Cameras",captureInput(c)+" to USB capture","custom",1,camName(c)+" → "+hostName(cameraTarget(c))+" · verify format and UVC support");
+    if(needsCapture(c)) add("cap_"+c.id,"Cameras","Camera-to-USB converter ("+captureInput(c)+")","custom",1,camName(c)+" → "+hostName(cameraTarget(c))+" · verify format and UVC support");
   });
   if(needsSelector()) add("hostswitch","Cameras","Two-host USB selector","custom",1,"Room PC / guest laptop · confirm peripheral count and bandwidth");
   // Logitech Rally accessories: hubs, pod mounts and cabling, based on the picked mics and host
@@ -2738,7 +2746,7 @@ function signalGraph(){
   if(has("spk")){ const q=has("spk").qty, n=Number.isFinite(+q)&&+q>0?+q:0, per=7, rowsS=Math.max(1,Math.ceil(n/per));
     A[4].push({id:"spk",title:`Speakers ×${n||"TBD"}`,sub:model("spk"),kind:"spk",h:34+rowsS*26,count:n,per}); }
   if(has("ald")) A[4].push({id:"ald",title:"Assistive listening",sub:model("ald"),kind:"aud"});
-  S.cameras.forEach((c,i)=>{ if(has("cap_"+c.id)) A[1].push({id:"cap"+i,title:captureInput(c)+" → USB capture",sub:hostName(cameraTarget(c)),kind:"conf"}); });
+  S.cameras.forEach((c,i)=>{ if(has("cap_"+c.id)) A[1].push({id:"cap"+i,title:"Camera-to-USB converter",sub:customModel("cap_"+c.id)?model("cap_"+c.id):"Model not chosen",kind:"conf"}); });
   if(has("hostswitch")) A[2].push({id:"hosts",title:"USB selector",sub:"One active host",kind:"conf"});
   band("AUDIO & CAMERAS",A);
   const usbHub=!N.dspx && N.usb && (S.audio.dsp==="USB bridge handles it" || usbBridgeIsDsp());
@@ -2770,7 +2778,7 @@ function signalGraph(){
     if(c.conn==="IP / NDI"){ const w=POE_DEV[camPoeModel(c)]; edge(id,"net","net",(w===""?"LAN":w||"PoE")+" · IP/NDI"); }
     else if(c.conn==="USB"){ const ux=fixNode("usbext:"+c.id); if(hasFix("usbext:"+c.id)){ edge(id,ux,"usb","USB"); edge(ux,host(dest),"usb","USB"); } else edge(id,host(dest),"usb","USB"); }
     else if(needsCapture(c)){
-      if(N["cap"+i]){ edge(from,"cap"+i,"video",captureInput(c)); edge("cap"+i,host(dest),"usb","USB capture"); }
+      if(N["cap"+i]){ edge(from,"cap"+i,"video",captureInput(c)); edge("cap"+i,host(dest),"usb","USB camera"); }
     } else if(avoip && dest==="Room video" && hasFix("camenc:"+c.id)){ const ex=fixNode("camenc:"+c.id); edge(from,ex,"video",captureInput(c)); edge(ex,coreId,"video","1 GbE");
     } else if(dest==="Room video" || dest==="AV bridge"){
       edge(from,dest==="Room video"?coreId:N.avb?"avb":isBridgeCore()?coreId:null,"video",captureInput(c));
