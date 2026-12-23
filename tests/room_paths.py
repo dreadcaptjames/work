@@ -739,6 +739,48 @@ def test_analog_sources_are_wired(page):
     assert check["lost"], check
 
 
+def test_av_over_ip_everything_on_the_switch_is_encoded_or_decoded(page):
+    """HDMI, SDI and analog audio never plug straight into the AV network switch, and the list counts every box drawn."""
+    result = page.evaluate("""() => {
+      const s=blank();P.rooms[P.cur].state=s;S=s;
+      addSource("Laptop (HDMI/USB-C)");addSource("Room PC");addDisplay(1);
+      addCamera();Object.assign(S.cameras.at(-1),{conn:"HDMI",target:"Room video"});
+      S.extras.push({id:"p1",role:"Media player",cat:"Video",make:"",model:"",qty:1,fn:{vsrc:true},routes:[]});
+      S.extras.push({id:"r1",role:"Recorder",cat:"Video",make:"",model:"",qty:1,fn:{vdst:true},routes:[]});
+      S.audio.program=true;S.audio.speakers="Ceiling";S.audio._spkSet=true;S.conf.farEnd=true;S.conf.avBridge=true;S.conf.usbBridge=true;
+      S.routing.mode="AV over IP";routeAll(true);diagram();
+      const {N,E}=signalGraph(),L=items(),qty=k=>(L.find(i=>i.key===k)||{}).qty||0,count=re=>Object.keys(N).filter(k=>re.test(k)).length;
+      return {direct:E.filter(e=>(e.a==="core"||e.b==="core")&&/video|audio/.test(e.k)&&!/^1 GbE/.test(e.l)).map(e=>[e.a,e.b,e.l]),
+        enc:[qty("enc"),count(/^(enc\\d|xe_)/)],dec:[qty("dec"),count(/^(dec\\d|xd_)/)],
+        cam:!!N.xe_cam0,feed:E.some(e=>e.a==="xd_pgm"&&e.b==="dspx"&&e.k==="audio"),
+        open:review().filter(r=>/camera encoder|encoder or decoder is missing/.test(r.text)).length};
+    }""")
+    assert result["direct"] == [], result
+    assert result["enc"][0] == result["enc"][1] > 2 and result["dec"][0] == result["dec"][1] > 1, result
+    assert result["cam"] and result["feed"] and result["open"] == 0, result
+
+
+def test_direct_video_runs_clear_of_every_box(page):
+    """A source wired straight to a display, or over HDBaseT, is never drawn through a box it does not connect to."""
+    hits = page.evaluate("""() => {
+      const bad=[];
+      [[10,15,60],[60,60,90],[10,60,15],[40,90,15]].forEach(([sd,d1,d2])=>[1,2,3].forEach(n=>{
+        const s=blank();P.rooms[P.cur].state=s;S=s;
+        for(let i=0;i<n;i++){addSource(i?"Wireless presentation":"Laptop (HDMI/USB-C)");S.sources.at(-1).dist=sd;}
+        [d1,d2].forEach(d=>{addDisplay(1);S.displays.at(-1).dist=d;});
+        S.audio.mics.push({type:"Gooseneck",qty:1});S.audio.program=true;S.audio.speakers="Ceiling";S.audio._spkSet=true;S.control.type="Touch panel";
+        S.routing.mode="Direct connection";routeAll(true);diagram();
+        const {N,routes}=LAST_LAYOUT;let seen=0;
+        routes.forEach(e=>{seen++;for(let i=1;i<e.pts.length;i++){const [x0,y0]=e.pts[i-1],[x1,y1]=e.pts[i];
+          Object.keys(N).forEach(k=>{const b=N[k];if(k===e.a||k===e.b||b.kind==="spk")return;const h=b.h||46;
+            if(Math.max(x0,x1)>b.x+1&&Math.min(x0,x1)<b.x+b.w-1&&Math.max(y0,y1)>b.y+1&&Math.min(y0,y1)<b.y+h-1)bad.push([sd,d1,d2,n,e.a,e.b,k]);});}});
+        if(!seen)bad.push("no routed lines found");
+      }));
+      return bad;
+    }""")
+    assert hits == [], hits
+
+
 if __name__ == "__main__":
     with app() as page:
         test_room(page)
@@ -800,4 +842,8 @@ if __name__ == "__main__":
         test_soundbar_is_wired(page)
     with app() as page:
         test_analog_sources_are_wired(page)
+    with app() as page:
+        test_av_over_ip_everything_on_the_switch_is_encoded_or_decoded(page)
+    with app() as page:
+        test_direct_video_runs_clear_of_every_box(page)
     print("Room routing and export checks passed")
